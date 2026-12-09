@@ -1,0 +1,7 @@
+<Project>
+    <PropertyGroup>
+        <!-- Set these only when automatic detection or your export path requires it. -->
+        <!-- <Sts2Path>/path/to/Slay the Spire 2</Sts2Path> -->
+        <!-- <GodotPath>/path/to/MegaDot</GodotPath> -->
+    </PropertyGroup>
+</Project>

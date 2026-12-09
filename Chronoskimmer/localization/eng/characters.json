@@ -1,0 +1,15 @@
+{
+  "CHRONOSKIMMER-CHRONOSKIMMER.title": "The Chronoskimmer",
+  "CHRONOSKIMMER-CHRONOSKIMMER.titleObject": "the Chronoskimmer",
+  "CHRONOSKIMMER-CHRONOSKIMMER.shortTitle": "Chronoskimmer",
+  "CHRONOSKIMMER-CHRONOSKIMMER.description": "A wanderer who peers through time and changes what comes next.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.pronounObject": "them",
+  "CHRONOSKIMMER-CHRONOSKIMMER.possessiveAdjective": "their",
+  "CHRONOSKIMMER-CHRONOSKIMMER.pronounPossessive": "theirs",
+  "CHRONOSKIMMER-CHRONOSKIMMER.pronounSubject": "they",
+  "CHRONOSKIMMER-CHRONOSKIMMER.cardsModifierTitle": "Chronoskimmer Cards",
+  "CHRONOSKIMMER-CHRONOSKIMMER.cardsModifierDescription": "Add Chronoskimmer cards to the card pool.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.eventDeathPrevention": "Time has other plans.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.aromaPrinciple": "The future changes with every decision.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.unlockText": "Available from the character selection screen."
+}

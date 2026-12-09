@@ -1,0 +1,86 @@
+Future Strike,Starter,Attack,1,Deal 15 (20) Delayed damage.,
+Third Eye,Starter,Skill,1,Block 7 (9). Scry 1 (2).,
+Just Lucky,Common,Attack,0,"Scry 1 (2), gain 2 (3) block, deal 3 (4) damage.",
+Cut Through Fate,Common,Attack,1,Deal 7 (9) damage. Scry 1 (2). Draw 1 card.,
+Future Pummel,Common,Attack,1,Deal 5 Delayed damage 3 (4)  times.,
+Future Cleave,Common,Attack,1,Deal 13 (17) Delayed damage to all enemies.,
+Foresee Life,Common,Skill,2,"Gain 8 (10) block. Next turn, gain 8 (10) block. Scry 1 (2).",
+Foresee Death,Common,Attack,2,Deal 9 (12) damage and 9 (12) Delayed damage. Scry 1 (2).,
+Recurring Disaster,Common,Attack,1,Deal 8 (11) damage to all enemies. Shuffle this card into your draw pile.,
+Vivvid Visions,Common,Skill,0,Scry 3 (5). Put a card from the discard pile on top of your deck.,Exhaust
+Branching Paths,Common,Skill,1,Discover a common (uncommon) card from 1 attack and 2 skills. It costs 1 less until played.,Exhaust
+Carve Future,Common,Attack,1,Deal 4 (6) damage. The next card you play costs 1 less energy.,
+Protect,Common,Skill,2,Gain 11 (15) block,Retain
+Realization,Common,Skill,1,Draw 3 (4) cards,Buried
+Promised Death,Common,Attack,1,Deal 14 (18) damage.,Buried
+Not Now,Common,Skill,1,"Next turn,  gain 2 (3) energy and draw 1 card.",
+Hollow Stance,Common,Skill,1,Gain 7 block. Gain 5 block next time you play a stance.,Exhaust. (Innate)
+Confidence,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage.,
+Trigger Points,Common,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain)
+Expect Pain,Common,Skill,1,Gain 10 (14) Delayed block. Draw 1 card.,
+Slow Time,Common,Skill,1,Gain 8 (10) block. Apply 1 (2) weak. Gain 2 weak.,
+Improvised Weapon,Common,Attack,1,Deal 8 (9) damage. Discover a common (uncommon) attack.,
+Stunning Blow,Uncommon,Attack,2,Deal 13 (16) damage. Apply 2 (3) weak.,
+Weave,Uncommon,Attack,0,"Deal 4 (6) damage. Whenever you Scry, return this from the discard pile to your hand.",
+Follow-up,Uncommon,Attack,2,"Deal 21 (26) Delayed damage. If the last card you've played is an attack, trigger Delayed damage on the target.",
+Clarity,Uncommon,Skill,1 (0),Choose a card in your draw pile. It costs 0 until played.,
+Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, apply 1 (2) vulnerable. Otherwise, apply 1 (2) weak.",
+Adaptive Riposte,Uncommon,Skill,2,"Gain 14 (18) block. If you take no damage this turn, deal 7 (9) Delayed damage to all enemies. Otherwise, Delayed block 7 (9).",
+Stolen Future,Uncommon,Skill,1,"Draw 4 (5) cards. Next turn, draw 1 less card.",
+Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken.,
+Foreign Influence,Uncommon,Skill,1 (0),Discover an attack from any color. It's free until played.,
+Premonition,Uncommon,Skill,1 (0),Discover a card with Retain or next turn effects from any color. It's free until played.,
+The Long Game,Uncommon,Attack,2,Deal 50 (65) Delayed damage,Buried
+Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block",
+Curiosity,Uncommon,Power,1,"Whenever you Discover, you can choose an extra card.",(Innate)
+Perfection Takes,Uncommon,Attack,2,Deal 10 (15) damage. Put Patience on the bottom of your deck.,
+Cheat Time,Uncommon,Power,0,"Draw 2 (3) cards. At the end of your turn, exhaust the top card of your deck.",
+Doppleganger,Uncommon,Skill,X (X+1),"Next turn, gain X energy and draw X cards.",
+Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage. At the start of each turn, the enemy takes that much Delayed damage.",
+Assurance,Uncommon,Skill,1,Gain 5 (8) block. Trigger Delayed block without consuming it.,"Exhaust, (Retain)"
+Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4)",
+Delay the Inevitable,Uncommon,Skill,1,Put any number of cards from your hand on top of your deck. Block 5 (7) for each.,
+Wrath Stance,Uncommon,Skill,1,You deal and take 50% extra damage until you play a stance. ,(Retain)
+Calm Stance,Uncommon,Skill,1,Gain 7 (10) block. Gain 2 energy next time you play a stance.,
+Wild Stance,Uncommon,Attack,0,Deal 13 (17) damage and become Confused until you play a stance. ,
+Pensive Stance,Uncommon,Skill,0,Scry 2 (3). Draw 1 next time you play a stance.,
+Perfect Timing,Uncommon,Attack,1,"Deal 10 (12) damage. If fatal, gain 1 energy and draw 2 cards. ",(Retain)
+Mental Fortress,Uncommon,Power,1,Gain 4 (6) block whenever you change stances.,
+Contingency Plan,Uncommon,Power,1,"Gain 7 (10) Delayed block. At the end of combat, regain up to 9 (12) hp lost this combat.",
+Premeditated Murder,Uncommon,Attack,3,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain
+Flow of Time,Uncommon,Power,2 (1),"Whenever you deal Delayed damage, draw a card.",Draw
+Foresee Calamity,Uncommon,Power,1,"Whenever you Scry, deal 3 (4) Delayed damage to all enemies.",
+All In Their Heads,Uncommon,Power,1,"Whenever you deal instant damage, deal 25% (50%) more as Delayed damage.",
+Forget,Uncommon,Skill,2,Gain 8 (10) block. Scry 2 (3). Exhaust a card in your discard pile.,
+Epiphany,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any color that costs 2 or more. It's free until played.,Buried (Buried)
+Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 10 (13) block. Otherwise, Delayed Block 12 (15).",
+Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate)
+Time Walk,Rare,Skill,4 (3),Take an extra turn after this one,
+Instant Gratification,Rare,Power,2,All Delayed damage and block is applied immediately,(Innate)
+Chaos Form,Rare,Power,3,"Gain 2 Str & Dex. Each turn, gain 1 star, summon 1, and add a random card to your hand from any color.",Ethereal (Ethereal)
+Borrowed Time,Rare,Power,3 (2),"Damage you is Delayed. Instead of gaining block, you subtract from Delayed damage you've taken.",
+One with Everything,Rare,Attack,1,"Deal 1 damage and delayed damage, gain 1 block and delayed block, gain 1 energy, gain 1 gold, heal 1 hp, scry 1, draw 1 card.","Exhaust, Buried (Buried) "
+Find,Rare,Skill,1,Scry 3 (4). Choose 1 (2) card(s) from your discard pile to add to your hand,Exhaust
+Time Loop,Rare,Power,2,"When triggered, Delayed block and damage are re-applied for 25% (50%) of their original value.",
+Rewrite Future,Rare,Skill,1 ,Choose a card in your draw pile. Discover a new card to transform it into. It's free until played.,Exhaust (Exhaust)
+Omniscience,Rare,Skill,4 (3),Choose a card in your draw pile. Play it twice and exhaust it.,Exhaust
+Master Reality,Rare,Power,1 (0),"Whenever you create a card during combat, upgrade it.",
+Delayed Gratification,Rare,Skill,0,"Gain 1 energy and draw 1 card. When Retained, increase energy gained and cards drawn by 1.","Retain, Exhaust"
+Cheat Death,Rare,Power,2 (1),"If you would die this combat, become invulnerable instead. You die at the end of your next turn.",
+Conjure Blade,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle an Expunger with X into your draw pile.,Exhaust
+Establishment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate)
+Multiple Timelines,Rare,Power,0,"When you discover, you have 1 (2) more option(s) to choose from.",
+Keepsake,Rare,Skill,-,"When Retained, gain 1 energy","Buried, Unplayable, Retain (Buried)"
+Rewind,Rare,Skill,2,Set your hp and block to what you had at the end of the previous turn.,(Retain)
+Wanderlust,Rare,Power,1,"At the start of your turn, Discover a card.",
+Fast-Forward,Rare,Skill,0,Immediately apply all Delayed damage and block ,Exhaust (Retain)
+Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
+Dejavu,Rare,Attack,3,Deal 1 damage. Delayed damage on target enemy will be re-applied every turn for the rest of combat.,Exhaust (Exhaust)
+Treacherous Stance,Rare,Skill,1 (0),"Your next attack deals double damage. If you start your turn in this stance, die.",Exhaust
+Temporal Research,Rare,Attack,2,"Deal 5 damage, gain 5 block, apply 1 weak and 1 vulnerable. If fatal, increase one of these values by its initial amount.",(Retain)
+Impending Doom,Rare,Attack,6,Deal 66 damage. Costs 1 less each for each time you've Scried until played (until played).,
+Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your discard pile, you have 2 (3) extra strength and dexterity.",Buried
+Shape Reality,Ancient,Skill,3 (2),Change (almost) any number on the screen by 1 for the rest of combat.,"Retain, Exhaust"
+Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,
+Expunger,Token,Attack,X,Deal 9 (15) damage X times.,
+Patience,Token,Attack,0,Deal 30 (40) Delayed damage.,Buried. Exhaust.
