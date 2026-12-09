@@ -196,7 +196,7 @@ public sealed class PerfectionTakes() : ChronoskimmerCard(2, CardType.Attack, Ca
         await Attack(context, play, Scale(10, 15));
         if (CombatState is { } combat)
             await CardPileCmd.AddGeneratedCardToCombat(combat.CreateCard<Patience>(Owner),
-                PileType.Draw, addedByPlayer: true, position: CardPilePosition.Bottom);
+                PileType.Draw, creator: Owner, position: CardPilePosition.Bottom);
     }
 }
 
@@ -381,9 +381,9 @@ public sealed class PremeditatedMurder() : ChronoskimmerCard(3, CardType.Attack,
     protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 15), (8, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, ChronoskimmerKeywords.Delayed];
     private int _retained;
-    public override Task AfterCardRetained(CardModel card)
+    public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
-        if (card == this) _retained++;
+        if (retainedCards.Contains(this)) _retained++;
         return Task.CompletedTask;
     }
 

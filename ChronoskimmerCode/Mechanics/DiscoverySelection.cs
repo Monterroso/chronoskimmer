@@ -54,7 +54,7 @@ internal static class DiscoverySelection
         if (randomOnly)
         {
             foreach (var card in cards)
-                await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, addedByPlayer: true);
+                await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, creator: player);
             return;
         }
         await Choose(context, player, cards, discount);
@@ -82,7 +82,7 @@ internal static class DiscoverySelection
             cards.Remove(card);
             if (discount > 0 && !card.EnergyCost.CostsX)
                 card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - discount), reduceOnly: true);
-            await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, addedByPlayer: true);
+            await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, creator: player);
         }
     }
 }

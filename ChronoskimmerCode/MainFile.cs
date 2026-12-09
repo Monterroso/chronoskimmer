@@ -1,6 +1,5 @@
 using System.Reflection;
 using Chronoskimmer.ChronoskimmerCode.UI;
-using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
 
@@ -8,7 +7,7 @@ namespace Chronoskimmer.ChronoskimmerCode;
 
 //You're recommended but not required to keep all your code in this package and all your assets in the Chronoskimmer folder.
 [ModInitializer(nameof(Initialize))]
-public partial class MainFile : Node
+public static class MainFile
 {
     public const string ModId = "Chronoskimmer"; //Used for resource filepath
     public const string ResPath = $"res://{ModId}";

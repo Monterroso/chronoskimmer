@@ -22,7 +22,7 @@ public sealed class TimeWalk() : ChronoskimmerCard(4, CardType.Skill, CardRarity
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<ExtraTurnPower>(context, Owner.Creature, 1);
+        await Apply<ChronoskimmerExtraTurnPower>(context, Owner.Creature, 1);
     }
 }
 
@@ -61,7 +61,7 @@ public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRa
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<BorrowedTimePower>(context, Owner.Creature, 1);
+        await Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1);
     }
 }
 
@@ -157,9 +157,9 @@ public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
     private int _retained;
-    public override Task AfterCardRetained(CardModel card)
+    public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
-        if (card == this) _retained++;
+        if (retainedCards.Contains(this)) _retained++;
         return Task.CompletedTask;
     }
 
@@ -195,7 +195,7 @@ public sealed class ConjureBlade() : ChronoskimmerCard(0, CardType.Attack, CardR
         if (CombatState is not { } combat) return;
         var expunger = combat.CreateCard<Expunger>(Owner);
         expunger.Hits = amount;
-        await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Draw, addedByPlayer: true, position: CardPilePosition.Random);
+        await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Draw, creator: Owner, position: CardPilePosition.Random);
     }
 }
 
@@ -228,8 +228,8 @@ public sealed class Keepsake() : ChronoskimmerCard(0, CardType.Skill, CardRarity
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Unplayable, CardKeyword.Retain];
     protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
 
-    public override Task AfterCardRetained(CardModel card)
-        => card == this ? PlayerCmd.GainEnergy(1, Owner) : Task.CompletedTask;
+    public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
+        => retainedCards.Contains(this) ? PlayerCmd.GainEnergy(1, Owner) : Task.CompletedTask;
 }
 
 [CustomID("CHRONOSKIMMER-REWIND")]
@@ -241,7 +241,7 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Skill, CardRarity.R
     {
         if (TimeRelic?.PreviousEnd is not { } old) return;
         await CreatureCmd.SetCurrentHp(Owner.Creature, old.Hp);
-        await CreatureCmd.LoseBlock(Owner.Creature, Owner.Creature.Block);
+        await CreatureCmd.LoseBlock(context, Owner.Creature, Owner.Creature.Block, Owner.Creature);
         if (old.Block > 0) await CreatureCmd.GainBlock(Owner.Creature, old.Block, ValueProp.Unpowered, null);
     }
 }
@@ -333,7 +333,7 @@ public sealed class LessonsOfThePast() : ChronoskimmerCard(0, CardType.Skill, Ca
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Unplayable];
-    public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
         => Pile?.Type == PileType.Discard && dealer == Owner.Creature && props.HasFlag(ValueProp.Move) ? Scale(2, 3) : 0;
     public override decimal ModifyBlockAdditive(Creature target, decimal block, ValueProp props, CardModel? cardSource, CardPlay? cardPlay)
         => Pile?.Type == PileType.Discard && target == Owner.Creature && props.HasFlag(ValueProp.Move) ? Scale(2, 3) : 0;

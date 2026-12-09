@@ -57,7 +57,7 @@ internal static class RealityEditor
                 creature.CurrentHp > 1, creature.CurrentHp < creature.MaxHp));
             edits.Add(new Edit($"{label} block", creature.Block, d => d > 0
                 ? CreatureCmd.GainBlock(creature, 1, ValueProp.Unpowered, null)
-                : CreatureCmd.LoseBlock(creature, 1), creature.Block > 0));
+                : CreatureCmd.LoseBlock(context, creature, 1, player.Creature), creature.Block > 0));
             foreach (var power in creature.Powers.Where(p => p.Amount != 0 && p is not DelayedDamagePower))
                 edits.Add(new Edit($"{label} {power.Title.GetFormattedText()}", power.Amount,
                     d => PowerCmd.ModifyAmount(context, power, d, player.Creature, source), power.Amount > 0));

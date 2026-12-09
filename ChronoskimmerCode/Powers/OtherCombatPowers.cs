@@ -58,7 +58,7 @@ public sealed class TreacherousStancePower : ChronoskimmerStance
     private bool _spent;
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
         => !_spent && dealer == Owner && cardSource?.Type == CardType.Attack ? 2m : 1m;
 
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)

@@ -19,7 +19,7 @@
         <NoWarn>$(NoWarn);MSB3270</NoWarn>
     </PropertyGroup>
 
-    <ItemGroup Condition="Exists('$(Sts2DataDir)')" >
+    <ItemGroup Condition="'$(UseSts2ReferencePackage)' != 'true' And Exists('$(Sts2DataDir)')">
         <Reference Include="0Harmony">
             <HintPath>$(Sts2DataDir)/0Harmony.dll</HintPath>
             <Private>false</Private>
@@ -28,6 +28,11 @@
             <HintPath>$(Sts2DataDir)/sts2.dll</HintPath>
             <Private>false</Private>
         </Reference>
+    </ItemGroup>
+
+    <!-- Build server fallback. These assemblies have no runtime implementation. -->
+    <ItemGroup Condition="'$(UseSts2ReferencePackage)' == 'true'">
+        <PackageReference Include="Book.StS2.RefLib" Version="0.114.0-beta" PrivateAssets="all" ExcludeAssets="runtime" />
     </ItemGroup>
 
     <ItemGroup Condition="$(Publicize)">
@@ -70,7 +75,7 @@
     <Target Name="CheckDependencyPaths" >
         <Error
                 Text=" Slay the Spire 2 data not found at path '$(Sts2DataDir)'"
-                Condition="'$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')" />
+                Condition="'$(UseSts2ReferencePackage)' != 'true' And !Exists('$(Sts2DataDir)/sts2.dll')" />
     </Target>
 
     <Target Name="UpdateDependencyVersions" BeforeTargets="BeforeBuild" Condition="Exists('.godot/mono/temp/obj/project.assets.json')">

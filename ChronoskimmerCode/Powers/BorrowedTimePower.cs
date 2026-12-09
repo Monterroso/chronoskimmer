@@ -11,7 +11,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
 [CustomID("CHRONOSKIMMER-BORROWED_TIME_POWER")]
-public sealed class BorrowedTimePower : ChronoskimmerBuff
+public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 {
     private readonly SortedDictionary<int, decimal> _dueByRound = [];
 
@@ -51,12 +51,12 @@ public sealed class BorrowedTimePower : ChronoskimmerBuff
 }
 
 // Patch the actual HP mutation so preview calculations don't add entries to the debt ledger.
-[HarmonyPatch(typeof(Creature), "LoseHpInternal")]
+[HarmonyPatch(typeof(Creature), "LoseHpInternal", [typeof(decimal), typeof(bool)])]
 internal static class DeferHpLoss
 {
-    private static void Prefix(Creature __instance, ref decimal __0)
+    private static void Prefix(Creature __instance, ref decimal __0, bool dryRun)
     {
-        if (__0 <= 0 || __instance.CombatState is null || __instance.GetPower<BorrowedTimePower>() is not { } borrowed)
+        if (dryRun || __0 <= 0 || __instance.CombatState is null || __instance.GetPower<ChronoskimmerBorrowedTimePower>() is not { } borrowed)
             return;
         borrowed.Defer(__0);
         __0 = 0;

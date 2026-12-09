@@ -54,7 +54,7 @@ public sealed class PensiveStancePower : ChronoskimmerStance
 public sealed class WrathStancePower : ChronoskimmerStance
 {
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => target == Owner || dealer == Owner ? 1.5m : 1m;
+        Creature? dealer, CardModel? cardSource, MegaCrit.Sts2.Core.Entities.Cards.CardPlay? cardPlay) => target == Owner || dealer == Owner ? 1.5m : 1m;
 }
 
 [CustomID("CHRONOSKIMMER-MENTAL_FORTRESS_POWER")]

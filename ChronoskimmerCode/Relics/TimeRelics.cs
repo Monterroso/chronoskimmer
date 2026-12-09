@@ -285,7 +285,7 @@ public sealed class SnailShell : ChronoskimmerRelic
             for (int i = 0; i < 3; i++)
                 await CardPileCmd.AddGeneratedCardToCombat(
                     combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
-                    PileType.Draw, addedByPlayer: false, position: CardPilePosition.Random);
+                    PileType.Draw, creator: null, position: CardPilePosition.Random);
         }
         Flash();
         await CardPileCmd.Draw(context, 1, Owner);

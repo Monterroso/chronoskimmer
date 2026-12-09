@@ -104,7 +104,7 @@ public sealed class FewerCardsNextTurnPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-MASTER_REALITY_POWER")]
 public sealed class MasterRealityPower : ChronoskimmerBuff
 {
-    public override Task AfterCardGeneratedForCombat(CardModel card, bool addedByPlayer)
+    public override Task AfterCardGeneratedForCombat(CardModel card, Player? creator)
     {
         if (card.Owner.Creature == Owner && card.IsUpgradable) CardCmd.Upgrade(card);
         return Task.CompletedTask;
@@ -114,10 +114,11 @@ public sealed class MasterRealityPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-ESTABLISHMENT_POWER")]
 public sealed class EstablishmentPower : ChronoskimmerBuff
 {
-    public override Task AfterCardRetained(CardModel card)
+    public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
-        if (card.Owner.Creature == Owner && !card.EnergyCost.CostsX)
-            card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - Amount), reduceOnly: true);
+        if (player.Creature == Owner)
+            foreach (var card in retainedCards.Where(c => !c.EnergyCost.CostsX))
+                card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - Amount), reduceOnly: true);
         return Task.CompletedTask;
     }
 }
@@ -149,7 +150,7 @@ public sealed class CheatTimePower : ChronoskimmerBuff
 }
 
 [CustomID("CHRONOSKIMMER-EXTRA_TURN_POWER")]
-public sealed class ExtraTurnPower : ChronoskimmerBuff
+public sealed class ChronoskimmerExtraTurnPower : ChronoskimmerBuff
 {
     public override bool ShouldTakeExtraTurn(Player player) => player.Creature == Owner && Amount > 0;
     public override Task AfterTakingExtraTurn(Player player)

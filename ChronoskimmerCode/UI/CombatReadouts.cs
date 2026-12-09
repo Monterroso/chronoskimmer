@@ -37,7 +37,7 @@ internal static class CombatReadouts
             ui.AddChild(display);
 
             var pile = PileType.Draw.GetPile(player);
-            var timer = new Timer { WaitTime = 0.2 };
+            var timer = new Godot.Timer { WaitTime = 0.2 };
             display.AddChild(timer);
             timer.Timeout += Refresh;
             timer.Start();
@@ -94,7 +94,7 @@ internal static class CombatReadouts
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
             if (!combat.Players.Any(p => p.Relics.OfType<DrawPileRelic>().Any())) return;
-            var timer = new Timer { WaitTime = 0.2 };
+            var timer = new Godot.Timer { WaitTime = 0.2 };
             ui.AddChild(timer);
             var entries = new Dictionary<Creature, ScrollContainer>();
             timer.Timeout += () =>
