@@ -11,8 +11,8 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
 internal static class DiscoverySelection
 {
-    private static CardModel[] GetPool(Player player, Func<CardModel, bool> filter)
-        => ModelDb.AllCardPools
+    private static CardModel[] GetPool(Player player, Func<CardModel, bool> filter, bool anyColor = false)
+        => (anyColor ? ModelDb.AllCardPools : new[] { player.Character.CardPool })
             .SelectMany(p => p.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint))
             .Where(c => (c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare) && filter(c))
             .Distinct().ToArray();
@@ -26,6 +26,13 @@ internal static class DiscoverySelection
         "CHRONOSKIMMER-DOUBLE_TIME"
     };
 
+    internal static void MakeFreeUntilPlayed(CardModel card)
+    {
+        if (!card.EnergyCost.CostsX) card.EnergyCost.SetUntilPlayed(0);
+        if (!card.HasStarCostX && card.GetStarCostWithModifiers() > 0)
+            card.SetStarCostUntilPlayed(0);
+    }
+
     public static bool IsPremonitionCandidate(CardModel card)
         => card.Keywords.Contains(CardKeyword.Retain) || NextTurnCards.Contains(card.Id.Entry);
 
@@ -37,7 +44,7 @@ internal static class DiscoverySelection
         if (options.Count == 0) return;
         var chosen = await CardSelectCmd.FromChooseACardScreen(context, options, player, canSkip: true);
         if (chosen is null || original.Pile?.Type != PileType.Draw) return;
-        if (!chosen.EnergyCost.CostsX) chosen.EnergyCost.SetUntilPlayed(0);
+        MakeFreeUntilPlayed(chosen);
         await CardCmd.Transform(original, chosen);
     }
 
@@ -46,10 +53,10 @@ internal static class DiscoverySelection
             Math.Min(count, pool.Length), player.RunState.Rng.CombatCardGeneration).ToList();
 
     public static async Task Run(PlayerChoiceContext context, Player player, Func<CardModel, bool> filter, int discount,
-        bool randomOnly = false, int count = 1)
+        bool randomOnly = false, int count = 1, bool anyColor = false)
     {
         if (player.Creature.CombatState is null) return;
-        var pool = GetPool(player, filter);
+        var pool = GetPool(player, filter, anyColor);
         var cards = Roll(player, pool, randomOnly ? count : 3 + player.Creature.GetPowerAmount<MultipleTimelinesPower>());
         if (randomOnly)
         {
@@ -80,7 +87,9 @@ internal static class DiscoverySelection
             var card = await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip: true);
             if (card is null) break;
             cards.Remove(card);
-            if (discount > 0 && !card.EnergyCost.CostsX)
+            if (discount == int.MaxValue)
+                MakeFreeUntilPlayed(card);
+            else if (discount > 0 && !card.EnergyCost.CostsX)
                 card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - discount), reduceOnly: true);
             await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, creator: player);
         }

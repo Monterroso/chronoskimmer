@@ -93,7 +93,7 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
         if (player.Creature != Owner) return;
         await PlayerCmd.GainStars(Amount, player);
         await OstyCmd.Summon(context, player, Amount, this);
-        await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0, randomOnly: true, count: Amount);
+        await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0, randomOnly: true, count: Amount, anyColor: true);
     }
 }
 
@@ -121,7 +121,7 @@ public sealed class DejavuPower : ChronoskimmerPower
         if (side == Owner.Side) return;
         foreach (var entry in _remembered)
             if (!DelayedDamagePower.Entries(Owner).Contains(entry))
-                await DelayedDamagePower.Enqueue(context, Owner, entry.Source, entry.DamagePerHit, entry.Hits);
+                await DelayedDamagePower.AddSnapshot(context, Owner, entry);
     }
 }
 
@@ -160,7 +160,7 @@ public sealed class AllInTheirHeadsPower : ChronoskimmerBuff
         if (DelayedDamagePower.IsResolving || dealer != Owner || cardSource is null || target.Side == Owner.Side)
             return;
         int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / 100;
-        await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1);
+        await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1, alreadyModified: true);
     }
 }
 
