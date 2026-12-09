@@ -1,0 +1,173 @@
+using BaseLib.Utils.Attributes;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
+using BaseLib.Extensions;
+using BaseLib.Hooks;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Powers;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.ValueProps;
+using BaseLib.Commands;
+
+namespace Chronoskimmer.ChronoskimmerCode.Powers;
+
+public abstract class ChronoskimmerBuff : ChronoskimmerPower
+{
+    public override PowerType Type => PowerType.Buff;
+    public override PowerStackType StackType => PowerStackType.Counter;
+}
+
+[CustomID("CHRONOSKIMMER-CURIOSITY_POWER")]
+public sealed class CuriosityPower : ChronoskimmerBuff;
+[CustomID("CHRONOSKIMMER-MULTIPLE_TIMELINES_POWER")]
+public sealed class MultipleTimelinesPower : ChronoskimmerBuff;
+[CustomID("CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER")]
+public sealed class InstantGratificationPower : ChronoskimmerBuff;
+[CustomID("CHRONOSKIMMER-TIME_LOOP_POWER")]
+public sealed class TimeLoopPower : ChronoskimmerBuff;
+
+[CustomID("CHRONOSKIMMER-FLOW_OF_TIME_POWER")]
+public sealed class FlowOfTimePower : ChronoskimmerBuff
+{
+    internal Task AfterDelayedDamage(PlayerChoiceContext context)
+        => Owner.Player is { } player ? CardPileCmd.Draw(context, Amount, player) : Task.CompletedTask;
+}
+
+[CustomID("CHRONOSKIMMER-NIRVANA_POWER")]
+public sealed class NirvanaPower : ChronoskimmerBuff, IAfterScryed
+{
+    public Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
+        List<CardModel> seen, List<CardModel> discarded)
+        => player.Creature == Owner
+            ? CreatureCmd.GainBlock(Owner, Amount, ValueProp.Unpowered, null)
+            : Task.CompletedTask;
+}
+
+[CustomID("CHRONOSKIMMER-FORESIGHT_POWER")]
+public sealed class ForesightPower : ChronoskimmerBuff
+{
+    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+        => player.Creature == Owner ? OrderedScry.Execute(context, player, Amount) : Task.CompletedTask;
+}
+
+[CustomID("CHRONOSKIMMER-SELF_IMPROVEMENT_POWER")]
+public sealed class SelfImprovementPower : ChronoskimmerBuff, IAfterScryed
+{
+    public Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
+        List<CardModel> seen, List<CardModel> discarded)
+    {
+        if (player.Creature == Owner)
+            foreach (var card in discarded.Where(card => card.IsUpgradable))
+                CardCmd.Upgrade(card);
+        return Task.CompletedTask;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-NEXT_TURN_DRAW_POWER")]
+public sealed class NextTurnDrawPower : ChronoskimmerBuff
+{
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player.Creature != Owner) return;
+        var amount = Amount;
+        await PowerCmd.Remove(this);
+        await CardPileCmd.Draw(context, amount, player);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-NEXT_TURN_ENERGY_POWER")]
+public sealed class NextTurnEnergyPower : ChronoskimmerBuff
+{
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player.Creature != Owner) return;
+        var amount = Amount;
+        await PowerCmd.Remove(this);
+        await PlayerCmd.GainEnergy(amount, player);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-FEWER_CARDS_NEXT_TURN_POWER")]
+public sealed class FewerCardsNextTurnPower : ChronoskimmerBuff
+{
+    public override decimal ModifyHandDraw(Player player, decimal count)
+        => player.Creature == Owner ? Math.Max(0, count - Amount) : count;
+
+    public override Task AfterPlayerTurnStartLate(PlayerChoiceContext context, Player player)
+        => player.Creature == Owner ? PowerCmd.Remove(this) : Task.CompletedTask;
+}
+
+[CustomID("CHRONOSKIMMER-MASTER_REALITY_POWER")]
+public sealed class MasterRealityPower : ChronoskimmerBuff
+{
+    public override Task AfterCardGeneratedForCombat(CardModel card, Player? creator)
+    {
+        if (card.Owner.Creature == Owner && card.IsUpgradable) CardCmd.Upgrade(card);
+        return Task.CompletedTask;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-ESTABLISHMENT_POWER")]
+public sealed class EstablishmentPower : ChronoskimmerBuff
+{
+    public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
+    {
+        if (player.Creature == Owner)
+            foreach (var card in retainedCards.Where(c => !c.EnergyCost.CostsX))
+                card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - Amount), reduceOnly: true);
+        return Task.CompletedTask;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-WANDERLUST_POWER")]
+public sealed class WanderlustPower : ChronoskimmerBuff
+{
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player.Creature != Owner) return;
+        for (int i = 0; i < Amount; i++)
+            await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-CHEAT_TIME_POWER")]
+public sealed class CheatTimePower : ChronoskimmerBuff
+{
+    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side != Owner.Side || Owner.Player is not { } player) return;
+        for (int i = 0; i < Amount; i++)
+        {
+            var top = PileType.Draw.GetPile(player).Cards.FirstOrDefault();
+            if (top is null) break;
+            await CardCmd.Exhaust(context, top);
+        }
+    }
+}
+
+[CustomID("CHRONOSKIMMER-EXTRA_TURN_POWER")]
+public sealed class ChronoskimmerExtraTurnPower : ChronoskimmerBuff
+{
+    public override bool ShouldTakeExtraTurn(Player player) => player.Creature == Owner && Amount > 0;
+    public override Task AfterTakingExtraTurn(Player player)
+        => player.Creature == Owner ? PowerCmd.Decrement(this) : Task.CompletedTask;
+}
+
+[CustomID("CHRONOSKIMMER-NEXT_CARD_DISCOUNT_POWER")]
+public sealed class NextCardDiscountPower : ChronoskimmerBuff
+{
+    public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
+    {
+        modifiedCost = Math.Max(0, originalCost - Amount);
+        return card.Owner.Creature == Owner && !card.EnergyCost.CostsX && modifiedCost != originalCost;
+    }
+
+    internal CardModel? Source { get; set; }
+
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+        => play.Card.Owner.Creature == Owner && play.Card != Source ? PowerCmd.Remove(this) : Task.CompletedTask;
+}

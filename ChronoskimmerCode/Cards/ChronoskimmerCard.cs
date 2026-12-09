@@ -1,0 +1,114 @@
+using BaseLib.Abstracts;
+using BaseLib.Commands;
+using BaseLib.Extensions;
+using BaseLib.Utils;
+using MegaCrit.Sts2.Core.Commands.Builders;
+using Chronoskimmer.ChronoskimmerCode.Character;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
+using Chronoskimmer.ChronoskimmerCode.Powers;
+using Chronoskimmer.ChronoskimmerCode.Relics;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
+
+namespace Chronoskimmer.ChronoskimmerCode.Cards;
+
+[Pool(typeof(ChronoskimmerCardPool))]
+public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rarity, TargetType target,
+    bool gainsBlock = false) : CustomCardModel(cost, type, rarity, target, showInCardLibrary: rarity != CardRarity.Token)
+{
+    // Replace these bundled template placeholders when original art is ready.
+    public override string CustomPortraitPath => "res://Chronoskimmer/images/card_portraits/big/card.png";
+    public override string PortraitPath => "res://Chronoskimmer/images/card_portraits/card.png";
+    public override string BetaPortraitPath => PortraitPath;
+    public override bool GainsBlock => gainsBlock;
+
+    protected int Scale(int basic, int upgraded) => IsUpgraded ? upgraded : basic;
+    protected virtual (int Basic, int Upgraded)[] DisplayValues => [];
+    protected override IEnumerable<DynamicVar> CanonicalVars
+        => DisplayValues.Select((value, index) => new IntVar($"Value{index + 1}", value.Basic));
+
+    protected virtual int CostUpgrade => 0;
+    protected virtual CardKeyword[] AddOnUpgrade => [];
+    protected virtual CardKeyword[] RemoveOnUpgrade => [];
+
+    protected override void OnUpgrade()
+    {
+        var values = DisplayValues;
+        for (int i = 0; i < values.Length; i++)
+            DynamicVars[$"Value{i + 1}"].UpgradeValueBy(values[i].Upgraded - values[i].Basic);
+        if (CostUpgrade != 0) EnergyCost.UpgradeBy(CostUpgrade);
+        foreach (var keyword in RemoveOnUpgrade) RemoveKeyword(keyword);
+        foreach (var keyword in AddOnUpgrade) AddKeyword(keyword);
+    }
+
+    protected Task Attack(PlayerChoiceContext context, CardPlay play, int amount, int hits = 1)
+        => play.Target is { } target
+            ? DamageCmd.Attack(amount).FromCardCompatibility(this, play).Targeting(target).WithHitCount(hits).Execute(context)
+            : Task.CompletedTask;
+
+    protected Task AttackAll(PlayerChoiceContext context, CardPlay play, int amount)
+        => CombatState is { } combat
+            ? DamageCmd.Attack(amount).FromCardCompatibility(this, play).TargetingAllOpponents(combat).Execute(context)
+            : Task.CompletedTask;
+
+    protected Task Block(CardPlay play, int amount)
+        => CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Move, play);
+
+    protected Task Draw(PlayerChoiceContext context, int amount) => CardPileCmd.Draw(context, amount, Owner);
+    protected Task Scry(PlayerChoiceContext context, int amount) => OrderedScry.Execute(context, Owner, amount);
+
+    protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
+    {
+        if (typeof(T) == typeof(BlockNextTurnPower) && target.GetPowerAmount<InstantGratificationPower>() > 0)
+            return CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
+        return PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
+    }
+
+    protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
+
+    protected async Task FlushDelayed(PlayerChoiceContext context)
+    {
+        foreach (var enemy in CombatState?.HittableEnemies.ToArray() ?? [])
+            await DelayedDamagePower.Resolve(context, enemy, consume: true);
+        if (Owner.Creature.GetPower<BlockNextTurnPower>() is { } power)
+        {
+            int amount = power.Amount;
+            await PowerCmd.Remove(power);
+            await CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Unpowered, null);
+        }
+    }
+
+    protected Task Delay(PlayerChoiceContext context, CardPlay play, Creature target, int amount, int hits = 1)
+        => DelayedDamagePower.Enqueue(context, target, this, amount, hits, play);
+
+    protected async Task DelayAll(PlayerChoiceContext context, CardPlay play, int amount, int hits = 1)
+    {
+        foreach (var enemy in CombatState?.HittableEnemies.ToArray() ?? [])
+            await Delay(context, play, enemy, amount, hits);
+    }
+
+    protected async Task<IReadOnlyList<CardModel>> Select(PlayerChoiceContext context, PileType pile,
+        int minimum = 1, int maximum = 1)
+    {
+        var cards = pile.GetPile(Owner).Cards.ToArray();
+        if (cards.Length == 0) return [];
+        var prefs = new CardSelectorPrefs(
+            new LocString("static_hover_tips", "CHRONOSKIMMER-SELECT.prompt"),
+            Math.Min(minimum, cards.Length), Math.Min(maximum, cards.Length));
+        return (await CardSelectCmd.FromSimpleGrid(context, cards, Owner, prefs)).ToArray();
+    }
+
+    protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0)
+        => DiscoverySelection.Run(context, Owner, filter, discount);
+
+    protected Task ChangeStance<T>(PlayerChoiceContext context, int amount) where T : ChronoskimmerStance
+        => ChronoskimmerStance.Enter<T>(context, this, amount);
+}

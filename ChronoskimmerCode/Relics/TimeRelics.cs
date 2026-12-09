@@ -1,0 +1,304 @@
+using System.Runtime.CompilerServices;
+using BaseLib.Commands;
+using BaseLib.Extensions;
+using BaseLib.Hooks;
+using BaseLib.Utils.Attributes;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
+using HarmonyLib;
+using Chronoskimmer.ChronoskimmerCode.Cards;
+using Chronoskimmer.ChronoskimmerCode.Character;
+using Chronoskimmer.ChronoskimmerCode.UI;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Relics;
+
+namespace Chronoskimmer.ChronoskimmerCode.Relics;
+
+public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
+{
+    private sealed class CombatData
+    {
+        public bool Used { get; set; }
+        public HashSet<CardModel> Seen { get; } = [];
+        public int ScryCount { get; set; }
+        public CardModel? LastCard { get; set; }
+        public int PlaysThisTurn { get; set; }
+        public int StartingHp { get; set; }
+        public (int Hp, int Block)? PreviousEnd { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<DrawPileRelic, CombatData> States = new();
+    private CombatData State => States.GetOrCreateValue(this);
+    public virtual bool RevealsBottom => false;
+    public override bool IsUsedUp => State.Used;
+    public IReadOnlySet<CardModel> Seen => State.Seen;
+    public int ScryCount => State.ScryCount;
+    public CardModel? LastCard => State.LastCard;
+    public int PlaysThisTurn => State.PlaysThisTurn;
+    public int StartingHp => State.StartingHp;
+    public (int Hp, int Block)? PreviousEnd => State.PreviousEnd;
+
+    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side == Owner.Creature.Side) State.PreviousEnd = (Owner.Creature.CurrentHp, Owner.Creature.Block);
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeCombatStart()
+    {
+        States.Remove(this);
+        State.StartingHp = Owner.Creature.CurrentHp;
+        Status = RelicStatus.Normal;
+        return Task.CompletedTask;
+    }
+
+    public override void ModifyShuffleOrder(Player player, List<CardModel> cards, bool isInitialShuffle)
+    {
+        if (player != Owner) return;
+        State.Seen.Clear();
+        // The game has already randomized the entire pile, so this preserves random order within each group.
+        var buried = cards.Where(c => c.Keywords.Contains(ChronoskimmerKeywords.Buried)).ToArray();
+        cards.RemoveAll(c => c.Keywords.Contains(ChronoskimmerKeywords.Buried));
+        cards.AddRange(buried);
+    }
+
+    public Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
+        List<CardModel> seen, List<CardModel> discarded)
+    {
+        if (player != Owner) return Task.CompletedTask;
+        State.ScryCount++;
+        State.Seen.UnionWith(seen.Except(discarded));
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? source)
+    {
+        if (card.Owner == Owner && oldPileType == PileType.Draw && card.Pile?.Type != PileType.Draw)
+            State.Seen.Remove(card);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player == Owner) State.PlaysThisTurn = 0;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Card.Owner != Owner) return Task.CompletedTask;
+        State.PlaysThisTurn++;
+        State.LastCard = play.Card;
+        return Task.CompletedTask;
+    }
+
+    // The current display starts this action only in single-player combat.
+    public async Task TryPlayEdge(PlayerChoiceContext context, bool bottom)
+    {
+        if (State.Used || (bottom && !RevealsBottom) || Owner.Creature.CombatState is null) return;
+        var cards = PileType.Draw.GetPile(Owner).Cards;
+        var card = bottom ? cards.LastOrDefault() : cards.FirstOrDefault();
+        if (card is null || card.Keywords.Contains(CardKeyword.Unplayable)) return;
+        Creature? target = null;
+        if (card.TargetType == TargetType.AnyEnemy)
+        {
+            var enemies = Owner.Creature.CombatState.HittableEnemies.ToArray();
+            if (enemies.Length == 0) return;
+            int index = enemies.Length == 1 ? 0 : await CombatChoice.Select(context, Owner, "Choose a target",
+                Enumerable.Range(1, enemies.Length).Select(i => $"Enemy {i}").ToArray());
+            if (index < 0) return;
+            target = enemies[index];
+        }
+        if (card.Pile?.Type != PileType.Draw || State.Used) return;
+        State.Used = true;
+        Status = RelicStatus.Disabled;
+        Flash();
+        await CardCmd.AutoPlay(context, card, target);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-SANDS_OF_TIME")]
+public sealed class SandsOfTime : DrawPileRelic
+{
+    public override RelicRarity Rarity => RelicRarity.Starter;
+}
+
+[CustomID("CHRONOSKIMMER-AEONDUST")]
+public sealed class Aeondust : DrawPileRelic
+{
+    public override RelicRarity Rarity => RelicRarity.Ancient;
+    public override bool RevealsBottom => true;
+}
+
+[HarmonyPatch(typeof(TouchOfOrobas), nameof(TouchOfOrobas.GetUpgradedStarterRelic))]
+internal static class TimeRelicUpgrade
+{
+    public static bool Prefix(RelicModel starterRelic, ref RelicModel __result)
+    {
+        if (starterRelic is not SandsOfTime) return true;
+        __result = ModelDb.Relic<Aeondust>();
+        return false;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-MERCURY_KNUCKLES")]
+public sealed class MercuryKnuckles : ChronoskimmerRelic
+{
+    private bool _used;
+    public override RelicRarity Rarity => RelicRarity.Common;
+    public override bool IsUsedUp => _used;
+
+    public override Task BeforeCombatStart()
+    {
+        _used = false;
+        return Task.CompletedTask;
+    }
+
+    internal void ModifyNextAttack(ref int damage)
+    {
+        if (_used) return;
+        _used = true;
+        damage *= 2;
+        Flash();
+    }
+}
+
+[CustomID("CHRONOSKIMMER-CLOCKWORK_GEARS")]
+public sealed class ClockworkGears : ChronoskimmerRelic
+{
+    private bool _used;
+    public override RelicRarity Rarity => RelicRarity.Uncommon;
+    public override bool IsUsedUp => _used;
+
+    public override Task BeforeCombatStart()
+    {
+        _used = false;
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterCardDrawn(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
+    {
+        if (_used || card.Owner != Owner || !card.Keywords.Contains(CardKeyword.Unplayable)) return;
+        _used = true;
+        Flash();
+        await CardPileCmd.Draw(context, 2, Owner);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-RUNIC_SPHERE")]
+public sealed class RunicSphere : ChronoskimmerRelic
+{
+    private bool _triggered;
+    public override RelicRarity Rarity => RelicRarity.Rare;
+
+    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    {
+        if (player == Owner) _triggered = false;
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? source)
+    {
+        if (_triggered || card.Owner != Owner || card.Pile?.Type != PileType.Hand || card.Pile.Cards.Count < 10)
+            return;
+        _triggered = true;
+        Flash();
+        await PlayerCmd.GainEnergy(1, Owner);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-DECREPIT_MAP")]
+public sealed class DecrepitMap : ChronoskimmerRelic
+{
+    private bool _used;
+    public override RelicRarity Rarity => RelicRarity.Rare;
+    public override bool IsUsedUp => _used;
+
+    public override Task BeforeCombatStart()
+    {
+        _used = false;
+        return Task.CompletedTask;
+    }
+
+    internal bool Use()
+    {
+        if (_used) return false;
+        _used = true;
+        Flash();
+        return true;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-LIGHTCONE")]
+public sealed class Lightcone : ChronoskimmerRelic
+{
+    private bool _opening;
+    public override RelicRarity Rarity => RelicRarity.Rare;
+
+    public override Task BeforeCombatStart()
+    {
+        _opening = true;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    {
+        if (player != Owner || !_opening) return Task.CompletedTask;
+        _opening = false;
+        return Trigger(context);
+    }
+
+    public override Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
+        => shuffler == Owner && !_opening ? Trigger(context) : Task.CompletedTask;
+
+    private Task Trigger(PlayerChoiceContext context)
+    {
+        Flash();
+        return OrderedScry.Execute(context, Owner, 3);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-SNAIL_SHELL")]
+public sealed class SnailShell : ChronoskimmerRelic
+{
+    private bool _opening;
+    public override RelicRarity Rarity => RelicRarity.Shop;
+
+    public override Task BeforeCombatStart()
+    {
+        _opening = true;
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player != Owner) return;
+        if (_opening && Owner.Creature.CombatState is { } combat)
+        {
+            _opening = false;
+            for (int i = 0; i < 3; i++)
+                await CardPileCmd.AddGeneratedCardToCombat(
+                    combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
+                    PileType.Draw, creator: null, position: CardPilePosition.Random);
+        }
+        Flash();
+        await CardPileCmd.Draw(context, 1, Owner);
+    }
+}
+
+[HarmonyPatch(typeof(DustyTome), nameof(DustyTome.SetupForPlayer))]
+internal static class ShapeRealityReward
+{
+    public static bool Prefix(DustyTome __instance, Player player)
+    {
+        if (player.Character is not ChronoskimmerCharacter) return true;
+        __instance.AncientCard = ModelDb.Card<ShapeReality>().Id;
+        return false;
+    }
+}

@@ -1,0 +1,282 @@
+using BaseLib.Extensions;
+using BaseLib.Hooks;
+using Chronoskimmer.ChronoskimmerCode.Relics;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
+using Chronoskimmer.ChronoskimmerCode.Powers;
+using BaseLib.Utils.Attributes;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
+
+namespace Chronoskimmer.ChronoskimmerCode.Cards;
+
+[CustomID("CHRONOSKIMMER-JUST_LUCKY")]
+public sealed class JustLucky() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2), (2, 3), (3, 4)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Scry(context, Scale(1, 2));
+        await Block(play, Scale(2, 3));
+        await Attack(context, play, Scale(3, 4));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-CUT_THROUGH_FATE")]
+public sealed class CutThroughFate() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (1, 2)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Attack(context, play, Scale(7, 9));
+        await Scry(context, Scale(1, 2));
+        await Draw(context, 1);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-FUTURE_PUMMEL")]
+public sealed class FuturePummel() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Target is null) return;
+        await Delay(context, play, play.Target!, 5, Scale(3, 4));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-FUTURE_CLEAVE")]
+public sealed class FutureCleave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 17)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await DelayAll(context, play, Scale(13, 17));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-FORESEE_LIFE")]
+public sealed class ForeseeLife() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (8, 10), (1, 2)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Block(play, Scale(8, 10));
+        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(8, 10));
+        await Scry(context, Scale(1, 2));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-FORESEE_DEATH")]
+public sealed class ForeseeDeath() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 12), (9, 12), (1, 2)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.Delayed];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Target is null) return;
+        await Attack(context, play, Scale(9, 12));
+        await Delay(context, play, play.Target!, Scale(9, 12));
+        await Scry(context, Scale(1, 2));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-RECURRING_DISASTER")]
+public sealed class RecurringDisaster() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await AttackAll(context, play, Scale(8, 11));
+    }
+
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Card == this && Pile?.Type != PileType.Draw)
+            await CardPileCmd.Add(this, PileType.Draw, CardPilePosition.Random, this);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-VIVVID_VISIONS")]
+public sealed class VivvidVisions() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Scry(context, Scale(3, 5));
+        foreach (var card in await Select(context, PileType.Discard))
+            await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-BRANCHING_PATHS")]
+public sealed class BranchingPaths() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+{
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await DiscoverySelection.BranchingPaths(context, Owner, IsUpgraded ? CardRarity.Uncommon : CardRarity.Common);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-CARVE_FUTURE")]
+public sealed class CarveFuture() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6)];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Attack(context, play, Scale(4, 6));
+        var power = await PowerCmd.Apply<NextCardDiscountPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (power is not null) power.Source = this;
+    }
+}
+
+[CustomID("CHRONOSKIMMER-PROTECT")]
+public sealed class Protect() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 15)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Block(play, Scale(11, 15));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-REALIZATION")]
+public sealed class Realization() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Draw(context, Scale(3, 4));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-PROMISED_DEATH")]
+public sealed class PromisedDeath() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Attack(context, play, Scale(14, 18));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-NOT_NOW")]
+public sealed class NotNow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Apply<NextTurnEnergyPower>(context, Owner.Creature, Scale(2, 3));
+        await Apply<NextTurnDrawPower>(context, Owner.Creature, 1);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-HOLLOW_STANCE")]
+public sealed class HollowStance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Block(play, 7);
+        await ChangeStance<HollowStancePower>(context, 5);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-CONFIDENCE")]
+public sealed class Confidence() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 8)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        bool delayed = CombatState?.HittableEnemies.Any(e => DelayedDamagePower.Entries(e).Count > 0) == true;
+        await Block(play, Scale(6, 8) * (delayed ? 2 : 1));
+    }
+}
+
+[CustomID("CHRONOSKIMMER-TRIGGER_POINTS")]
+public sealed class TriggerPoints() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Target is null) return;
+        await Attack(context, play, 1);
+        await DelayedDamagePower.Resolve(context, play.Target!, consume: false);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-EXPECT_PAIN")]
+public sealed class ExpectPain() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 14)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(10, 14));
+        await Draw(context, 1);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-SLOW_TIME")]
+public sealed class SlowTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (1, 2)];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Target is null) return;
+        await Block(play, Scale(8, 10));
+        await Apply<WeakPower>(context, play.Target!, Scale(1, 2));
+        await Apply<WeakPower>(context, Owner.Creature, 2);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-IMPROVISED_WEAPON")]
+public sealed class ImprovisedWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 9)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Attack(context, play, Scale(8, 9));
+        await Discover(context, card => card.Type == CardType.Attack &&
+            card.Rarity == (IsUpgraded ? CardRarity.Uncommon : CardRarity.Common));
+    }
+}
