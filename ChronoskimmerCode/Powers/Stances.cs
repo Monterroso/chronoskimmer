@@ -16,6 +16,7 @@ public abstract class ChronoskimmerStance : ChronoskimmerBuff
         where T : ChronoskimmerStance
     {
         var owner = source.Owner.Creature;
+        if (owner.Powers.OfType<T>().Any()) return;
         foreach (var previous in owner.Powers.OfType<ChronoskimmerStance>().ToArray())
         {
             await PowerCmd.Remove(previous);

@@ -203,7 +203,7 @@ public sealed class NotNow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.C
 [CustomID("CHRONOSKIMMER-HOLLOW_STANCE")]
 public sealed class HollowStance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance, CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

@@ -1,13 +1,9 @@
-using BaseLib.Extensions;
+using MegaCrit.Sts2.Core.MonsterMoves.Intents;
+using MegaCrit.Sts2.Core.Models.Powers;
 using BaseLib.Patches.UI;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Entities.Multiplayer;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Helpers;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -18,79 +14,7 @@ internal static class CombatReadouts
 {
     public static void Register()
     {
-        ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
-        {
-            if (player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic) return null;
-            var display = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Pass };
-            var content = new VBoxContainer();
-            var text = new Label { MouseFilter = Control.MouseFilterEnum.Stop };
-            display.AddChild(content);
-            content.AddChild(text);
-            var singlePlayer = combat.Players.Count == 1;
-            var playTop = new Button { Text = "Play top card", Visible = singlePlayer };
-            var playBottom = new Button { Text = "Play bottom card", Visible = singlePlayer && relic.RevealsBottom };
-            content.AddChild(playTop);
-            content.AddChild(playBottom);
-            bool busy = false;
-            playTop.Pressed += () => TaskHelper.RunSafely(PlayEdge(false));
-            playBottom.Pressed += () => TaskHelper.RunSafely(PlayEdge(true));
-            ui.AddChild(display);
-
-            var pile = PileType.Draw.GetPile(player);
-            var timer = new Godot.Timer { WaitTime = 0.2 };
-            display.AddChild(timer);
-            timer.Timeout += Refresh;
-            timer.Start();
-            Refresh();
-            return display;
-
-            async Task PlayEdge(bool bottom)
-            {
-                if (busy || !singlePlayer || relic.IsUsedUp || !CombatManager.Instance.IsInProgress
-                    || combat.CurrentSide != player.Creature.Side) return;
-                busy = true;
-                try
-                {
-                    var context = new HookPlayerChoiceContext(relic, player.NetId, combat, GameActionType.Combat);
-                    await context.AssignTaskAndWaitForPauseOrCompletion(relic.TryPlayEdge(context, bottom));
-                    if (context.Task is { } action) await action;
-                    relic.InvokeExecutionFinished();
-                }
-                finally { busy = false; }
-            }
-
-            void Refresh()
-            {
-                var cards = pile.Cards;
-                var top = cards.FirstOrDefault();
-                var lines = new List<string> { top is null ? "Draw pile is empty" : "Top · " + CardLabel(top) };
-                if (top is not null)
-                {
-                    int middleCount = Math.Max(0, cards.Count - (relic.RevealsBottom ? 2 : 1));
-                    int unknown = 0;
-                    for (int i = 1; i <= middleCount; i++)
-                    {
-                        if (relic.Seen.Contains(cards[i]))
-                        {
-                            if (unknown > 0) lines.Add(new string('▓', Math.Min(unknown, 6)));
-                            unknown = 0;
-                            lines.Add(CardLabel(cards[i]));
-                        }
-                        else unknown++;
-                    }
-                    if (unknown > 0) lines.Add(new string('▓', Math.Min(unknown, 6)));
-                    if (relic.RevealsBottom && cards.Count > 1) lines.Add("Bottom · " + CardLabel(cards[^1]));
-                }
-                text.Text = string.Join("\n", lines);
-                text.TooltipText = top?.GetDescriptionForPile(PileType.Draw) ?? "";
-                var bottom = cards.LastOrDefault();
-                bool blocked = busy || relic.IsUsedUp || !CombatManager.Instance.IsInProgress || combat.CurrentSide != player.Creature.Side;
-                playTop.Disabled = blocked || top is null || top.Keywords.Contains(CardKeyword.Unplayable);
-                playBottom.Disabled = blocked || bottom is null || bottom.Keywords.Contains(CardKeyword.Unplayable);
-                display.Modulate = relic.IsUsedUp ? Colors.Gray : Colors.White;
-            }
-        }, ExtraCombatUi.CombatUiPositioning.Left);
-
+        ExtraCombatUi.RegisterCombatUiElement(DrawPileReadout.Add);
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
             if (!combat.Players.Any(p => p.Relics.OfType<DrawPileRelic>().Any())) return;
@@ -120,38 +44,50 @@ internal static class CombatReadouts
         });
     }
 
-    private static string CardLabel(MegaCrit.Sts2.Core.Models.CardModel card)
-        => $"{(card.EnergyCost.CostsX ? "X" : card.EnergyCost.GetResolved().ToString())} · {card.Title}";
-
     private static void RefreshDamage(ScrollContainer scroll, Creature target, IReadOnlyList<DelayedAttack> pending, Player[] players)
     {
         var rows = scroll.GetChild<VBoxContainer>(0);
-        int total = pending.Sum(attack => attack.Total);
-        int blocked = Math.Min(total, target.Block);
-        var labels = new List<(string Text, string Tooltip, Color Color)>
+        var forecast = DelayedDamagePower.Predict(target, pending);
+        var delayedIcon = GD.Load<Texture2D>("res://Chronoskimmer/images/powers/power.png");
+        var blockIcon = new DefendIntent().GetTexture([target], target);
+        var attackIcon = new SingleAttackIntent(1).GetTexture([target], target);
+        var labels = new List<(Texture2D? Icon, string Text, string Tooltip, Color Color, IReadOnlyList<DelayedMultiplier> Multipliers)>
         {
-            (blocked > 0 ? $"Delayed: {total} − {blocked} = {total - blocked}" : $"Delayed: {total}", "", Colors.White)
+            (delayedIcon, forecast.Blocked + forecast.Capped == 0
+                ? $"{forecast.Total}"
+                : $"{forecast.Total}{(forecast.Blocked > 0 ? $" − {forecast.Blocked}" : "")}{(forecast.Capped > 0 ? $" − {forecast.Capped}" : "")} = {forecast.HpLoss}",
+                "Delayed damage after Block and Hard to Kill", Colors.White, [])
         };
-        if (blocked > 0) labels.Add(($"Block · {blocked}", "", Colors.LightBlue));
+        if (forecast.Blocked > 0)
+            labels.Add((blockIcon, forecast.Blocked.ToString(), "Damage absorbed by Block", Colors.LightBlue, []));
+        if (forecast.Capped > 0)
+            labels.Add((target.GetPower<HardToKillPower>()?.Icon, forecast.Capped.ToString(), "Damage prevented by Hard to Kill", Colors.LightBlue, []));
         foreach (var hit in pending)
         {
             var owner = hit.Source.Owner;
             var color = owner.Character.MapDrawingColor;
             string prefix = players.Count(p => p.Character.MapDrawingColor == color) > 1
                 ? $"P{Array.IndexOf(players, owner) + 1}: " : "";
-            labels.Add(($"{prefix}{hit.DamagePerHit}{(hit.Hits > 1 ? $" × {hit.Hits}" : "")}",
-                hit.Source.GetDescriptionForPile(PileType.Draw), color));
+            labels.Add((attackIcon, $"{prefix}{hit.DamagePerHit}{(hit.Hits > 1 ? $" × {hit.Hits}" : "")}",
+                hit.Source.Title, color, hit.Multipliers));
         }
 
         for (int i = 0; i < labels.Count; i++)
         {
-            var line = i < rows.GetChildCount()
-                ? rows.GetChild<Label>(i)
-                : new Label { MouseFilter = Control.MouseFilterEnum.Stop };
-            if (line.GetParent() is null) rows.AddChild(line);
-            line.Text = labels[i].Text;
-            line.TooltipText = labels[i].Tooltip;
-            line.Modulate = labels[i].Color;
+            var data = labels[i];
+            var row = i < rows.GetChildCount() ? rows.GetChild<HBoxContainer>(i) : new HBoxContainer();
+            if (row.GetParent() is null) rows.AddChild(row);
+            var rowText = $"{data.Text}|{data.Tooltip}|{data.Color}|{string.Join(",", data.Multipliers.Select(m => $"{m.Name}:{m.Factor}"))}";
+            if (row.HasMeta("chronoskimmer_readout") && row.GetMeta("chronoskimmer_readout").AsString() == rowText) continue;
+            row.SetMeta("chronoskimmer_readout", rowText);
+            foreach (var child in row.GetChildren())
+            {
+                row.RemoveChild(child);
+                child.QueueFree();
+            }
+            AddCell(row, data.Icon, data.Text, data.Tooltip, data.Color);
+            foreach (var modifier in data.Multipliers)
+                AddCell(row, modifier.Icon, $"×{modifier.Factor:0.##}", modifier.Name, Colors.White);
         }
         while (rows.GetChildCount() > labels.Count)
         {
@@ -159,5 +95,17 @@ internal static class CombatReadouts
             rows.RemoveChild(last);
             last.QueueFree();
         }
+    }
+
+    private static void AddCell(HBoxContainer row, Texture2D? icon, string text, string tooltip, Color color)
+    {
+        if (icon is not null)
+            row.AddChild(new TextureRect
+            {
+                Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(18, 18), TooltipText = tooltip
+            });
+        row.AddChild(new Label { Text = text, TooltipText = tooltip, MouseFilter = Control.MouseFilterEnum.Stop, Modulate = color });
     }
 }

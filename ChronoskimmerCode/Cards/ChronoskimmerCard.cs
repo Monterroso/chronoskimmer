@@ -106,8 +106,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         return (await CardSelectCmd.FromSimpleGrid(context, cards, Owner, prefs)).ToArray();
     }
 
-    protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0)
-        => DiscoverySelection.Run(context, Owner, filter, discount);
+    protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0, bool anyColor = false)
+        => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor);
 
     protected Task ChangeStance<T>(PlayerChoiceContext context, int amount) where T : ChronoskimmerStance
         => ChronoskimmerStance.Enter<T>(context, this, amount);

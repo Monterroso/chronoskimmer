@@ -14,7 +14,7 @@ Protect,Common,Skill,2,Gain 11 (15) block,Retain
 Realization,Common,Skill,1,Draw 3 (4) cards,Buried
 Promised Death,Common,Attack,1,Deal 14 (18) damage.,Buried
 Not Now,Common,Skill,1,"Next turn,  gain 2 (3) energy and draw 1 card.",
-Hollow Stance,Common,Skill,1,Gain 7 block. Gain 5 block next time you play a stance.,Exhaust. (Innate)
+Hollow Stance,Common,Skill,1,Gain 7 block. Gain 5 block next time you play a stance.,"Exhaust, (Innate)"
 Confidence,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage.,
 Trigger Points,Common,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain)
 Expect Pain,Common,Skill,1,Gain 10 (14) Delayed block. Draw 1 card.,
@@ -65,14 +65,14 @@ Time Loop,Rare,Power,2,"When triggered, Delayed block and damage are re-applied 
 Rewrite Future,Rare,Skill,1 ,Choose a card in your draw pile. Discover a new card to transform it into. It's free until played.,Exhaust (Exhaust)
 Omniscience,Rare,Skill,4 (3),Choose a card in your draw pile. Play it twice and exhaust it.,Exhaust
 Master Reality,Rare,Power,1 (0),"Whenever you create a card during combat, upgrade it.",
-Delayed Gratification,Rare,Skill,0,"Gain 1 energy and draw 1 card. When Retained, increase energy gained and cards drawn by 1.","Retain, Exhaust"
+Delayed Gratification,Rare,Skill,0,"Gain 0 (1) energy and draw 1 card. When Retained, increase these values by 1.","Retain, Exhaust"
 Cheat Death,Rare,Power,2 (1),"If you would die this combat, become invulnerable instead. You die at the end of your next turn.",
 Conjure Blade,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle an Expunger with X into your draw pile.,Exhaust
 Establishment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate)
 Multiple Timelines,Rare,Power,0,"When you discover, you have 1 (2) more option(s) to choose from.",
 Keepsake,Rare,Skill,-,"When Retained, gain 1 energy","Buried, Unplayable, Retain (Buried)"
 Rewind,Rare,Skill,2,Set your hp and block to what you had at the end of the previous turn.,(Retain)
-Wanderlust,Rare,Power,1,"At the start of your turn, Discover a card.",
+Wanderlust,Rare,Power,2,"At the start of your turn, Discover a card.",
 Fast-Forward,Rare,Skill,0,Immediately apply all Delayed damage and block ,Exhaust (Retain)
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
 Dejavu,Rare,Attack,3,Deal 1 damage. Delayed damage on target enemy will be re-applied every turn for the rest of combat.,Exhaust (Exhaust)
@@ -80,7 +80,7 @@ Treacherous Stance,Rare,Skill,1 (0),"Your next attack deals double damage. If yo
 Temporal Research,Rare,Attack,2,"Deal 5 damage, gain 5 block, apply 1 weak and 1 vulnerable. If fatal, increase one of these values by its initial amount.",(Retain)
 Impending Doom,Rare,Attack,6,Deal 66 damage. Costs 1 less each for each time you've Scried until played (until played).,
 Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your discard pile, you have 2 (3) extra strength and dexterity.",Buried
-Shape Reality,Ancient,Skill,3 (2),Change (almost) any number on the screen by 1 for the rest of combat.,"Retain, Exhaust"
+Shape Reality,Ancient,Skill,3 (2),Change (almost) any number on the screen by 1 for the rest of combat.,Retain. Exhaust
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,
 Expunger,Token,Attack,X,Deal 9 (15) damage X times.,
 Patience,Token,Attack,0,Deal 30 (40) Delayed damage.,Buried. Exhaust.

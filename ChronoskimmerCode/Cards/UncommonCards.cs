@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
@@ -69,7 +70,7 @@ public sealed class Clarity() : ChronoskimmerCard(1, CardType.Skill, CardRarity.
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         foreach (var card in await Select(context, PileType.Draw))
-            if (!card.EnergyCost.CostsX) card.EnergyCost.SetUntilPlayed(0);
+            DiscoverySelection.MakeFreeUntilPlayed(card);
     }
 }
 
@@ -133,7 +134,7 @@ public sealed class ForeignInfluence() : ChronoskimmerCard(1, CardType.Skill, Ca
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Discover(context, card => card.Type == CardType.Attack, int.MaxValue);
+        await Discover(context, card => card.Type == CardType.Attack, int.MaxValue, anyColor: true);
     }
 }
 
@@ -145,7 +146,7 @@ public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Discover(context, DiscoverySelection.IsPremonitionCandidate, int.MaxValue);
+        await Discover(context, DiscoverySelection.IsPremonitionCandidate, int.MaxValue, anyColor: true);
     }
 }
 
@@ -285,6 +286,7 @@ public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, 
 [CustomID("CHRONOSKIMMER-WRATH_STANCE")]
 public sealed class WrathStance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -296,6 +298,7 @@ public sealed class WrathStance() : ChronoskimmerCard(1, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-CALM_STANCE")]
 public sealed class CalmStance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -308,6 +311,7 @@ public sealed class CalmStance() : ChronoskimmerCard(1, CardType.Skill, CardRari
 [CustomID("CHRONOSKIMMER-WILD_STANCE")]
 public sealed class WildStance() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 17)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -321,7 +325,7 @@ public sealed class WildStance() : ChronoskimmerCard(0, CardType.Attack, CardRar
 public sealed class PensiveStance() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -380,17 +384,20 @@ public sealed class PremeditatedMurder() : ChronoskimmerCard(3, CardType.Attack,
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 15), (8, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, ChronoskimmerKeywords.Delayed];
-    private int _retained;
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
-        if (retainedCards.Contains(this)) _retained++;
+        if (retainedCards.Contains(this))
+        {
+            DynamicVars["Value1"].BaseValue += DynamicVars["Value2"].BaseValue;
+            NCard.FindOnTable(this, PileType.Hand)?.UpdateVisuals(PileType.Hand, CardPreviewMode.None);
+        }
         return Task.CompletedTask;
     }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Delay(context, play, play.Target!, Scale(12, 15) + _retained * Scale(8, 11));
+        await Delay(context, play, play.Target!, DynamicVars["Value1"].IntValue);
     }
 }
 
@@ -455,7 +462,7 @@ public sealed class Epiphany() : ChronoskimmerCard(3, CardType.Attack, CardRarit
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Attack(context, play, Scale(15, 20));
-        await Discover(context, card => !card.EnergyCost.CostsX && card.EnergyCost.Canonical >= 2, int.MaxValue);
+        await Discover(context, card => !card.EnergyCost.CostsX && card.EnergyCost.Canonical >= 2, int.MaxValue, anyColor: true);
     }
 }
 

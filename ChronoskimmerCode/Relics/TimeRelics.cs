@@ -7,7 +7,6 @@ using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using HarmonyLib;
 using Chronoskimmer.ChronoskimmerCode.Cards;
 using Chronoskimmer.ChronoskimmerCode.Character;
-using Chronoskimmer.ChronoskimmerCode.UI;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -36,7 +35,7 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     private static readonly ConditionalWeakTable<DrawPileRelic, CombatData> States = new();
     private CombatData State => States.GetOrCreateValue(this);
     public virtual bool RevealsBottom => false;
-    public override bool IsUsedUp => State.Used;
+    public bool SpentThisCombat => State.Used;
     public IReadOnlySet<CardModel> Seen => State.Seen;
     public int ScryCount => State.ScryCount;
     public CardModel? LastCard => State.LastCard;
@@ -98,27 +97,24 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
         return Task.CompletedTask;
     }
 
-    // The current display starts this action only in single-player combat.
-    public async Task TryPlayEdge(PlayerChoiceContext context, bool bottom)
+    public bool CanPlayEdge(CardModel card, bool bottom)
     {
-        if (State.Used || (bottom && !RevealsBottom) || Owner.Creature.CombatState is null) return;
+        if (SpentThisCombat || (bottom && !RevealsBottom) || Owner.Creature.CombatState is null
+            || card.Keywords.Contains(CardKeyword.Unplayable)) return false;
         var cards = PileType.Draw.GetPile(Owner).Cards;
-        var card = bottom ? cards.LastOrDefault() : cards.FirstOrDefault();
-        if (card is null || card.Keywords.Contains(CardKeyword.Unplayable)) return;
-        Creature? target = null;
-        if (card.TargetType == TargetType.AnyEnemy)
+        return card == (bottom ? cards.LastOrDefault() : cards.FirstOrDefault());
+    }
+
+    public async Task TryPlayEdge(PlayerChoiceContext context, CardModel card, bool bottom, Creature? target)
+    {
+        if (!CanPlayEdge(card, bottom)) return;
+        if (card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer)
         {
-            var enemies = Owner.Creature.CombatState.HittableEnemies.ToArray();
-            if (enemies.Length == 0) return;
-            int index = enemies.Length == 1 ? 0 : await CombatChoice.Select(context, Owner, "Choose a target",
-                Enumerable.Range(1, enemies.Length).Select(i => $"Enemy {i}").ToArray());
-            if (index < 0) return;
-            target = enemies[index];
+            if (target is null || !target.IsHittable || !card.IsValidTarget(target)) return;
         }
-        if (card.Pile?.Type != PileType.Draw || State.Used) return;
         State.Used = true;
-        Status = RelicStatus.Disabled;
         Flash();
+        Status = RelicStatus.Disabled;
         await CardCmd.AutoPlay(context, card, target);
     }
 }
@@ -152,20 +148,22 @@ public sealed class MercuryKnuckles : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Common;
-    public override bool IsUsedUp => _used;
 
     public override Task BeforeCombatStart()
     {
         _used = false;
+        Status = RelicStatus.Normal;
         return Task.CompletedTask;
     }
 
-    internal void ModifyNextAttack(ref int damage)
+    internal bool ModifyNextAttack(ref int damage)
     {
-        if (_used) return;
+        if (_used) return false;
         _used = true;
         damage *= 2;
         Flash();
+        Status = RelicStatus.Disabled;
+        return true;
     }
 }
 
@@ -174,11 +172,11 @@ public sealed class ClockworkGears : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
-    public override bool IsUsedUp => _used;
 
     public override Task BeforeCombatStart()
     {
         _used = false;
+        Status = RelicStatus.Normal;
         return Task.CompletedTask;
     }
 
@@ -187,6 +185,7 @@ public sealed class ClockworkGears : ChronoskimmerRelic
         if (_used || card.Owner != Owner || !card.Keywords.Contains(CardKeyword.Unplayable)) return;
         _used = true;
         Flash();
+        Status = RelicStatus.Disabled;
         await CardPileCmd.Draw(context, 2, Owner);
     }
 }
@@ -218,11 +217,11 @@ public sealed class DecrepitMap : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Rare;
-    public override bool IsUsedUp => _used;
 
     public override Task BeforeCombatStart()
     {
         _used = false;
+        Status = RelicStatus.Normal;
         return Task.CompletedTask;
     }
 
@@ -231,6 +230,7 @@ public sealed class DecrepitMap : ChronoskimmerRelic
         if (_used) return false;
         _used = true;
         Flash();
+        Status = RelicStatus.Disabled;
         return true;
     }
 }

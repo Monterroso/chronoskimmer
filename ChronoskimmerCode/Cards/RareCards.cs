@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
@@ -156,17 +157,23 @@ public sealed class MasterReality() : ChronoskimmerCard(1, CardType.Power, CardR
 public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
-    private int _retained;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(0, 1), (1, 1)];
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
-        if (retainedCards.Contains(this)) _retained++;
+        if (retainedCards.Contains(this))
+        {
+            DynamicVars["Value1"].BaseValue++;
+            DynamicVars["Value2"].BaseValue++;
+            NCard.FindOnTable(this, PileType.Hand)?.UpdateVisuals(PileType.Hand, CardPreviewMode.None);
+        }
         return Task.CompletedTask;
     }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await PlayerCmd.GainEnergy(1 + _retained, Owner);
-        await Draw(context, 1 + _retained);
+        int energy = DynamicVars["Value1"].IntValue;
+        if (energy > 0) await PlayerCmd.GainEnergy(energy, Owner);
+        await Draw(context, DynamicVars["Value2"].IntValue);
     }
 }
 
@@ -247,7 +254,7 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Skill, CardRarity.R
 }
 
 [CustomID("CHRONOSKIMMER-WANDERLUST")]
-public sealed class Wanderlust() : ChronoskimmerCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class Wanderlust() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
@@ -304,7 +311,7 @@ public sealed class Dejavu() : ChronoskimmerCard(3, CardType.Attack, CardRarity.
 [CustomID("CHRONOSKIMMER-TREACHEROUS_STANCE")]
 public sealed class TreacherousStance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Stance, CardKeyword.Exhaust];
     protected override int CostUpgrade => -1;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -329,7 +336,7 @@ public sealed class ImpendingDoom() : ChronoskimmerCard(6, CardType.Attack, Card
 }
 
 [CustomID("CHRONOSKIMMER-LESSONS_OF_THE_PAST")]
-public sealed class LessonsOfThePast() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class LessonsOfThePast() : ChronoskimmerCard(-1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Unplayable];

@@ -10,4 +10,6 @@ public static class ChronoskimmerKeywords
     [CustomEnum] public static CardKeyword Scry;
     [CustomEnum] public static CardKeyword Delayed;
     [CustomEnum] public static CardKeyword Discover;
+    [CustomEnum, KeywordProperties(AutoKeywordPosition.Before)]
+    public static CardKeyword Stance;
 }

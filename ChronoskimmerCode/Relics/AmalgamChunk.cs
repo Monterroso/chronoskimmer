@@ -14,11 +14,11 @@ public sealed class AmalgamChunk : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
-    public override bool IsUsedUp => _used;
 
     public override Task BeforeCombatStart()
     {
         _used = false;
+        Status = RelicStatus.Normal;
         return Task.CompletedTask;
     }
 
@@ -29,6 +29,7 @@ public sealed class AmalgamChunk : ChronoskimmerRelic
             return;
         _used = true;
         Flash();
+        Status = RelicStatus.Disabled;
         int pending = power.Amount;
         await PowerCmd.Remove(power);
         await CreatureCmd.GainBlock(target, pending, ValueProp.Unpowered, null);
