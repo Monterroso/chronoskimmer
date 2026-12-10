@@ -10,12 +10,18 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
         foreach (var attack in attacks)
             for (int hit = 0; hit < attack.Hits; hit++)
             {
-                int absorbed = Math.Min(block, attack.PerHit);
-                block -= absorbed;
+                int unblocked = ApplyBlock(ref block, attack.PerHit);
                 total += attack.PerHit;
-                blocked += absorbed;
-                if (cap > 0) capped += Math.Max(0, attack.PerHit - absorbed - cap);
+                blocked += attack.PerHit - unblocked;
+                if (cap > 0) capped += Math.Max(0, unblocked - cap);
             }
         return new(total, blocked, capped);
+    }
+
+    internal static int ApplyBlock(ref int block, int damage)
+    {
+        int absorbed = Math.Min(block, damage);
+        block -= absorbed;
+        return damage - absorbed;
     }
 }

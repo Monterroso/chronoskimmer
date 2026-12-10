@@ -12,8 +12,8 @@
   "CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER.description": "Your [gold]Delayed[/gold] damage and [gold]Delayed[/gold] Block resolve immediately.",
   "CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER.smartDescription": "Your [gold]Delayed[/gold] damage and [gold]Delayed[/gold] Block resolve immediately.",
   "CHRONOSKIMMER-TIME_LOOP_POWER.title": "Time Loop",
-  "CHRONOSKIMMER-TIME_LOOP_POWER.description": "Resolving [gold]Delayed[/gold] damage queues it again at reduced strength.",
-  "CHRONOSKIMMER-TIME_LOOP_POWER.smartDescription": "Resolving [gold]Delayed[/gold] damage queues it again at reduced strength.",
+  "CHRONOSKIMMER-TIME_LOOP_POWER.description": "Resolving Delayed Block or Delayed damage requeues a percentage of its original value.",
+  "CHRONOSKIMMER-TIME_LOOP_POWER.smartDescription": "Resolving [gold]Delayed Block[/gold] or [gold]Delayed damage[/gold] requeues {Amount}% of its original value.",
   "CHRONOSKIMMER-FLOW_OF_TIME_POWER.title": "Flow Of Time",
   "CHRONOSKIMMER-FLOW_OF_TIME_POWER.description": "Draw when your [gold]Delayed[/gold] damage resolves.",
   "CHRONOSKIMMER-FLOW_OF_TIME_POWER.smartDescription": "Draw when your [gold]Delayed[/gold] damage resolves.",
@@ -71,9 +71,9 @@
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.title": "Contingency Plan",
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.description": "On victory, regain some HP that you lost this combat.",
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.smartDescription": "On victory, regain some HP that you lost this combat.",
-  "CHRONOSKIMMER-DEJAVU_POWER.title": "Dejavu",
-  "CHRONOSKIMMER-DEJAVU_POWER.description": "Queue the remembered [gold]Delayed[/gold] attacks again each turn.",
-  "CHRONOSKIMMER-DEJAVU_POWER.smartDescription": "Queue the remembered [gold]Delayed[/gold] attacks again each turn.",
+  "CHRONOSKIMMER-DEJAVU_POWER.title": "Déjà Vu Strike",
+  "CHRONOSKIMMER-DEJAVU_POWER.description": "When the target takes Delayed damage from a consumed queue entry, that entry is reapplied.",
+  "CHRONOSKIMMER-DEJAVU_POWER.smartDescription": "When this enemy takes [gold]Delayed damage[/gold] from a consumed queue entry, that entry is reapplied.",
   "CHRONOSKIMMER-ADAPTIVE_RIPOSTE_POWER.title": "Adaptive Riposte",
   "CHRONOSKIMMER-ADAPTIVE_RIPOSTE_POWER.description": "If you take damage before your next turn, gain Block. Otherwise queue damage.",
   "CHRONOSKIMMER-ADAPTIVE_RIPOSTE_POWER.smartDescription": "If you take damage before your next turn, gain Block. Otherwise queue damage.",
@@ -94,5 +94,8 @@
   "CHRONOSKIMMER-WRATH_POWER.smartDescription": "You deal and take 50% more damage this turn.",
   "CHRONOSKIMMER-DIVINITY_POWER.title": "Blasphemous Divinity",
   "CHRONOSKIMMER-DIVINITY_POWER.description": "Your next attack deals triple damage. Die next turn.",
-  "CHRONOSKIMMER-DIVINITY_POWER.smartDescription": "Your next attack deals triple damage. Die next turn."
+  "CHRONOSKIMMER-DIVINITY_POWER.smartDescription": "Your next attack deals triple damage. Die next turn.",
+  "CHRONOSKIMMER-DELAYED_BLOCK_POWER.title": "Delayed Block",
+  "CHRONOSKIMMER-DELAYED_BLOCK_POWER.description": "Gain Block when your Block is cleared at the start of your turn.",
+  "CHRONOSKIMMER-DELAYED_BLOCK_POWER.smartDescription": "Gain {Amount} Block when your Block is cleared at the start of your turn."
 }

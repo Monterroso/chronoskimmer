@@ -16,7 +16,7 @@ public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardR
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Attack(context, play, Scale(7, 9));
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(7, 9));
+        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(7, 9));
     }
 }
 
@@ -26,7 +26,7 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<BlockNextTurnPower>() > 0 ? 2 : 1));
+        => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<DelayedBlockPower>() > 0 ? 2 : 1));
 }
 
 [CustomID("CHRONOSKIMMER-WRATH")]
@@ -64,6 +64,7 @@ public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-SLOW_DOWN")]
 public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -71,7 +72,7 @@ public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity
         if (play.Target is not { } target) return;
         await Apply<SlowPower>(context, target, 1);
         await Apply<WeakPower>(context, target, 2);
-        await Apply<WeakPower>(context, Owner.Creature, 2);
+        await Apply<WeakPower>(context, Owner.Creature, Scale(2, 1));
     }
 }
 

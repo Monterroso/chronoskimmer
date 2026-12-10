@@ -67,32 +67,24 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
     {
-        if (typeof(T) == typeof(BlockNextTurnPower))
-        {
-            if (target.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
-            {
-                borrowed.Settle(amount);
-                return Task.CompletedTask;
-            }
-            if (target.GetPowerAmount<InstantGratificationPower>() > 0)
-                return CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
-        }
-        return PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
+        return typeof(T) == typeof(DelayedBlockPower)
+            ? DelayedBlockPower.Enqueue(context, target, amount, this)
+            : PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
     }
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
 
     protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true)
     {
-        foreach (var enemy in CombatState?.HittableEnemies.ToArray() ?? [])
-            await DelayedDamagePower.Resolve(context, enemy, consume);
-        if (consume) DelayedDamagePower.ClearArea(CombatState);
-        if (Owner.Creature.GetPower<BlockNextTurnPower>() is { } power)
-        {
-            int amount = power.Amount;
-            if (consume) await PowerCmd.Remove(power);
-            await CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Unpowered, null);
-        }
+        if (CombatState is not { } combat) return;
+        var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
+            .Append(Owner.Creature).Distinct().ToArray();
+        foreach (var creature in creatures.Where(creature => creature.IsAlive))
+            await DelayedDamagePower.Resolve(context, creature, consume);
+        if (consume) DelayedDamagePower.ClearArea(combat);
+        foreach (var creature in creatures.Where(creature => creature.IsAlive))
+            if (creature.GetPower<DelayedBlockPower>() is { } power)
+                await power.Resolve(context, consume);
     }
 
     protected Task Delay(PlayerChoiceContext context, CardPlay play, Creature target, int amount, int hits = 1)

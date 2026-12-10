@@ -17,6 +17,8 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class DrawPileReadout
 {
+    private static readonly Func<NPlayerHand, bool> CanPlayCards =
+        AccessTools.MethodDelegate<Func<NPlayerHand, bool>>(AccessTools.Method(typeof(NPlayerHand), "CanPlayCards"));
     private static readonly Vector2 CardSize = new(93, 132);
     private const float CardScale = 0.29f;
     private const int MaxUnknown = 6;
@@ -66,7 +68,7 @@ internal static class DrawPileReadout
         }
 
         bool CanInteract() => !targeting && CombatManager.Instance.IsInProgress
-            && combat.CurrentSide == player.Creature.Side && NPlayerHand.Instance?.CanPlayCards() == true;
+            && combat.CurrentSide == player.Creature.Side && NPlayerHand.Instance is { } hand && CanPlayCards(hand);
 
         void Refresh()
         {
@@ -132,7 +134,7 @@ internal static class DrawPileReadout
             if (!CanInteract() || !relic.CanPlayEdge(active.Card, active.Bottom)) return;
             if (inputTiles.Any(tile => tile.GetGlobalRect().HasPoint(position)) || position.Y >= stack.GlobalPosition.Y - 24)
                 return;
-            DeckEdgeAction.Request(active.Card, null);
+            DeckEdgeAction.Request(active.Card, active.Bottom, null);
         }
 
         async Task SelectNativeTarget(CardModel card, bool bottom, Control tile)
@@ -145,7 +147,7 @@ internal static class DrawPileReadout
                     () => !GodotObject.IsInstanceValid(tile) || !relic.CanPlayEdge(card, bottom),
                     node => node is NCreature creature && card.IsValidTarget(creature.Entity));
                 if (await manager.SelectionFinished() is NCreature selected && relic.CanPlayEdge(card, bottom))
-                    DeckEdgeAction.Request(card, selected.Entity);
+                    DeckEdgeAction.Request(card, bottom, selected.Entity);
             }
             finally { targeting = false; }
         }

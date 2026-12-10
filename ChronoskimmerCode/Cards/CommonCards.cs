@@ -77,7 +77,7 @@ public sealed class ForeseeLife() : ChronoskimmerCard(2, CardType.Skill, CardRar
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Block(play, Scale(8, 10));
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(8, 10));
+        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(8, 10));
         await Scry(context, Scale(2, 4));
     }
 }
@@ -235,7 +235,7 @@ public sealed class ExpectPain() : ChronoskimmerCard(1, CardType.Skill, CardRari
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(10, 14));
+        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(10, 14));
         await Draw(context, 1);
     }
 }
