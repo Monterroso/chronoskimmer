@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 
@@ -41,6 +42,10 @@ internal static class ScrySelection
         var deckScene = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("screens/deck_view_screen"));
         var deckView = deckScene.Instantiate<Control>();
         var bar = deckView.GetNodeOrNull<Control>("%SortingBg");
+        var inspectScene = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("screens/inspect_relic_screen/inspect_relic_screen"));
+        var inspectView = inspectScene.Instantiate<Control>();
+        var previous = inspectView.GetNode<NGoldArrowButton>("LeftArrow");
+        var next = inspectView.GetNode<NGoldArrowButton>("RightArrow");
         var footer = new VBoxContainer();
         screen.AddChild(footer);
         footer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
@@ -60,17 +65,14 @@ internal static class ScrySelection
             var group = new HBoxContainer();
             controls[i] = group;
             reorder.AddChild(group);
-            var earlier = new Button { Text = "◀", TooltipText = "Move toward the top" };
-            var later = new Button { Text = "▶", TooltipText = "Move toward the bottom" };
-            earlier.Pressed += () => Move(cardIndex, -1);
-            later.Pressed += () => Move(cardIndex, 1);
-            group.AddChild(earlier);
+            AddArrow(group, previous, "Move toward the top", () => Move(cardIndex, -1));
             group.AddChild(new Label { Text = current[i].Title });
-            group.AddChild(later);
+            AddArrow(group, next, "Move toward the bottom", () => Move(cardIndex, 1));
         }
 
         if (known.Count > 0) AddCards(AddSection(footer, "Known order", bar, current[0], height: 82), known);
         if (unknown.Count > 0) AddCards(AddSection(footer, "Order unknown", bar, current[0], height: 82), unknown);
+        inspectView.Free();
         deckView.Free();
         screen.GetNode<NPeekButton>("%PeekButton").AddTargets(footer);
 
@@ -81,6 +83,17 @@ internal static class ScrySelection
             (order[from], order[to]) = (order[to], order[from]);
             reorder.MoveChild(controls[cardIndex], to);
         }
+    }
+
+    private static void AddArrow(HBoxContainer group, NGoldArrowButton template, string help, Action move)
+    {
+        var slot = new Control { CustomMinimumSize = new Vector2(28, 26), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var arrow = (NGoldArrowButton)template.Duplicate();
+        group.AddChild(slot);
+        slot.AddChild(arrow);
+        arrow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        arrow.TooltipText = help;
+        arrow.Released += _ => move();
     }
 
     private static HBoxContainer AddSection(VBoxContainer footer, string title, Control? template, CardModel first, int height)
@@ -111,7 +124,7 @@ internal static class ScrySelection
         foreach (var card in cards)
         {
             var tile = new Control { CustomMinimumSize = new Vector2(65, 80), TooltipText = card.Title };
-            if (!CombatCardPreview.Add(tile, card, PileType.Draw, new Vector2(32, 38), 0.20f))
+            if (CombatCardPreview.Add(tile, card, PileType.Draw, new Vector2(32, 38), 0.20f) is null)
                 tile.AddChild(new Label { Text = card.Title });
             row.AddChild(tile);
         }
