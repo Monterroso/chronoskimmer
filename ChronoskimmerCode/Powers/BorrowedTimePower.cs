@@ -24,13 +24,11 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
     }
 
     public override Task BeforeBlockGained(Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
-    {
-        if (creature != Owner || amount <= 0) return Task.CompletedTask;
-        Settle(amount);
-        return Task.CompletedTask;
-    }
+        => creature == Owner && amount > 0
+            ? Settle(new ThrowingPlayerChoiceContext(), amount)
+            : Task.CompletedTask;
 
-    internal void Settle(decimal amount)
+    internal async Task Settle(PlayerChoiceContext context, decimal amount)
     {
         foreach (int round in _dueByRound.Keys.ToArray())
         {
@@ -38,8 +36,9 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             _dueByRound[round] -= prevented;
             amount -= prevented;
             if (_dueByRound[round] == 0) _dueByRound.Remove(round);
-            if (amount <= 0) break;
+            if (amount <= 0) return;
         }
+        await DelayedDamagePower.PreventIncomingDamage(context, Owner, (int)amount);
     }
 
     public override decimal ModifyBlockMultiplicative(Creature target, decimal block, ValueProp props,

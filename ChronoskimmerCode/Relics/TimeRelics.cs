@@ -26,11 +26,9 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     {
         public bool Used { get; set; }
         public HashSet<CardModel> Seen { get; } = [];
-        public int ScryCount { get; set; }
         public CardModel? LastCard { get; set; }
         public int PlaysThisTurn { get; set; }
         public int StartingHp { get; set; }
-        public (int Hp, int Block)? PreviousEnd { get; set; }
     }
 
     private static readonly ConditionalWeakTable<DrawPileRelic, CombatData> States = new();
@@ -38,24 +36,9 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     public virtual bool RevealsBottom => false;
     public bool SpentThisCombat => State.Used;
     public IReadOnlySet<CardModel> Seen => State.Seen;
-    public int ScryCount => State.ScryCount;
     public CardModel? LastCard => State.LastCard;
     public int PlaysThisTurn => State.PlaysThisTurn;
     public int StartingHp => State.StartingHp;
-    public (int Hp, int Block)? PreviousEnd => State.PreviousEnd;
-
-    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (side == Owner.Creature.Side) State.PreviousEnd = (Owner.Creature.CurrentHp, Owner.Creature.Block);
-        if (side == CombatSide.Enemy)
-        {
-            DelayedDamagePower.ClearArea(Owner.Creature.CombatState);
-            await DelayedDamagePower.Resolve(context, Owner.Creature, consume: true);
-        }
-    }
-
-    public override Task AfterCreatureAddedToCombat(Creature creature)
-        => DelayedDamagePower.AddAreaToSummon(creature);
 
     public override Task BeforeCombatStart()
     {
@@ -79,7 +62,6 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
         List<CardModel> seen, List<CardModel> discarded)
     {
         if (player != Owner) return Task.CompletedTask;
-        State.ScryCount++;
         State.Seen.UnionWith(seen.Except(discarded));
         return Task.CompletedTask;
     }

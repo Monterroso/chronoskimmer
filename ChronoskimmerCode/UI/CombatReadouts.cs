@@ -1,5 +1,6 @@
 using BaseLib.Patches.UI;
 using Chronoskimmer.ChronoskimmerCode.Powers;
+using Chronoskimmer.ChronoskimmerCode.Character;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -14,14 +15,17 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 internal static class CombatReadouts
 {
     private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows,
-        Dictionary<DelayedAttack, HBoxContainer> Attacks);
+        Dictionary<DelayedAttack, HBoxContainer> Attacks)
+    {
+        public double Phase { get; set; }
+    }
 
     public static void Register()
     {
         ExtraCombatUi.RegisterCombatUiElement(DrawPileReadout.Add);
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
-            if (!combat.Players.Any(p => p.Relics.OfType<DrawPileRelic>().Any())) return;
+            if (!combat.Players.Any(p => p.Character is ChronoskimmerCharacter || p.Relics.OfType<DrawPileRelic>().Any())) return;
             var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 50 };
             ui.AddChild(layer);
             var area = LabelOf("", Colors.Orange);
@@ -29,13 +33,11 @@ internal static class CombatReadouts
             var displays = new Dictionary<Creature, EnemyDisplay>();
             var timer = new Godot.Timer { WaitTime = 0.05 };
             layer.AddChild(timer);
-            double phase = 0;
             int tick = 0;
             var delayedIcon = GD.Load<Texture2D>("res://Chronoskimmer/images/powers/power.png");
 
             timer.Timeout += () =>
             {
-                phase += 0.13;
                 var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
                 foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {
@@ -69,8 +71,8 @@ internal static class CombatReadouts
 
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
                     bool near = view.Panel.GetGlobalRect().Grow(26).HasPoint(layer.GetGlobalMousePosition());
-                    float wave = near ? 1.5f : 4f;
-                    view.Panel.GlobalPosition = anchor + new Vector2(0, wave * (float)Math.Sin(phase + bounds.Position.X / 160));
+                    view.Phase += near ? 0.045 : 0.13;
+                    view.Panel.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(view.Phase + bounds.Position.X / 160));
                     view.Panel.Scale = view.Panel.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
                         Refresh(layer, target, view, pending);

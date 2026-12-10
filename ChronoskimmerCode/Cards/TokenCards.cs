@@ -41,6 +41,6 @@ public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarit
     {
         if (play.Target is null) return;
         await Delay(context, play, play.Target!, Scale(20, 30));
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(10, 15));
+        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(10, 15));
     }
 }

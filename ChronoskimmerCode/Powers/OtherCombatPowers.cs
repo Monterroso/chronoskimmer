@@ -101,22 +101,10 @@ public sealed class ContingencyPlanPower : ChronoskimmerBuff
 }
 
 [CustomID("CHRONOSKIMMER-DEJAVU_POWER")]
-public sealed class DejavuPower : ChronoskimmerPower
+public sealed class DejaVuStrikePower : ChronoskimmerPower
 {
-    private readonly List<DelayedAttack> _remembered = [];
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerType Type => MegaCrit.Sts2.Core.Entities.Powers.PowerType.Debuff;
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerStackType StackType => MegaCrit.Sts2.Core.Entities.Powers.PowerStackType.Single;
-
-    internal void Remember(IEnumerable<DelayedAttack> attacks) => _remembered.AddRange(attacks);
-
-    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-    {
-        // Requeue on the player's turn end so the stored entries join the next enemy turn's queue.
-        if (side == Owner.Side) return;
-        foreach (var entry in _remembered)
-            if (!DelayedDamagePower.Entries(Owner).Contains(entry))
-                await DelayedDamagePower.AddSnapshot(context, Owner, entry);
-    }
 }
 
 [CustomID("CHRONOSKIMMER-ADAPTIVE_RIPOSTE_POWER")]

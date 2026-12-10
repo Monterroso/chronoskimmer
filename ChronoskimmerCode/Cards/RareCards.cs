@@ -66,19 +66,16 @@ public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRa
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
-        if (power is not null && Owner.Creature.GetPower<BlockNextTurnPower>() is { } delayed)
-        {
-            power.Settle(delayed.Amount);
-            await PowerCmd.Remove(delayed);
-        }
+        if (power is not null && Owner.Creature.GetPower<DelayedBlockPower>() is { } delayed)
+            await delayed.Resolve(context, consume: true);
     }
 }
 
 [CustomID("CHRONOSKIMMER-ONE_WITH_EVERYTHING")]
 public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy, gainsBlock: true)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, CardKeyword.Exhaust, ChronoskimmerKeywords.Buried, ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.DelayedDamage];
-    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
+    protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
 
     public override bool CanBeGeneratedInCombat => false;
     public override bool CanBeGeneratedByModifiers => false;
@@ -87,9 +84,12 @@ public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, 
     {
         if (play.Target is null) return;
         await Attack(context, play, 1);
-        await Delay(context, play, play.Target!, 1);
         await Block(play, 1);
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, 1);
+        if (IsUpgraded)
+        {
+            await Delay(context, play, play.Target, 1);
+            await Apply<DelayedBlockPower>(context, Owner.Creature, 1);
+        }
         await PlayerCmd.GainEnergy(1, Owner);
         await PlayerCmd.GainGold(1, Owner);
         await CreatureCmd.Heal(Owner.Creature, 1);
@@ -101,11 +101,12 @@ public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, 
 [CustomID("CHRONOSKIMMER-TIME_LOOP")]
 public sealed class TimeLoop() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 30)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<TimeLoopPower>(context, Owner.Creature, Scale(25, 50));
+        await Apply<TimeLoopPower>(context, Owner.Creature, Scale(20, 30));
     }
 }
 
@@ -244,9 +245,17 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Skill, CardRarity.R
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        base.AddExtraArgsToDescription(description);
+        var old = CombatState is { } combat ? CombatCardHistory.PreviousEnd(combat, Owner.Creature) : null;
+        description.Add("PreviousHp", old?.Hp.ToString() ?? "—");
+        description.Add("PreviousBlock", old?.Block.ToString() ?? "—");
+    }
+
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (TimeRelic?.PreviousEnd is not { } old) return;
+        if (CombatCardHistory.PreviousEnd(CombatState, Owner.Creature) is not { } old) return;
         await CreatureCmd.SetCurrentHp(Owner.Creature, old.Hp);
         await CreatureCmd.LoseBlock(context, Owner.Creature, Owner.Creature.Block, Owner.Creature);
         if (old.Block > 0) await CreatureCmd.GainBlock(Owner.Creature, old.Block, ValueProp.Unpowered, null);
@@ -267,9 +276,9 @@ public sealed class Wanderlust() : ChronoskimmerCard(1, CardType.Power, CardRari
 }
 
 [CustomID("CHRONOSKIMMER-FAST_FORWARD")]
-public sealed class FastForward() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class StuckOnReplay() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage, ChronoskimmerKeywords.DelayedBlock];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -292,31 +301,30 @@ public sealed class DoubleTime() : ChronoskimmerCard(1, CardType.Skill, CardRari
 }
 
 [CustomID("CHRONOSKIMMER-DEJAVU")]
-public sealed class Dejavu() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage];
-    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, ChronoskimmerKeywords.DelayedDamage];
+    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Target is null) return;
-        var target = play.Target!;
+        if (play.Target is not { } target) return;
         await Attack(context, play, 1);
-        if (!target.IsHittable) return;
-        var entries = DelayedDamagePower.Entries(target);
-        if (entries.Count == 0) return;
-        var power = await PowerCmd.Apply<DejavuPower>(context, target, 1, Owner.Creature, this);
-        if (power is not null) power.Remember(entries);
+        if (target.IsHittable) await Apply<DejaVuStrikePower>(context, target, 1);
     }
 }
 
 [CustomID("CHRONOSKIMMER-IMPENDING_DOOM")]
 public sealed class ImpendingDoom() : ChronoskimmerCard(6, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.Buried];
+
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
-        modifiedCost = Math.Max(0, originalCost - (TimeRelic?.ScryCount ?? 0));
-        return card == this && Pile?.IsCombatPile == true && modifiedCost != originalCost;
+        modifiedCost = originalCost;
+        if (card != this || Pile?.IsCombatPile != true) return false;
+        modifiedCost = Math.Max(0, originalCost - CombatCardHistory.ScryCount(CombatState, Owner.Creature));
+        return modifiedCost != originalCost;
     }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

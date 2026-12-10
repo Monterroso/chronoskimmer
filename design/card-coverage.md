@@ -81,9 +81,9 @@ The following models are registered for this playtest build.
 | Keepsake | Source |
 | Rewind | Source |
 | Wanderlust | Source |
-| Fast-Forward | Source |
+| Stuck on Replay | Source |
 | Double Time | Source |
-| Dejavu | Source |
+| Déjà Vu Strike | Source |
 | Blasphemous Divinity | Source |
 | Temporal Research | Source |
 | Impending Doom | Source |

@@ -153,8 +153,8 @@ public sealed class ForeignInfluence() : ChronoskimmerCard(1, CardType.Skill, Ca
 [CustomID("CHRONOSKIMMER-PREMONITION")]
 public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
-    protected override int CostUpgrade => -1;
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
+    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -269,7 +269,7 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Block(play, Scale(5, 8));
-        int amount = Owner.Creature.GetPowerAmount<BlockNextTurnPower>();
+        int amount = Owner.Creature.GetPowerAmount<DelayedBlockPower>();
         if (amount > 0) await CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Unpowered, null);
     }
 }
@@ -330,7 +330,7 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(7, 10));
+        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(7, 10));
         var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Scale(9, 12), Owner.Creature, this);
         if (applied is not null) applied.StartingHp = TimeRelic?.StartingHp ?? Owner.Creature.CurrentHp;
     }
@@ -432,7 +432,7 @@ public sealed class NowAndThen() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (TimeRelic?.PlaysThisTurn == 0) await Block(play, Scale(10, 13));
-        else await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(12, 15));
+        else await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(12, 15));
     }
 }
 
