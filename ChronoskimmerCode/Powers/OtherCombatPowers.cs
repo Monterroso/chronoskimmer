@@ -54,7 +54,15 @@ public sealed class LoseEnergyNextTurnPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-ECHOING_DAMAGE_POWER")]
 public sealed class EchoingDamagePower : ChronoskimmerPower
 {
-    private readonly List<(CardModel Card, int Damage)> _sources = [];
+    private List<(CardModel Card, int Damage)> _sources = [];
+    private Dictionary<Player, int> _lastTurn = [];
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _sources = [];
+        _lastTurn = [];
+    }
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerType Type => MegaCrit.Sts2.Core.Entities.Powers.PowerType.Debuff;
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerStackType StackType => MegaCrit.Sts2.Core.Entities.Powers.PowerStackType.Counter;
 
@@ -62,6 +70,9 @@ public sealed class EchoingDamagePower : ChronoskimmerPower
 
     public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
     {
+        if (player.PlayerCombatState is not { } combat || _lastTurn.GetValueOrDefault(player, -1) == combat.TurnNumber)
+            return;
+        _lastTurn[player] = combat.TurnNumber;
         foreach (var (card, damage) in _sources.Where(item => item.Card.Owner == player).ToArray())
             await DelayedDamagePower.Enqueue(context, Owner, card, damage, 1, alreadyModified: true, nonAttack: true);
     }

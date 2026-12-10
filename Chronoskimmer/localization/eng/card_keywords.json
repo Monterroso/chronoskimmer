@@ -6,7 +6,7 @@
   "CHRONOSKIMMER-DISCOVER.title": "Discover",
   "CHRONOSKIMMER-DISCOVER.description": "Choose one of three randomly offered cards from the indicated pool.",
   "CHRONOSKIMMER-DELAYEDDAMAGE.title": "Delayed Damage",
-  "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Effects that deal Delayed damage are resolved at the end of the enemy turn, and are influenced by any effects (except Slowed) that would be gained or lost before being resolved. Slowed multiplier is applied the moment the card is played instead of when it is resolved.",
+  "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Delayed damage is resolved at the end of the enemy turn. Slow effect's damage multiplier is applied the moment the Delayed attack damage is queued. Other modifiers are applied the moment Delayed attack damage is dealt.",
   "CHRONOSKIMMER-DELAYEDBLOCK.title": "Delayed Block",
   "CHRONOSKIMMER-DELAYEDBLOCK.description": "Gain this Block at the start of your next turn."
 }

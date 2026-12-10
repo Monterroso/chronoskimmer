@@ -3,34 +3,36 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class CombatCardPreview
 {
-    public static bool Add(Control parent, CardModel model, PileType pile, Vector2 position, float scale,
-        Action<NCard>? customize = null)
+    // Keep the preview's native card instance outside the game's shared card pool.
+    internal static NCard? Create(CardModel model)
     {
-        // Native card scene, owned by this preview so its visual state never enters the game's reward card pool.
-        if (ResourceLoader.Load<PackedScene>("res://scenes/cards/card.tscn") is not { } scene) return false;
+        if (ResourceLoader.Load<PackedScene>("res://scenes/cards/card.tscn") is not { } scene) return null;
         var visual = scene.Instantiate<NCard>();
-        visual.Ready += () =>
-        {
-            visual.Model = model;
-            visual.Visibility = ModelVisibility.Visible;
-            visual.UpdateVisuals(pile, CardPreviewMode.None);
-            visual.Position = position;
-            visual.Scale = Vector2.One * scale;
-            IgnorePointer(visual);
-            customize?.Invoke(visual);
-        };
-        parent.AddChild(visual);
-        return true;
+        visual.Model = model;
+        visual.Visibility = ModelVisibility.Visible;
+        return visual;
     }
 
-    private static void IgnorePointer(Node node)
+    internal static NPreviewCardHolder? Add(Control parent, CardModel model, PileType pile, Vector2 position,
+        float scale, bool showHoverTips = true)
     {
-        if (node is Control control) control.MouseFilter = Control.MouseFilterEnum.Ignore;
-        foreach (var child in node.GetChildren()) IgnorePointer(child);
+        if (Create(model) is not { } visual) return null;
+        var holder = NPreviewCardHolder.Create(visual, showHoverTips, scaleOnHover: false);
+        if (holder is null)
+        {
+            visual.Free();
+            return null;
+        }
+        parent.AddChild(holder);
+        holder.Position = position;
+        holder.SetCardScale(Vector2.One * scale);
+        visual.UpdateVisuals(pile, CardPreviewMode.Normal);
+        return holder;
     }
 }

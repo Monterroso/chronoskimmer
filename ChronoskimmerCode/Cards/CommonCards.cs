@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.HoverTips;
 using BaseLib.Extensions;
 using BaseLib.Hooks;
 using Chronoskimmer.ChronoskimmerCode.Relics;
@@ -18,6 +19,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-JUST_LUCKY")]
 public sealed class JustLucky() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override int DamageDisplayValue => 3;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2), (2, 3), (3, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
@@ -32,6 +34,7 @@ public sealed class JustLucky() : ChronoskimmerCard(0, CardType.Attack, CardRari
 [CustomID("CHRONOSKIMMER-CUT_THROUGH_FATE")]
 public sealed class CutThroughFate() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
@@ -85,6 +88,7 @@ public sealed class ForeseeLife() : ChronoskimmerCard(2, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-FORESEE_DEATH")]
 public sealed class ForeseeDeath() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 12), (12, 15), (2, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.DelayedDamage];
 
@@ -100,6 +104,7 @@ public sealed class ForeseeDeath() : ChronoskimmerCard(2, CardType.Attack, CardR
 [CustomID("CHRONOSKIMMER-RECURRING_DISASTER")]
 public sealed class RecurringDisaster() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 12)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -142,6 +147,7 @@ public sealed class BranchingPaths() : ChronoskimmerCard(1, CardType.Skill, Card
 [CustomID("CHRONOSKIMMER-CARVE_FUTURE")]
 public sealed class CarveFuture() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -179,6 +185,7 @@ public sealed class Realization() : ChronoskimmerCard(1, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-PROMISED_DEATH")]
 public sealed class PromisedDeath() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried];
 
@@ -243,6 +250,8 @@ public sealed class ExpectPain() : ChronoskimmerCard(1, CardType.Skill, CardRari
 [CustomID("CHRONOSKIMMER-SLOW_TIME")]
 public sealed class SlowTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
+
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (1, 2)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -257,6 +266,7 @@ public sealed class SlowTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity
 [CustomID("CHRONOSKIMMER-IMPROVISED_WEAPON")]
 public sealed class ImprovisedWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 9)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 

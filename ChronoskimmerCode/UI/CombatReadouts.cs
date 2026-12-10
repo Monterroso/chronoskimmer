@@ -14,7 +14,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class CombatReadouts
 {
-    private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows,
+    private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows, Label Borrowed,
         Dictionary<DelayedAttack, HBoxContainer> Attacks)
     {
         public double Phase { get; set; }
@@ -52,9 +52,10 @@ internal static class CombatReadouts
                     var bounds = node.Hitbox.GetGlobalRect();
                     if (target.IsEnemy) lowest = Math.Max(lowest, bounds.End.Y);
                     var pending = DelayedDamagePower.Entries(target);
+                    int borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>()?.PendingDamage ?? 0;
                     if (!displays.TryGetValue(target, out var view))
                     {
-                        if (pending.Count == 0) continue;
+                        if (pending.Count == 0 && borrowed == 0) continue;
                         var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         var summary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         AddIcon(summary, delayedIcon);
@@ -65,7 +66,9 @@ internal static class CombatReadouts
                         var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         panel.AddChild(rows);
                         layer.AddChild(panel);
-                        view = new(panel, total, rows, new(ReferenceEqualityComparer.Instance));
+                        var borrowedRow = LabelOf("", Colors.MediumPurple);
+                        panel.AddChild(borrowedRow);
+                        view = new(panel, total, rows, borrowedRow, new(ReferenceEqualityComparer.Instance));
                         displays[target] = view;
                     }
 
@@ -75,12 +78,12 @@ internal static class CombatReadouts
                     view.Panel.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(view.Phase + bounds.Position.X / 160));
                     view.Panel.Scale = view.Panel.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
-                        Refresh(layer, target, view, pending);
+                        Refresh(layer, target, view, pending, borrowed);
                 }
 
                 var areaEntries = DelayedDamagePower.AreaEntries(combat);
                 area.Visible = areaEntries.Count > 0;
-                area.GlobalPosition = new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 18);
+                area.GlobalPosition = new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 60);
                 area.Text = $"✹  Area · {string.Join(" + ", areaEntries.Select(entry => entry.Hits == 1
                     ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{entry.Hits}"))}";
                 tick++;
@@ -89,11 +92,13 @@ internal static class CombatReadouts
         });
     }
 
-    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending)
+    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed)
     {
         var projection = DelayedDamagePower.Project(target, pending);
         var forecast = projection.Total;
-        view.Total.Text = forecast.Blocked + forecast.Capped > 0
+        view.Borrowed.Visible = borrowed > 0;
+        view.Borrowed.Text = $"♨  {borrowed} Borrowed Time";
+        view.Total.Text = borrowed > 0 ? (forecast.HpLoss + borrowed).ToString() : forecast.Blocked + forecast.Capped > 0
             ? $"{forecast.Total}{(forecast.Blocked > 0 ? $" − {forecast.Blocked} Block" : "")}{(forecast.Capped > 0 ? $" − {forecast.Capped} cap" : "")} = {forecast.HpLoss}"
             : forecast.Total.ToString();
 
@@ -161,14 +166,16 @@ internal static class CombatReadouts
             if (groups.Count > 1) row.AddChild(LabelOf(")", color));
             foreach (var m in shared) AddMultiplier(row, m);
         }
-        view.Panel.Visible = pending.Count > 0;
+        view.Panel.Visible = pending.Count > 0 || borrowed > 0;
     }
 
-    private static string ModifierKey(DelayedMultiplier m) => $"{m.Name}:{m.Factor}";
+    private static string ModifierKey(DelayedMultiplier m) => $"{m.Name}:{m.Factor}:{m.Additive}";
 
     private static void AddMultiplier(HBoxContainer row, DelayedMultiplier m)
     {
-        row.AddChild(LabelOf($"×{m.Factor:0.##}", Colors.White));
+        var amount = LabelOf(m.Additive != 0 ? $"{m.Additive:+0;−0}" : $"×{m.Factor:0.##}", Colors.White);
+        amount.TooltipText = m.Name;
+        row.AddChild(amount);
         AddIcon(row, m.Icon);
     }
 

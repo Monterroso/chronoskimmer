@@ -1,0 +1,61 @@
+The previous prompt was accidentally duplicating prompt number 3. Here are the new instructions:
+
+# General
+
+Try to avoid creating custom popups, windows, or prompts, and use as much of the game's native interface elements as possible.
+
+# Scry GUI
+
+The interface for the scrying is a good mockup, but the goal is to integrate the mechanic into the game's native UI. Ideally, we should keep the functionality of the current custom solution while keeping the native look of the game intact.
+
+Try to implement this, modifying the native interface if necessary. Take inspiration from how the game handles the deck viewer: there is a bar at the top of the screen with options for sorting the cards, and the cards are displayed underneath. Perhaps we can re-use this native element as a line separating the 3 sections of the Scrying interface.
+
+# Topdeck preview
+
+The added functionality works well, but the rendering still uses custom logic. Try to match the way cards are rendered in the player's hand as closely as possible, referencing the game's code. The cards rendered in hand can be dragged around, and if they have a target, they instead result in a targeting arrow following the cursor.
+
+# Delayed damage
+
+## Delayed Keyword
+
+Adjust the Delayed Damage keyword wording to say "Delayed damage is resolved at the end of the enemy turn. Slow effect's damage multiplier is applied the moment the Delayed attack damage is queued. Other modifiers are applied the moment Delayed attack damage is dealt."
+
+## Delayed damage preview
+
+Previous instructions mentioned creating a Delayed damage queue for the player if the player would deal Delayed damage to an enemy with thorns. This was confusing in practice; the functionality should be removed.
+
+Some enemies apply debuffs like Weak, Shrink, and negative Strength to the player that will affect the damage of Delayed attacks. Since it's possible to deterministically know that the player would get a specific debuff based on the enemy's intent, the Delayed damage preview should calculate this the moment Delayed damage is applied.
+For example, the player uses Future Strike against Shrinker beetle the turn it applies Shrink to the player. Since it's possible to determine that Shrink would lower the Delayed damage, this should be reflected in the preview.
+If the beetle dies, the preview should remove the negative multiplier.
+
+The area preview should be lowered a little as to not obstruct the enemy health UI
+
+# Wording
+
+Change the Echoing Damage status effect to "Deal Delayed damage at the start of your turn."
+
+# Cards
+
+All mentions of Weak and Vulnerable should be capitalized and formatted as keywords.
+
+The text on many of the character's attacks doesn't react to attack damage modifiers like Strength or Vulnerable. Perhaps some their damage values are currently formatted as text and not a damage number?
+
+Temporal Research seems to display its numeric values as unformatted text, meaning that its damage and block are unaffected by buffs and debuffs. It also doesn't seem to work as intended, not improving when Fatal. Use the base game's Fatal keyword and re-implement the card with its new effect.
+
+Déjà vu Strike (formerly Dejavu) should now apply a new debuff
+
+Time Loop should upgrade from 20% to 30%; currently (50%) is left in the card's text.
+The status effect should read, "Triggered Delayed damage is reapplied."
+The status effect icon should have a % symbol at the end.
+Time loop should synergize with Instant Gratification. For example, dealing 20 Delayed damage instantly via Instant Gratification would then apply 25% of that damage again. This would apply 5 Delayed damage, which would then be re-applied as 1 damage
+
+Borrowed Time doesn't show the Delayed damage preview for the player. Make sure that Delayed damage taken by the player is handled in the same way as it is for the enemies, including the health bar preview.
+The player's character should play the taking damage animation when the Delayed damage is triggered and not when it's applied.
+
+Stuck on Replay (formerly Fast-Forward) should trigger the delayed damage applied to the player as well.
+
+Add Rewind to the list of cards that can't be generated during combat.
+Rewind doesn't seem to recover the player's hitpoints.
+Rewind's new text includes "\(%A hp, %B block\)" replace %A with the HP the player had on the previous turn, and do the same for %B and block.
+
+Echoing Damage seems to often apply Delayed damage several times, dealing much more damage than expected. It looks like the effect is applied for each time the card was played in the entire run. Saving and continuing seems to fix this.

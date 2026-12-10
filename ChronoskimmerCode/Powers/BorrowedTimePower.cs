@@ -1,11 +1,13 @@
+using BaseLib.Hooks;
+using BaseLib.Utils;
 using BaseLib.Utils.Attributes;
+using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
@@ -13,56 +15,93 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 [CustomID("CHRONOSKIMMER-BORROWED_TIME_POWER")]
 public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 {
-    private readonly SortedDictionary<int, decimal> _dueByRound = [];
+    private SortedDictionary<int, int> _dueByTurn = [];
+    internal int PendingDamage => _dueByTurn.Values.Sum();
 
-    internal void Defer(decimal damage)
+    protected override void DeepCloneFields()
     {
-        if (damage <= 0 || Owner.CombatState is not { } combat) return;
-        // Review assumption: HP loss comes due at the end of the owner's next turn.
-        int due = combat.RoundNumber + 1;
-        _dueByRound[due] = _dueByRound.GetValueOrDefault(due) + damage;
+        base.DeepCloneFields();
+        _dueByTurn = [];
     }
 
-    public override Task BeforeBlockGained(Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
+    internal void Defer(int damage)
+    {
+        if (damage <= 0 || Owner.Player?.PlayerCombatState is not { } combat) return;
+        // Use this player's turns so extra turns also advance the debt.
+        int due = combat.TurnNumber + 1;
+        _dueByTurn[due] = _dueByTurn.GetValueOrDefault(due) + damage;
+    }
+
+    public override Task BeforeBlockGained(Creature creature, decimal amount, ValueProp props, MegaCrit.Sts2.Core.Models.CardModel? cardSource)
         => creature == Owner && amount > 0
-            ? Settle(new ThrowingPlayerChoiceContext(), amount)
+            ? Settle((int)amount)
             : Task.CompletedTask;
 
-    internal async Task Settle(PlayerChoiceContext context, decimal amount)
+    internal Task Settle(int amount)
     {
-        foreach (int round in _dueByRound.Keys.ToArray())
+        foreach (int turn in _dueByTurn.Keys.ToArray())
         {
-            decimal prevented = Math.Min(amount, _dueByRound[round]);
-            _dueByRound[round] -= prevented;
+            int prevented = Math.Min(amount, _dueByTurn[turn]);
+            _dueByTurn[turn] -= prevented;
             amount -= prevented;
-            if (_dueByRound[round] == 0) _dueByRound.Remove(round);
-            if (amount <= 0) return;
+            if (_dueByTurn[turn] == 0) _dueByTurn.Remove(turn);
+            if (amount == 0) break;
         }
-        await DelayedDamagePower.PreventIncomingDamage(context, Owner, (int)amount);
+        return Task.CompletedTask;
     }
 
     public override decimal ModifyBlockMultiplicative(Creature target, decimal block, ValueProp props,
-        CardModel? cardSource, CardPlay? cardPlay) => target == Owner ? 0 : 1;
+        MegaCrit.Sts2.Core.Models.CardModel? cardSource, MegaCrit.Sts2.Core.Entities.Cards.CardPlay? cardPlay)
+        => target == Owner ? 0 : 1;
 
-    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
+        => HealthBarForecasts.Single(PendingDamage, new Color("b559df"), HealthBarForecastDirection.FromRight,
+            HealthBarForecastOrder.ForSideTurnEnd(context.Creature, CombatSide.Player));
+
+    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+        => side == Owner.Side && participants.Contains(Owner) && Owner.Player?.PlayerCombatState is { } combat
+            ? Resolve(consume: true, throughTurn: combat.TurnNumber)
+            : Task.CompletedTask;
+
+    internal async Task Resolve(bool consume, int throughTurn = int.MaxValue)
     {
-        if (side != Owner.Side || Owner.CombatState is not { } combat) return;
-        var due = _dueByRound.Keys.TakeWhile(round => round <= combat.RoundNumber).ToArray();
-        decimal total = due.Sum(round => _dueByRound[round]);
-        foreach (int round in due) _dueByRound.Remove(round);
-        if (total > 0) await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
+        var due = _dueByTurn.Keys.TakeWhile(turn => turn <= throughTurn).ToArray();
+        int total = due.Sum(turn => _dueByTurn[turn]);
+        if (consume)
+            foreach (int turn in due) _dueByTurn.Remove(turn);
+        if (total <= 0 || !Owner.IsAlive) return;
+        await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
+        await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
     }
 }
 
-// Patch the actual HP mutation so preview calculations don't add entries to the debt ledger.
-[HarmonyPatch(typeof(Creature), "LoseHpInternal", [typeof(decimal), typeof(bool)])]
+// At this point the game has calculated the hit and redirects. Update the actual results before
+// the mutation and hit animation so preview calls never enqueue debt or show a false fatal hit.
+[HarmonyPatch(typeof(CreatureCmd), "ApplyDamageResults")]
 internal static class DeferHpLoss
 {
-    private static void Prefix(Creature __instance, ref decimal __0, bool dryRun)
+    private static readonly Action<DamageResult, int> SetUnblocked =
+        AccessTools.MethodDelegate<Action<DamageResult, int>>(
+            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.UnblockedDamage)));
+    private static readonly Action<DamageResult, int> SetOverkill =
+        AccessTools.MethodDelegate<Action<DamageResult, int>>(
+            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.OverkillDamage)));
+    private static readonly Action<DamageResult, bool> SetKilled =
+        AccessTools.MethodDelegate<Action<DamageResult, bool>>(
+            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.WasTargetKilled)));
+
+    private static void Prefix(ICombatState? combatState, DamageResults results)
     {
-        if (dryRun || __0 <= 0 || __instance.CombatState is null || __instance.GetPower<ChronoskimmerBorrowedTimePower>() is not { } borrowed)
-            return;
-        borrowed.Defer(__0);
-        __0 = 0;
+        if (combatState is null) return;
+        foreach (var result in results.AllResults())
+        {
+            if (result.Receiver.GetPower<ChronoskimmerBorrowedTimePower>() is not { } borrowed) continue;
+            int damage = result.UnblockedDamage + result.OverkillDamage;
+            if (damage <= 0) continue;
+            borrowed.Defer(damage);
+            SetUnblocked(result, 0);
+            SetOverkill(result, 0);
+            SetKilled(result, false);
+        }
     }
 }

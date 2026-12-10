@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.HoverTips;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using Chronoskimmer.ChronoskimmerCode.Powers;
@@ -12,6 +13,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (7, 9)];
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -24,6 +26,7 @@ public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardR
 public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
         => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<DelayedBlockPower>() > 0 ? 2 : 1));
@@ -64,6 +67,8 @@ public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-SLOW_DOWN")]
 public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
+
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
