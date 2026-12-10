@@ -1,3 +1,4 @@
+using Chronoskimmer.ChronoskimmerCode.Powers;
 using System.Runtime.CompilerServices;
 using BaseLib.Commands;
 using BaseLib.Extensions;
@@ -43,11 +44,18 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     public int StartingHp => State.StartingHp;
     public (int Hp, int Block)? PreviousEnd => State.PreviousEnd;
 
-    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
     {
         if (side == Owner.Creature.Side) State.PreviousEnd = (Owner.Creature.CurrentHp, Owner.Creature.Block);
-        return Task.CompletedTask;
+        if (side == CombatSide.Enemy)
+        {
+            DelayedDamagePower.ClearArea(Owner.Creature.CombatState);
+            await DelayedDamagePower.Resolve(context, Owner.Creature, consume: true);
+        }
     }
+
+    public override Task AfterCreatureAddedToCombat(Creature creature)
+        => DelayedDamagePower.AddAreaToSummon(creature);
 
     public override Task BeforeCombatStart()
     {

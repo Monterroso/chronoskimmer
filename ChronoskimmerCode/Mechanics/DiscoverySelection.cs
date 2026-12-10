@@ -14,7 +14,7 @@ internal static class DiscoverySelection
     private static CardModel[] GetPool(Player player, Func<CardModel, bool> filter, bool anyColor = false)
         => (anyColor ? ModelDb.AllCardPools : new[] { player.Character.CardPool })
             .SelectMany(p => p.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint))
-            .Where(c => (c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare) && filter(c))
+            .Where(c => (c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare) && c.CanBeGeneratedInCombat && filter(c))
             .Distinct().ToArray();
 
     private static readonly HashSet<string> NextTurnCards = new(StringComparer.Ordinal)

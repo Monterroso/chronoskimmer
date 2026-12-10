@@ -1,13 +1,10 @@
-using BaseLib.Extensions;
+using HarmonyLib;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.UI;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
@@ -15,7 +12,6 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
-using MegaCrit.Sts2.Core.Nodes.Pooling;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -36,7 +32,7 @@ internal static class DrawPileReadout
         var inputTiles = new List<Control>();
         var rendered = new List<Slot>();
         Drag? drag = null;
-        bool busy = false;
+        bool targeting = false;
         bool wasSpent = false;
         stack.AddChild(timer);
         ui.AddChild(stack);
@@ -63,13 +59,13 @@ internal static class DrawPileReadout
                     var position = stack.GetGlobalMousePosition();
                     CancelDrag();
                     if (position.DistanceTo(active.Start) >= 24)
-                        TaskHelper.RunSafely(PlayDrop(active, position));
+                        PlayDrop(active, position);
                 }
             }
-            else Refresh();
+            else if (!targeting) Refresh();
         }
 
-        bool CanInteract() => !busy && combat.Players.Count == 1 && CombatManager.Instance.IsInProgress
+        bool CanInteract() => !targeting && CombatManager.Instance.IsInProgress
             && combat.CurrentSide == player.Creature.Side && NPlayerHand.Instance?.CanPlayCards() == true;
 
         void Refresh()
@@ -80,7 +76,7 @@ internal static class DrawPileReadout
             {
                 NHoverTipSet.Remove(tile);
                 stack.RemoveChild(tile);
-                FreeTile(tile);
+                tile.QueueFree();
             }
             inputTiles.Clear();
             rendered = slots;
@@ -106,6 +102,12 @@ internal static class DrawPileReadout
                         || (!slot.Top && !slot.Bottom) || drag is not null || !CanInteract()
                         || !relic.CanPlayEdge(card, slot.Bottom)) return;
                     NHoverTipSet.Remove(tile);
+                    if (card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer)
+                    {
+                        TaskHelper.RunSafely(SelectNativeTarget(card, slot.Bottom, tile));
+                        tile.AcceptEvent();
+                        return;
+                    }
                     var ghost = MakeTile(card);
                     ghost.ZIndex = 40;
                     ghost.Modulate = new Color(1, 1, 1, 0.8f);
@@ -121,36 +123,33 @@ internal static class DrawPileReadout
         void CancelDrag()
         {
             if (drag is null) return;
-            if (GodotObject.IsInstanceValid(drag.Ghost)) FreeTile(drag.Ghost);
+            if (GodotObject.IsInstanceValid(drag.Ghost)) drag.Ghost.QueueFree();
             drag = null;
         }
 
-        async Task PlayDrop(Drag active, Vector2 position)
+        void PlayDrop(Drag active, Vector2 position)
         {
             if (!CanInteract() || !relic.CanPlayEdge(active.Card, active.Bottom)) return;
-            if (inputTiles.Any(tile => tile.GetGlobalRect().HasPoint(position))) return;
+            if (inputTiles.Any(tile => tile.GetGlobalRect().HasPoint(position)) || position.Y >= stack.GlobalPosition.Y - 24)
+                return;
+            DeckEdgeAction.Request(active.Card, null);
+        }
 
-            Creature? target = null;
-            if (active.Card.TargetType is TargetType.AnyEnemy or TargetType.AnyPlayer or TargetType.AnyAlly)
-            {
-                var candidates = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature));
-                target = candidates.FirstOrDefault(creature => creature.IsHittable
-                    && active.Card.IsValidTarget(creature)
-                    && NCombatRoom.Instance?.GetCreatureNode(creature)?.Hitbox.GetGlobalRect().HasPoint(position) == true);
-                if (target is null) return;
-            }
-            else if (position.Y >= stack.GlobalPosition.Y - 24) return;
-
-            busy = true;
+        async Task SelectNativeTarget(CardModel card, bool bottom, Control tile)
+        {
+            if (NTargetManager.Instance is not { } manager) return;
+            targeting = true;
             try
             {
-                var context = new HookPlayerChoiceContext(relic, player.NetId, combat, GameActionType.Combat);
-                await context.AssignTaskAndWaitForPauseOrCompletion(relic.TryPlayEdge(context, active.Card, active.Bottom, target));
-                if (context.Task is { } action) await action;
-                relic.InvokeExecutionFinished();
+                manager.StartTargeting(card.TargetType, tile, TargetMode.ReleaseMouseToTarget,
+                    () => !GodotObject.IsInstanceValid(tile) || !relic.CanPlayEdge(card, bottom),
+                    node => node is NCreature creature && card.IsValidTarget(creature.Entity));
+                if (await manager.SelectionFinished() is NCreature selected && relic.CanPlayEdge(card, bottom))
+                    DeckEdgeAction.Request(card, selected.Entity);
             }
-            finally { busy = false; }
+            finally { targeting = false; }
         }
+
     }
 
     private static List<Slot> MakeSlots(IReadOnlyList<CardModel> cards, DrawPileRelic relic)
@@ -170,17 +169,13 @@ internal static class DrawPileReadout
     private static Control MakeTile(CardModel? card)
     {
         var tile = new Control { Size = CardSize, MouseFilter = Control.MouseFilterEnum.Ignore };
-        if (card is not null && NCard.Create(card, ModelVisibility.Visible) is { } visual)
-        {
-            tile.AddChild(visual);
-            visual.UpdateVisuals(PileType.Draw, CardPreviewMode.None);
-            visual.SetMeta("chronoskimmer_card_position", visual.Position);
-            visual.SetMeta("chronoskimmer_card_scale", visual.Scale);
-            visual.Position = CardSize / 2;
-            visual.Scale = Vector2.One * CardScale;
-            IgnorePointer(visual);
+        if (card is not null && CombatCardPreview.Add(tile, card, PileType.Hand, CardSize / 2, CardScale,
+                visual =>
+                {
+                    if (!card.HasStarCostX && card.GetStarCostWithModifiers() <= 0)
+                        HideStarCost(visual);
+                }))
             return tile;
-        }
 
         var back = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
         tile.AddChild(back);
@@ -191,40 +186,20 @@ internal static class DrawPileReadout
             BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
             CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8
         });
+        if (card is not null)
+        {
+            var label = new Label { Text = card.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            back.AddChild(label);
+            label.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
         return tile;
     }
 
-    private static void FreeTile(Control tile)
+    private static void HideStarCost(NCard card)
     {
-        if (tile.GetChildCount() > 0 && tile.GetChild(0) is NCard card)
-        {
-            RestorePointer(card);
-            card.Position = card.GetMeta("chronoskimmer_card_position").AsVector2();
-            card.Scale = card.GetMeta("chronoskimmer_card_scale").AsVector2();
-            card.RemoveMeta("chronoskimmer_card_position");
-            card.RemoveMeta("chronoskimmer_card_scale");
-            NodePool.Free(card);
-        }
-        tile.QueueFree();
-    }
-
-    private static void IgnorePointer(Node node)
-    {
-        if (node is Control control)
-        {
-            control.SetMeta("chronoskimmer_previous_mouse_filter", (int)control.MouseFilter);
-            control.MouseFilter = Control.MouseFilterEnum.Ignore;
-        }
-        foreach (var child in node.GetChildren()) IgnorePointer(child);
-    }
-
-    private static void RestorePointer(Node node)
-    {
-        if (node is Control control && control.HasMeta("chronoskimmer_previous_mouse_filter"))
-        {
-            control.MouseFilter = (Control.MouseFilterEnum)control.GetMeta("chronoskimmer_previous_mouse_filter").AsInt32();
-            control.RemoveMeta("chronoskimmer_previous_mouse_filter");
-        }
-        foreach (var child in node.GetChildren()) RestorePointer(child);
+        foreach (string name in new[] { "_starIcon", "_starLabel", "_unplayableStarIcon" })
+            if (AccessTools.Field(typeof(NCard), name)?.GetValue(card) is CanvasItem item)
+                item.Hide();
     }
 }

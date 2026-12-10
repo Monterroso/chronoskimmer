@@ -3,10 +3,10 @@
   "CHRONOSKIMMER-BURIED.description": "This card is shuffled to the bottom of your draw pile.",
   "CHRONOSKIMMER-SCRY.title": "Scry",
   "CHRONOSKIMMER-SCRY.description": "Look at the indicated cards from the top of your draw pile. You may discard them or change their order.",
-  "CHRONOSKIMMER-DELAYED.title": "Delayed",
-  "CHRONOSKIMMER-DELAYED.description": "[gold]Delayed[/gold] Block is gained at the start of your next turn. [gold]Delayed[/gold] damage resolves as separate attacks at the end of the enemy turn.",
   "CHRONOSKIMMER-DISCOVER.title": "Discover",
   "CHRONOSKIMMER-DISCOVER.description": "Choose one of three randomly offered cards from the indicated pool.",
-  "CHRONOSKIMMER-STANCE.title": "Stance",
-  "CHRONOSKIMMER-STANCE.description": "You can have one stance effect active at a time."
+  "CHRONOSKIMMER-DELAYEDDAMAGE.title": "Delayed Damage",
+  "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Effects that deal Delayed damage are resolved at the end of the enemy turn, and are influenced by any effects (except Slowed) that would be gained or lost before being resolved. Slowed multiplier is applied the moment the card is played instead of when it is resolved.",
+  "CHRONOSKIMMER-DELAYEDBLOCK.title": "Delayed Block",
+  "CHRONOSKIMMER-DELAYEDBLOCK.description": "Gain this Block at the start of your next turn."
 }

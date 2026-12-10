@@ -1,111 +1,192 @@
-using MegaCrit.Sts2.Core.MonsterMoves.Intents;
-using MegaCrit.Sts2.Core.Models.Powers;
 using BaseLib.Patches.UI;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.MonsterMoves.Intents;
+using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class CombatReadouts
 {
+    private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows,
+        Dictionary<DelayedAttack, HBoxContainer> Attacks);
+
     public static void Register()
     {
         ExtraCombatUi.RegisterCombatUiElement(DrawPileReadout.Add);
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
             if (!combat.Players.Any(p => p.Relics.OfType<DrawPileRelic>().Any())) return;
-            var timer = new Godot.Timer { WaitTime = 0.2 };
-            ui.AddChild(timer);
-            var entries = new Dictionary<Creature, ScrollContainer>();
+            var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 50 };
+            ui.AddChild(layer);
+            var area = LabelOf("", Colors.Orange);
+            layer.AddChild(area);
+            var displays = new Dictionary<Creature, EnemyDisplay>();
+            var timer = new Godot.Timer { WaitTime = 0.05 };
+            layer.AddChild(timer);
+            double phase = 0;
+            int tick = 0;
+            var delayedIcon = GD.Load<Texture2D>("res://Chronoskimmer/images/powers/power.png");
+
             timer.Timeout += () =>
             {
-                foreach (var enemy in combat.HittableEnemies)
+                phase += 0.13;
+                var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
+                foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {
-                    var pending = DelayedDamagePower.Entries(enemy);
-                    if (!entries.TryGetValue(enemy, out var display))
-                    {
-                        if (pending.Count == 0 || NCombatRoom.Instance?.GetCreatureNode(enemy) is not { } node) continue;
-                        display = new ScrollContainer { Size = new Vector2(180, 145), Position = new Vector2(105, -115),
-                            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-                        display.AddChild(new VBoxContainer());
-                        node.AddChild(display);
-                        entries.Add(enemy, display);
-                    }
-                    if (!GodotObject.IsInstanceValid(display)) continue;
-                    display.Visible = pending.Count > 0;
-                    if (pending.Count > 0) RefreshDamage(display, enemy, pending, combat.Players.ToArray());
+                    displays[dead].Panel.QueueFree();
+                    displays.Remove(dead);
                 }
+
+                float lowest = 0;
+                foreach (var target in targets)
+                {
+                    if (NCombatRoom.Instance?.GetCreatureNode(target) is not { } node) continue;
+                    var bounds = node.Hitbox.GetGlobalRect();
+                    if (target.IsEnemy) lowest = Math.Max(lowest, bounds.End.Y);
+                    var pending = DelayedDamagePower.Entries(target);
+                    if (!displays.TryGetValue(target, out var view))
+                    {
+                        if (pending.Count == 0) continue;
+                        var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                        var summary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                        AddIcon(summary, delayedIcon);
+                        var total = LabelOf("", Colors.White);
+                        summary.AddChild(total);
+                        panel.AddChild(summary);
+                        panel.AddChild(new HSeparator());
+                        var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                        panel.AddChild(rows);
+                        layer.AddChild(panel);
+                        view = new(panel, total, rows, new(ReferenceEqualityComparer.Instance));
+                        displays[target] = view;
+                    }
+
+                    Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
+                    bool near = view.Panel.GetGlobalRect().Grow(26).HasPoint(layer.GetGlobalMousePosition());
+                    float wave = near ? 1.5f : 4f;
+                    view.Panel.GlobalPosition = anchor + new Vector2(0, wave * (float)Math.Sin(phase + bounds.Position.X / 160));
+                    view.Panel.Scale = view.Panel.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
+                    if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
+                        Refresh(layer, target, view, pending);
+                }
+
+                var areaEntries = DelayedDamagePower.AreaEntries(combat);
+                area.Visible = areaEntries.Count > 0;
+                area.GlobalPosition = new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 18);
+                area.Text = $"✹  Area · {string.Join(" + ", areaEntries.Select(entry => entry.Hits == 1
+                    ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{entry.Hits}"))}";
+                tick++;
             };
             timer.Start();
         });
     }
 
-    private static void RefreshDamage(ScrollContainer scroll, Creature target, IReadOnlyList<DelayedAttack> pending, Player[] players)
+    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending)
     {
-        var rows = scroll.GetChild<VBoxContainer>(0);
-        var forecast = DelayedDamagePower.Predict(target, pending);
-        var delayedIcon = GD.Load<Texture2D>("res://Chronoskimmer/images/powers/power.png");
-        var blockIcon = new DefendIntent().GetTexture([target], target);
-        var attackIcon = new SingleAttackIntent(1).GetTexture([target], target);
-        var labels = new List<(Texture2D? Icon, string Text, string Tooltip, Color Color, IReadOnlyList<DelayedMultiplier> Multipliers)>
+        var projection = DelayedDamagePower.Project(target, pending);
+        var forecast = projection.Total;
+        view.Total.Text = forecast.Blocked + forecast.Capped > 0
+            ? $"{forecast.Total}{(forecast.Blocked > 0 ? $" − {forecast.Blocked} Block" : "")}{(forecast.Capped > 0 ? $" − {forecast.Capped} cap" : "")} = {forecast.HpLoss}"
+            : forecast.Total.ToString();
+
+        foreach (var previous in view.Attacks.Keys.Where(key => !pending.Any(entry => ReferenceEquals(key, entry))).ToArray())
         {
-            (delayedIcon, forecast.Blocked + forecast.Capped == 0
-                ? $"{forecast.Total}"
-                : $"{forecast.Total}{(forecast.Blocked > 0 ? $" − {forecast.Blocked}" : "")}{(forecast.Capped > 0 ? $" − {forecast.Capped}" : "")} = {forecast.HpLoss}",
-                "Delayed damage after Block and Hard to Kill", Colors.White, [])
-        };
-        if (forecast.Blocked > 0)
-            labels.Add((blockIcon, forecast.Blocked.ToString(), "Damage absorbed by Block", Colors.LightBlue, []));
-        if (forecast.Capped > 0)
-            labels.Add((target.GetPower<HardToKillPower>()?.Icon, forecast.Capped.ToString(), "Damage prevented by Hard to Kill", Colors.LightBlue, []));
-        foreach (var hit in pending)
-        {
-            var owner = hit.Source.Owner;
-            var color = owner.Character.MapDrawingColor;
-            string prefix = players.Count(p => p.Character.MapDrawingColor == color) > 1
-                ? $"P{Array.IndexOf(players, owner) + 1}: " : "";
-            labels.Add((attackIcon, $"{prefix}{hit.DamagePerHit}{(hit.Hits > 1 ? $" × {hit.Hits}" : "")}",
-                hit.Source.Title, color, hit.Multipliers));
+            var row = view.Attacks[previous];
+            view.Attacks.Remove(previous);
+            NHoverTipSet.Remove(row);
+            Vector2 position = row.GlobalPosition;
+            view.Rows.RemoveChild(row);
+            layer.AddChild(row);
+            row.GlobalPosition = position;
+            row.MouseFilter = Control.MouseFilterEnum.Ignore;
+            var tween = row.CreateTween().SetParallel();
+            tween.TweenProperty(row, "global_position", position + new Vector2(80, -18), 0.34);
+            tween.TweenProperty(row, "modulate:a", 0, 0.34);
+            tween.Chain().TweenCallback(Callable.From(row.QueueFree));
         }
 
-        for (int i = 0; i < labels.Count; i++)
+        var attackIcon = pending.Any(x => x.IsAttack) ? new SingleAttackIntent(1).GetTexture([target], target) : null;
+        foreach (var item in projection.Entries)
         {
-            var data = labels[i];
-            var row = i < rows.GetChildCount() ? rows.GetChild<HBoxContainer>(i) : new HBoxContainer();
-            if (row.GetParent() is null) rows.AddChild(row);
-            var rowText = $"{data.Text}|{data.Tooltip}|{data.Color}|{string.Join(",", data.Multipliers.Select(m => $"{m.Name}:{m.Factor}"))}";
-            if (row.HasMeta("chronoskimmer_readout") && row.GetMeta("chronoskimmer_readout").AsString() == rowText) continue;
-            row.SetMeta("chronoskimmer_readout", rowText);
+            var entry = item.Attack;
+            if (!view.Attacks.TryGetValue(entry, out var row))
+            {
+                row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+                view.Rows.AddChild(row);
+                view.Attacks.Add(entry, row);
+                row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, HoverTipFactory.FromCard(entry.Source), HoverTipAlignment.Right);
+                row.MouseExited += () => NHoverTipSet.Remove(row);
+            }
+            string key = string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
+            if (row.HasMeta("chronoskimmer_queue") && row.GetMeta("chronoskimmer_queue").AsString() == key) continue;
+            row.SetMeta("chronoskimmer_queue", key);
             foreach (var child in row.GetChildren())
             {
                 row.RemoveChild(child);
                 child.QueueFree();
             }
-            AddCell(row, data.Icon, data.Text, data.Tooltip, data.Color);
-            foreach (var modifier in data.Multipliers)
-                AddCell(row, modifier.Icon, $"×{modifier.Factor:0.##}", modifier.Name, Colors.White);
+            if (entry.IsArea) row.AddChild(LabelOf("✹", Colors.Orange));
+            else if (entry.IsAttack) AddIcon(row, attackIcon);
+            else row.AddChild(LabelOf("♨", Colors.Orange));
+
+            var groups = new List<List<DelayedDamagePower.ProjectedHit>>();
+            foreach (var hit in item.Hits)
+            {
+                if (groups.LastOrDefault() is { } last && last[0].Damage == hit.Damage
+                    && last[0].Modifiers.Select(ModifierKey).SequenceEqual(hit.Modifiers.Select(ModifierKey)))
+                    last.Add(hit);
+                else groups.Add([hit]);
+            }
+            var color = entry.Source.Owner.Character.MapDrawingColor;
+            var shared = groups.Count > 1 && groups[0][0].Modifiers.Count > 0
+                ? groups[0][0].Modifiers.Where(m => groups.All(g => g[0].Modifiers.Any(x => ModifierKey(x) == ModifierKey(m)))).ToArray()
+                : [];
+            if (groups.Count > 1) row.AddChild(LabelOf("(", color));
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                if (i > 0) row.AddChild(LabelOf("+", color));
+                row.AddChild(LabelOf(group.Count == 1 ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{group.Count}", color));
+                foreach (var m in group[0].Modifiers.Where(m => !shared.Any(x => ModifierKey(x) == ModifierKey(m))))
+                    AddMultiplier(row, m);
+            }
+            if (groups.Count > 1) row.AddChild(LabelOf(")", color));
+            foreach (var m in shared) AddMultiplier(row, m);
         }
-        while (rows.GetChildCount() > labels.Count)
-        {
-            var last = rows.GetChild(-1);
-            rows.RemoveChild(last);
-            last.QueueFree();
-        }
+        view.Panel.Visible = pending.Count > 0;
     }
 
-    private static void AddCell(HBoxContainer row, Texture2D? icon, string text, string tooltip, Color color)
+    private static string ModifierKey(DelayedMultiplier m) => $"{m.Name}:{m.Factor}";
+
+    private static void AddMultiplier(HBoxContainer row, DelayedMultiplier m)
     {
-        if (icon is not null)
-            row.AddChild(new TextureRect
-            {
-                Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                CustomMinimumSize = new Vector2(18, 18), TooltipText = tooltip
-            });
-        row.AddChild(new Label { Text = text, TooltipText = tooltip, MouseFilter = Control.MouseFilterEnum.Stop, Modulate = color });
+        row.AddChild(LabelOf($"×{m.Factor:0.##}", Colors.White));
+        AddIcon(row, m.Icon);
+    }
+
+    private static Label LabelOf(string text, Color color)
+    {
+        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 5);
+        return label;
+    }
+
+    private static void AddIcon(HBoxContainer row, Texture2D? icon)
+    {
+        if (icon is null) return;
+        row.AddChild(new TextureRect
+        {
+            Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(18, 18), MouseFilter = Control.MouseFilterEnum.Ignore
+        });
     }
 }
