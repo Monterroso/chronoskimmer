@@ -7,12 +7,10 @@ using Chronoskimmer.ChronoskimmerCode.Character;
 using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Relics;
-using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -104,16 +102,9 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         await DelayedDamagePower.EnqueueArea(context, this, amount, hits, play);
     }
 
-    protected async Task<IReadOnlyList<CardModel>> Select(PlayerChoiceContext context, PileType pile,
+    protected Task<IReadOnlyList<CardModel>> Select(PlayerChoiceContext context, PileType pile,
         int minimum = 1, int maximum = 1)
-    {
-        var cards = pile.GetPile(Owner).Cards.ToArray();
-        if (cards.Length == 0) return [];
-        var prefs = new CardSelectorPrefs(
-            new LocString("static_hover_tips", "CHRONOSKIMMER-SELECT.prompt"),
-            Math.Min(minimum, cards.Length), Math.Min(maximum, cards.Length));
-        return (await CardSelectCmd.FromSimpleGrid(context, cards, Owner, prefs)).ToArray();
-    }
+        => CombatCardSelection.Choose(context, this, pile, minimum, maximum);
 
     protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0, bool anyColor = false)
         => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor);

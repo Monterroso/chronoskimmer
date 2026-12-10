@@ -3,7 +3,7 @@
   "name": "Chronoskimmer",
   "author": "Chronoskimmer contributors",
   "description": "The Chronoskimmer character mod for Slay the Spire 2",
-  "version": "v0.0.4",
+  "version": "v0.0.5",
   "min_game_version": "0.114.0",
   "has_pck": true,
   "has_dll": true,

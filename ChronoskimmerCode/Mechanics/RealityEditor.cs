@@ -1,15 +1,14 @@
 using Godot;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using BaseLib.Extensions;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.UI;
-using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 
@@ -33,11 +32,13 @@ internal static class RealityEditor
         edits.Add(new Edit("Energy each turn (adjustment)", player.Creature.GetPowerAmount<RealityEnergyPower>(),
             async d => { await PowerCmd.Apply<RealityEnergyPower>(context, player.Creature, d, player.Creature, source); }, Anchor: ui?.EnergyCounterContainer));
 
-        foreach (var pileType in new[] { PileType.Draw, PileType.Discard, PileType.Exhaust })
+        bool hasHandCard = PileType.Hand.GetPile(player).Cards.Any(c => c != source);
+        foreach (var (type, anchor) in new (PileType Type, Control? Anchor)[]
+            { (PileType.Draw, ui?.DrawPile), (PileType.Discard, ui?.DiscardPile), (PileType.Exhaust, ui?.ExhaustPile) })
         {
-            var pile = pileType.GetPile(player);
-            bool hasHandCard = PileType.Hand.GetPile(player).Cards.Any(c => c != source);
-            edits.Add(new Edit($"{pileType} pile size", pile.Cards.Count, d => MoveOne(pileType, d), pile.Cards.Count > 0, hasHandCard, pileType == PileType.Draw ? ui?.DrawPile : ui?.DiscardPile));
+            var pile = type.GetPile(player);
+            edits.Add(new Edit($"{type} pile size", pile.Cards.Count, d => MoveOne(type, d),
+                pile.Cards.Count > 0, hasHandCard, VisibleAnchor(anchor, ui?.EnergyCounterContainer)));
         }
 
         foreach (var card in PileType.Hand.GetPile(player).Cards.Where(c => c != source && !c.EnergyCost.CostsX))
@@ -47,7 +48,7 @@ internal static class RealityEditor
             {
                 card.EnergyCost.SetThisCombat(cost + d);
                 return Task.CompletedTask;
-            }, cost > 0, Anchor: NCard.FindOnTable(card, PileType.Hand)));
+            }, cost > 0, Anchor: EnergyLabel(card)));
         }
 
         var targets = edits.Select(e => new RealitySelection.Target(e.Label, e.Value, e.CanDecrease, e.CanIncrease, e.Anchor)).ToArray();
@@ -61,34 +62,40 @@ internal static class RealityEditor
 
         void AddCreature(Creature creature, string label)
         {
-            var anchor = NCombatRoom.Instance?.GetCreatureNode(creature)?.Hitbox;
+            var node = NCombatRoom.Instance?.GetCreatureNode(creature);
+            var display = node?.GetNodeOrNull<NCreatureStateDisplay>("%HealthBar");
+            var healthBar = display?.GetNodeOrNull<NHealthBar>("%HealthBar");
+            var hp = VisibleAnchor(healthBar?.GetNodeOrNull<Control>("%HpLabel"), node?.Hitbox);
+            var block = VisibleAnchor(healthBar?.GetNodeOrNull<Control>("%BlockLabel"), hp);
+            var icons = display?.GetNodeOrNull<NPowerContainer>("%PowerContainer")?.GetChildren().OfType<NPower>().ToArray() ?? [];
             edits.Add(new Edit($"{label} HP", creature.CurrentHp, d => CreatureCmd.SetCurrentHp(creature, creature.CurrentHp + d),
-                creature.CurrentHp > 1, creature.CurrentHp < creature.MaxHp, anchor));
+                creature.CurrentHp > 1, creature.CurrentHp < creature.MaxHp, hp));
             edits.Add(new Edit($"{label} block", creature.Block, d => d > 0
                 ? CreatureCmd.GainBlock(creature, 1, ValueProp.Unpowered, null)
-                : CreatureCmd.LoseBlock(context, creature, 1, player.Creature), creature.Block > 0, Anchor: anchor));
+                : CreatureCmd.LoseBlock(context, creature, 1, player.Creature), creature.Block > 0, Anchor: block));
             foreach (var power in creature.Powers.Where(p => p.Amount != 0 && p is not DelayedDamagePower))
+            {
+                var icon = icons.FirstOrDefault(control => control.Model == power);
+                var amount = VisibleAnchor(icon?.GetNodeOrNull<Control>("%AmountLabel"), icon ?? hp);
                 edits.Add(new Edit($"{label} {power.Title.GetFormattedText()}", power.Amount,
-                    d => PowerCmd.ModifyAmount(context, power, d, player.Creature, source), power.Amount > 0, Anchor: anchor));
+                    d => PowerCmd.ModifyAmount(context, power, d, player.Creature, source), power.Amount > 0, Anchor: amount));
+            }
             var attacks = DelayedDamagePower.Entries(creature);
             for (int i = 0; i < attacks.Count; i++)
             {
                 var attack = attacks[i];
                 edits.Add(new Edit($"{label} delayed hit {i + 1}", attack.DamagePerHit,
-                    d => DelayedDamagePower.ChangeDamage(context, creature, attack, d), attack.DamagePerHit > 1, Anchor: anchor));
+                    d => DelayedDamagePower.ChangeDamage(context, creature, attack, d), attack.DamagePerHit > 1, Anchor: node?.Hitbox));
                 if (attack.Hits > 1)
                     edits.Add(new Edit($"{label} delayed hit count {i + 1}", attack.Hits,
-                        d => DelayedDamagePower.ChangeDamage(context, creature, attack, d, adjustHits: true), Anchor: anchor));
+                        d => DelayedDamagePower.ChangeDamage(context, creature, attack, d, adjustHits: true), Anchor: node?.Hitbox));
             }
         }
 
         async Task MoveOne(PileType type, int delta)
         {
-            var from = (delta > 0 ? PileType.Hand : type).GetPile(player);
-            var cards = from.Cards.Where(c => c != source).ToArray();
-            if (cards.Length == 0) return;
-            var prefs = new CardSelectorPrefs(new LocString("static_hover_tips", "CHRONOSKIMMER-SELECT.prompt"), 1);
-            var selected = (await CardSelectCmd.FromSimpleGrid(context, cards, player, prefs)).FirstOrDefault();
+            var from = delta > 0 ? PileType.Hand : type;
+            var selected = (await CombatCardSelection.Choose(context, source, from, filter: card => card != source)).FirstOrDefault();
             if (selected is null) return;
             if (delta < 0) await CardPileCmd.Add(selected, PileType.Hand);
             else if (type == PileType.Exhaust) await CardCmd.Exhaust(context, selected);
@@ -97,4 +104,12 @@ internal static class RealityEditor
         }
     }
 
+    private static Control? EnergyLabel(CardModel card)
+    {
+        var visual = NCard.FindOnTable(card, PileType.Hand);
+        return VisibleAnchor(visual?.GetNodeOrNull<Control>("%EnergyLabel"), visual);
+    }
+
+    private static Control? VisibleAnchor(Control? control, Control? fallback)
+        => control is not null && control.IsVisibleInTree() ? control : fallback;
 }
