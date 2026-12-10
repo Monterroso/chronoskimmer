@@ -21,8 +21,7 @@ public sealed class ForeseeCalamityPower : ChronoskimmerBuff, IAfterScryed
         List<CardModel> seen, List<CardModel> discarded)
     {
         if (player.Creature != Owner || Source is not { } source) return;
-        foreach (var enemy in Owner.CombatState?.HittableEnemies.ToArray() ?? [])
-            await DelayedDamagePower.Enqueue(context, enemy, source, Amount, 1);
+        await DelayedDamagePower.EnqueueArea(context, source, Amount, 1);
     }
 }
 
@@ -52,37 +51,31 @@ public sealed class LoseEnergyNextTurnPower : ChronoskimmerBuff
     }
 }
 
-[CustomID("CHRONOSKIMMER-TREACHEROUS_STANCE_POWER")]
-public sealed class TreacherousStancePower : ChronoskimmerStance
-{
-    private bool _spent;
-
-    public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
-        => !_spent && dealer == Owner && cardSource?.Type == CardType.Attack ? 2m : 1m;
-
-    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
-    {
-        if (play.Card.Owner.Creature == Owner && play.Card.Type == CardType.Attack)
-            _spent = true;
-        return Task.CompletedTask;
-    }
-
-    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
-        => player.Creature == Owner ? CreatureCmd.Kill(Owner, force: true) : Task.CompletedTask;
-}
-
 [CustomID("CHRONOSKIMMER-ECHOING_DAMAGE_POWER")]
 public sealed class EchoingDamagePower : ChronoskimmerPower
 {
-    internal CardModel? Source { get; set; }
+    private readonly List<(CardModel Card, int Damage)> _sources = [];
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerType Type => MegaCrit.Sts2.Core.Entities.Powers.PowerType.Debuff;
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerStackType StackType => MegaCrit.Sts2.Core.Entities.Powers.PowerStackType.Counter;
 
-    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
-        => Source is { } source && player == source.Owner
-            ? DelayedDamagePower.Enqueue(context, Owner, source, Amount, 1)
-            : Task.CompletedTask;
+    internal void Record(CardModel card, int damage) => _sources.Add((card, damage));
+
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        foreach (var (card, damage) in _sources.Where(item => item.Card.Owner == player).ToArray())
+            await DelayedDamagePower.Enqueue(context, Owner, card, damage, 1, alreadyModified: true, nonAttack: true);
+    }
+
+    public override async Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
+        bool wasRemovalPrevented, float deathAnimLength)
+    {
+        if (wasRemovalPrevented) return;
+        int removed = _sources.Where(item => item.Card.Owner.Creature == creature).Sum(item => item.Damage);
+        if (removed == 0) return;
+        _sources.RemoveAll(item => item.Card.Owner.Creature == creature);
+        if (_sources.Count == 0) await PowerCmd.Remove(this);
+        else await PowerCmd.ModifyAmount(context, this, -removed, null, source);
+    }
 }
 
 [CustomID("CHRONOSKIMMER-CHAOS_FORM_POWER")]
@@ -93,7 +86,8 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
         if (player.Creature != Owner) return;
         await PlayerCmd.GainStars(Amount, player);
         await OstyCmd.Summon(context, player, Amount, this);
-        await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0, randomOnly: true, count: Amount, anyColor: true);
+        for (int i = 0; i < Amount; i++)
+            await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0, anyColor: true);
     }
 }
 
@@ -146,8 +140,7 @@ public sealed class AdaptiveRipostePower : ChronoskimmerBuff
         if (_tookDamage)
             await CreatureCmd.GainBlock(Owner, amount, ValueProp.Unpowered, null);
         else
-            foreach (var enemy in Owner.CombatState?.HittableEnemies.ToArray() ?? [])
-                await DelayedDamagePower.Enqueue(context, enemy, source, amount, 1);
+            await DelayedDamagePower.EnqueueArea(context, source, amount, 1);
     }
 }
 

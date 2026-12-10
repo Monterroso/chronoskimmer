@@ -11,10 +11,10 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy,
     gainsBlock: true)
 {
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
-    private int _damage = 5;
-    private int _block = 5;
+    private int _damage = 7;
+    private int _block = 7;
     private int _weak = 1;
     private int _vulnerable = 1;
 
@@ -31,10 +31,10 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
         }
 
         if (!wasAlive || target.IsAlive) return;
-        switch (await CombatChoice.Select(context, Owner, "Temporal Research", ["+5 damage", "+5 block", "+1 Weak", "+1 Vulnerable"]))
+        switch (Owner.RunState.Rng.CombatCardGeneration.NextInt(4))
         {
-            case 0: _damage += 5; break;
-            case 1: _block += 5; break;
+            case 0: _damage += 7; break;
+            case 1: _block += 7; break;
             case 2: _weak++; break;
             case 3: _vulnerable++; break;
         }

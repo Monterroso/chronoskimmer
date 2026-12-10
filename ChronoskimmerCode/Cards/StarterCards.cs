@@ -19,7 +19,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 public sealed class FutureStrike() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 20)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -31,12 +31,36 @@ public sealed class FutureStrike() : ChronoskimmerCard(1, CardType.Attack, CardR
 [CustomID("CHRONOSKIMMER-THIRD_EYE")]
 public sealed class ThirdEye() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Basic, TargetType.Self, gainsBlock: true)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (1, 2)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Scale(7, 9));
-        await Scry(context, Scale(1, 2));
+        await Block(play, Scale(7, 10));
+        await Scry(context, Scale(2, 3));
     }
+}
+
+[CustomID("CHRONOSKIMMER-STRIKE")]
+public sealed class ChronoskimmerStrike() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy)
+{
+    private static CardModel ArtSource => ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.StrikeIronclad>();
+    public override string CustomPortraitPath => ArtSource.PortraitPath;
+    public override string PortraitPath => ArtSource.PortraitPath;
+    public override string BetaPortraitPath => ArtSource.BetaPortraitPath;
+    protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 9)];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) => Attack(context, play, Scale(6, 9));
+}
+
+[CustomID("CHRONOSKIMMER-DEFEND")]
+public sealed class ChronoskimmerDefend() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Basic, TargetType.Self, gainsBlock: true)
+{
+    private static CardModel ArtSource => ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.DefendIronclad>();
+    public override string CustomPortraitPath => ArtSource.PortraitPath;
+    public override string PortraitPath => ArtSource.PortraitPath;
+    public override string BetaPortraitPath => ArtSource.BetaPortraitPath;
+    protected override HashSet<CardTag> CanonicalTags => [CardTag.Defend];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 8)];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) => Block(play, Scale(5, 8));
 }

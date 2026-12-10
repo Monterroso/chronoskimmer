@@ -2,11 +2,10 @@ using BaseLib.Utils;
 using Godot;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
-using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
-using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -14,9 +13,8 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class CombatChoice
 {
-    public static async Task<int> Select(PlayerChoiceContext context, Player player, string title, IReadOnlyList<string> options)
+    public static async Task<List<int>> SelectMany(PlayerChoiceContext context, Player player, Func<Task<List<int>>> show)
     {
-        if (options.Count == 0) return -1;
         var synchronizer = RunManager.Instance.PlayerChoiceSynchronizer;
         uint id = synchronizer.ReserveChoiceId(player);
         await context.SignalPlayerChoiceBegunCompatibility(player, PlayerChoiceOptions.None);
@@ -24,43 +22,60 @@ internal static class CombatChoice
         {
             if (LocalContext.IsMe(player) && RunManager.Instance.NetService.Type != NetGameType.Replay)
             {
-                var result = await Show(title, options);
-                synchronizer.SyncLocalChoice(player, id, PlayerChoiceResult.FromIndex(result));
+                var result = await show();
+                synchronizer.SyncLocalChoice(player, id, PlayerChoiceResult.FromIndexes(result));
                 return result;
             }
-
-            var received = (await synchronizer.WaitForRemoteChoice(player, id)).AsIndex();
-            return received >= 0 && received < options.Count ? received : -1;
+            return (await synchronizer.WaitForRemoteChoice(player, id)).AsIndexes();
         }
-        finally
-        {
-            await context.SignalPlayerChoiceEnded();
-        }
+        finally { await context.SignalPlayerChoiceEnded(); }
     }
 
-    private static async Task<int> Show(string title, IReadOnlyList<string> options)
+    public static async Task<int> Select(PlayerChoiceContext context, Player player, string title, IReadOnlyList<string> options)
     {
-        if (NCombatRoom.Instance is not { } room) return -1;
-        var result = new TaskCompletionSource<int>();
-        var dialog = new AcceptDialog { Title = title, OkButtonText = "Cancel", MinSize = new Vector2I(440, 480) };
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(420, 400) };
-        var rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        dialog.AddChild(scroll);
-        scroll.AddChild(rows);
-        for (int i = 0; i < options.Count; i++)
+        var result = await SelectMany(context, player, () =>
         {
-            int choice = i;
-            var button = new Button { Text = options[i], Alignment = HorizontalAlignment.Left };
-            button.Pressed += () => result.TrySetResult(choice);
-            rows.AddChild(button);
-        }
-        dialog.Confirmed += () => result.TrySetResult(-1);
-        dialog.Canceled += () => result.TrySetResult(-1);
-        dialog.CloseRequested += () => result.TrySetResult(-1);
-        dialog.TreeExiting += () => result.TrySetResult(-1);
-        room.AddChild(dialog);
-        dialog.PopupCentered();
-        try { return await result.Task; }
-        finally { if (GodotObject.IsInstanceValid(dialog)) dialog.QueueFree(); }
+            var completion = new TaskCompletionSource<List<int>>();
+            return ShowOverlay(completion, root =>
+            {
+                var column = new VBoxContainer();
+                root.AddChild(column);
+                column.AddChild(new Label { Text = title });
+                var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 430) };
+                column.AddChild(scroll);
+                var rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                scroll.AddChild(rows);
+                for (int i = 0; i < options.Count; i++)
+                {
+                    int choice = i;
+                    var button = new Button { Text = options[i], Alignment = HorizontalAlignment.Left };
+                    button.Pressed += () => completion.TrySetResult([choice]);
+                    rows.AddChild(button);
+                }
+                var cancel = new Button { Text = "Cancel" };
+                cancel.Pressed += () => completion.TrySetResult([]);
+                column.AddChild(cancel);
+            });
+        });
+        return result.Count == 1 && result[0] >= 0 && result[0] < options.Count ? result[0] : -1;
+    }
+
+    internal static async Task<List<int>> ShowOverlay(TaskCompletionSource<List<int>> completion, Action<Control> build, bool inPlace = false)
+    {
+        if (NCombatRoom.Instance?.Ui is not { } ui) return [];
+        var backdrop = new ColorRect { Color = new Color(0.03f, 0.02f, 0.045f, 0.83f),
+            MouseFilter = Control.MouseFilterEnum.Stop, ZIndex = 150 };
+        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var panel = new PanelContainer();
+        backdrop.AddChild(center);
+        center.AddChild(panel);
+        ui.AddChild(backdrop);
+        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (inPlace) center.Hide();
+        build(inPlace ? backdrop : panel);
+        backdrop.TreeExiting += () => completion.TrySetResult([]);
+        try { return await completion.Task; }
+        finally { if (GodotObject.IsInstanceValid(backdrop)) backdrop.QueueFree(); }
     }
 }

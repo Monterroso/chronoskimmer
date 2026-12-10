@@ -31,7 +31,7 @@ public sealed class ShapeReality() : ChronoskimmerCard(3, CardType.Skill, CardRa
 public sealed class EventHorizon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Ancient, TargetType.AllEnemies)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 25)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Delayed];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

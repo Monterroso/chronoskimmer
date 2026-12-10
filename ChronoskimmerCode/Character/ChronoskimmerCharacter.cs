@@ -25,16 +25,16 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
     public override int StartingGold => 99;
 
     public override IEnumerable<CardModel> StartingDeck => [
-        ModelDb.Card<StrikeIronclad>(),
-        ModelDb.Card<StrikeIronclad>(),
-        ModelDb.Card<StrikeIronclad>(),
-        ModelDb.Card<StrikeIronclad>(),
-        ModelDb.Card<StrikeIronclad>(),
-        ModelDb.Card<DefendIronclad>(),
-        ModelDb.Card<DefendIronclad>(),
-        ModelDb.Card<DefendIronclad>(),
-        ModelDb.Card<DefendIronclad>(),
-        ModelDb.Card<DefendIronclad>(),
+        ModelDb.Card<ChronoskimmerStrike>(),
+        ModelDb.Card<ChronoskimmerStrike>(),
+        ModelDb.Card<ChronoskimmerStrike>(),
+        ModelDb.Card<ChronoskimmerStrike>(),
+        ModelDb.Card<ChronoskimmerStrike>(),
+        ModelDb.Card<ChronoskimmerDefend>(),
+        ModelDb.Card<ChronoskimmerDefend>(),
+        ModelDb.Card<ChronoskimmerDefend>(),
+        ModelDb.Card<ChronoskimmerDefend>(),
+        ModelDb.Card<ChronoskimmerDefend>(),
         ModelDb.Card<FutureStrike>(),
         ModelDb.Card<ThirdEye>()
     ];

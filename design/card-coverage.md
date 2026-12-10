@@ -1,11 +1,14 @@
 # Card coverage
 
-Source means a registered model with a behavior implementation or prototype. See the main README for known differences and verification status.
+The following models are registered for this playtest build.
 
 | Card | Status |
 |---|---|
+| Strike | Source |
+| Defend | Source |
 | Future Strike | Source |
 | Third Eye | Source |
+| Temporal Wave | Source |
 | Just Lucky | Source |
 | Cut Through Fate | Source |
 | Future Pummel | Source |
@@ -13,16 +16,15 @@ Source means a registered model with a behavior implementation or prototype. See
 | Foresee Life | Source |
 | Foresee Death | Source |
 | Recurring Disaster | Source |
-| Vivvid Visions | Source |
+| Vivid Visions | Source |
 | Branching Paths | Source |
 | Carve Future | Source |
 | Protect | Source |
 | Realization | Source |
 | Promised Death | Source |
 | Not Now | Source |
-| Hollow Stance | Source |
 | Confidence | Source |
-| Trigger Points | Source |
+| Courage | Source |
 | Expect Pain | Source |
 | Slow Time | Source |
 | Improvised Weapon | Source |
@@ -46,12 +48,12 @@ Source means a registered model with a behavior implementation or prototype. See
 | Assurance | Source |
 | Foresight | Source |
 | Delay the Inevitable | Source |
-| Wrath Stance | Source |
-| Calm Stance | Source |
-| Wild Stance | Source |
-| Pensive Stance | Source |
+| Wrath | Source |
+| Calm | Source |
+| Trigger Points | Source |
+| Contemplate | Source |
 | Perfect Timing | Source |
-| Mental Fortress | Source |
+| Slow Down! | Source |
 | Contingency Plan | Source |
 | Premeditated Murder | Source |
 | Flow of Time | Source |
@@ -66,7 +68,7 @@ Source means a registered model with a behavior implementation or prototype. See
 | Chaos Form | Source |
 | Borrowed Time | Source |
 | One with Everything | Source |
-| Find | Source |
+| Remember | Source |
 | Time Loop | Source |
 | Rewrite Future | Source |
 | Omniscience | Source |
@@ -82,7 +84,7 @@ Source means a registered model with a behavior implementation or prototype. See
 | Fast-Forward | Source |
 | Double Time | Source |
 | Dejavu | Source |
-| Treacherous Stance | Source |
+| Blasphemous Divinity | Source |
 | Temporal Research | Source |
 | Impending Doom | Source |
 | Lessons of the Past | Source |

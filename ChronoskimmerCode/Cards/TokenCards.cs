@@ -32,14 +32,15 @@ public sealed class Expunger() : ChronoskimmerCard(0, CardType.Attack, CardRarit
 
 [Pool(typeof(TokenCardPool))]
 [CustomID("CHRONOSKIMMER-PATIENCE")]
-public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
+public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, gainsBlock: true)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(30, 40)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Exhaust, ChronoskimmerKeywords.Delayed];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 30), (10, 15)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.Buried, CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Delay(context, play, play.Target!, Scale(30, 40));
+        await Delay(context, play, play.Target!, Scale(20, 30));
+        await Apply<BlockNextTurnPower>(context, Owner.Creature, Scale(10, 15));
     }
 }

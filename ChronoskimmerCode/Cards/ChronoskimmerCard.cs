@@ -67,21 +67,30 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
     {
-        if (typeof(T) == typeof(BlockNextTurnPower) && target.GetPowerAmount<InstantGratificationPower>() > 0)
-            return CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
+        if (typeof(T) == typeof(BlockNextTurnPower))
+        {
+            if (target.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
+            {
+                borrowed.Settle(amount);
+                return Task.CompletedTask;
+            }
+            if (target.GetPowerAmount<InstantGratificationPower>() > 0)
+                return CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
+        }
         return PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
     }
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
 
-    protected async Task FlushDelayed(PlayerChoiceContext context)
+    protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true)
     {
         foreach (var enemy in CombatState?.HittableEnemies.ToArray() ?? [])
-            await DelayedDamagePower.Resolve(context, enemy, consume: true);
+            await DelayedDamagePower.Resolve(context, enemy, consume);
+        if (consume) DelayedDamagePower.ClearArea(CombatState);
         if (Owner.Creature.GetPower<BlockNextTurnPower>() is { } power)
         {
             int amount = power.Amount;
-            await PowerCmd.Remove(power);
+            if (consume) await PowerCmd.Remove(power);
             await CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Unpowered, null);
         }
     }
@@ -91,8 +100,7 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     protected async Task DelayAll(PlayerChoiceContext context, CardPlay play, int amount, int hits = 1)
     {
-        foreach (var enemy in CombatState?.HittableEnemies.ToArray() ?? [])
-            await Delay(context, play, enemy, amount, hits);
+        await DelayedDamagePower.EnqueueArea(context, this, amount, hits, play);
     }
 
     protected async Task<IReadOnlyList<CardModel>> Select(PlayerChoiceContext context, PileType pile,
@@ -109,6 +117,4 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0, bool anyColor = false)
         => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor);
 
-    protected Task ChangeStance<T>(PlayerChoiceContext context, int amount) where T : ChronoskimmerStance
-        => ChronoskimmerStance.Enter<T>(context, this, amount);
 }
