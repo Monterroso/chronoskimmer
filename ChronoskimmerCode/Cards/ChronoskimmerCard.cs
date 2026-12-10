@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -31,12 +32,22 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected int Scale(int basic, int upgraded) => IsUpgraded ? upgraded : basic;
     protected virtual (int Basic, int Upgraded)[] DisplayValues => [];
     protected virtual int DamageDisplayValue => 0;
+    protected virtual int DelayedDamageDisplayValue => 0;
+    protected virtual int BlockDisplayValue => 0;
+    protected virtual int DelayedBlockDisplayValue => 0;
     protected override IEnumerable<DynamicVar> CanonicalVars
         => DisplayValues.Select((value, index) => CreateDisplayValue(index + 1, value.Basic));
 
     private DynamicVar CreateDisplayValue(int number, int value)
-        => number == DamageDisplayValue ? new DamageVar($"Value{number}", value, ValueProp.Move)
-            : new IntVar($"Value{number}", value);
+    {
+        string name = $"Value{number}";
+        if (number == DamageDisplayValue) return new DamageVar(name, value, ValueProp.Move);
+        if (number == DelayedDamageDisplayValue)
+            return new DelayedDamageVar(name, value, Type == CardType.Attack ? ValueProp.Move : ValueProp.Unpowered);
+        if (number == BlockDisplayValue || number == DelayedBlockDisplayValue)
+            return new BlockVar(name, value, ValueProp.Move);
+        return new IntVar(name, value);
+    }
 
     protected virtual int CostUpgrade => 0;
     protected virtual CardKeyword[] AddOnUpgrade => [];
@@ -69,10 +80,14 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected Task Scry(PlayerChoiceContext context, int amount) => OrderedScry.Execute(context, Owner, amount);
 
     protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
+        => PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
+
+    protected Task DelayBlock(PlayerChoiceContext context, CardPlay play, int amount)
     {
-        return typeof(T) == typeof(DelayedBlockPower)
-            ? DelayedBlockPower.Enqueue(context, target, amount, this)
-            : PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
+        if (CombatState is not { } combat) return Task.CompletedTask;
+        var creature = Owner.Creature;
+        int adjusted = (int)Hook.ModifyBlock(combat, creature, amount, ValueProp.Move, this, play, out _);
+        return DelayedBlockPower.Enqueue(context, creature, adjusted, this);
     }
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();

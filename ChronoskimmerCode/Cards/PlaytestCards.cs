@@ -12,13 +12,14 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-TEMPORAL_WAVE")]
 public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (7, 9)];
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Attack(context, play, Scale(7, 9));
-        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(7, 9));
+        await DelayBlock(context, play, Scale(7, 9));
     }
 }
 
@@ -43,6 +44,7 @@ public sealed class Wrath() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Un
 [CustomID("CHRONOSKIMMER-CALM")]
 public sealed class Calm() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

@@ -74,7 +74,8 @@ public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRa
 [CustomID("CHRONOSKIMMER-ONE_WITH_EVERYTHING")]
 public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy, gainsBlock: true)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
+    protected override int BlockDisplayValue => 2;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1), (1, 1)];
     protected override int DamageDisplayValue => 1;
 
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
@@ -91,7 +92,7 @@ public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, 
         if (IsUpgraded)
         {
             await Delay(context, play, play.Target, 1);
-            await Apply<DelayedBlockPower>(context, Owner.Creature, 1);
+            await DelayBlock(context, play, 1);
         }
         await PlayerCmd.GainEnergy(1, Owner);
         await PlayerCmd.GainGold(1, Owner);

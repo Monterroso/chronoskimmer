@@ -24,7 +24,7 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
 {
     private sealed class CombatData
     {
-        public bool Used { get; set; }
+        public int EdgePlays { get; set; }
         public HashSet<CardModel> Seen { get; } = [];
         public CardModel? LastCard { get; set; }
         public int PlaysThisTurn { get; set; }
@@ -34,7 +34,8 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     private static readonly ConditionalWeakTable<DrawPileRelic, CombatData> States = new();
     private CombatData State => States.GetOrCreateValue(this);
     public virtual bool RevealsBottom => false;
-    public bool SpentThisCombat => State.Used;
+    protected virtual int EdgePlaysPerCombat => 1;
+    public bool SpentThisCombat => State.EdgePlays >= EdgePlaysPerCombat;
     public IReadOnlySet<CardModel> Seen => State.Seen;
     public CardModel? LastCard => State.LastCard;
     public int PlaysThisTurn => State.PlaysThisTurn;
@@ -95,17 +96,11 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
         return card == (bottom ? cards.LastOrDefault() : cards.FirstOrDefault());
     }
 
-    public async Task TryPlayEdge(PlayerChoiceContext context, CardModel card, bool bottom, Creature? target)
+    internal void SpendEdgePlay()
     {
-        if (!CanPlayEdge(card, bottom)) return;
-        if (card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer)
-        {
-            if (target is null || !target.IsHittable || !card.IsValidTarget(target)) return;
-        }
-        State.Used = true;
+        State.EdgePlays++;
         Flash();
-        Status = RelicStatus.Disabled;
-        await CardCmd.AutoPlay(context, card, target);
+        if (SpentThisCombat) Status = RelicStatus.Disabled;
     }
 }
 
@@ -120,6 +115,7 @@ public sealed class Aeondust : DrawPileRelic
 {
     public override RelicRarity Rarity => RelicRarity.Ancient;
     public override bool RevealsBottom => true;
+    protected override int EdgePlaysPerCombat => 2;
 }
 
 [HarmonyPatch(typeof(TouchOfOrobas), nameof(TouchOfOrobas.GetUpgradedStarterRelic))]

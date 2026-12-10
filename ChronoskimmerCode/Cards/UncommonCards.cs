@@ -58,6 +58,7 @@ public sealed class Weave() : ChronoskimmerCard(0, CardType.Attack, CardRarity.U
 [CustomID("CHRONOSKIMMER-FOLLOW_UP")]
 public sealed class FollowUp() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(21, 26)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
@@ -103,6 +104,9 @@ public sealed class TimeDilation() : ChronoskimmerCard(0, CardType.Skill, CardRa
 [CustomID("CHRONOSKIMMER-ADAPTIVE_RIPOSTE")]
 public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
+    protected override int DelayedBlockDisplayValue => 3;
+    protected override int DelayedDamageDisplayValue => 2;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18), (7, 9), (7, 9)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
 
@@ -174,6 +178,7 @@ public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-THE_LONG_GAME")]
 public sealed class TheLongGame() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(50, 65)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, ChronoskimmerKeywords.DelayedDamage];
 
@@ -273,6 +278,7 @@ public sealed class EchoingStrike() : ChronoskimmerCard(2, CardType.Attack, Card
 [CustomID("CHRONOSKIMMER-ASSURANCE")]
 public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 8)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
@@ -300,6 +306,7 @@ public sealed class Foresight() : ChronoskimmerCard(1, CardType.Power, CardRarit
 [CustomID("CHRONOSKIMMER-DELAY_THE_INEVITABLE")]
 public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 7)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -334,6 +341,7 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
 [CustomID("CHRONOSKIMMER-CONTINGENCY_PLAN")]
 public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 12)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
@@ -342,7 +350,7 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(7, 10));
+        await DelayBlock(context, play, Scale(7, 10));
         var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Scale(9, 12), Owner.Creature, this);
         if (applied is not null) applied.StartingHp = TimeRelic?.StartingHp ?? Owner.Creature.CurrentHp;
     }
@@ -351,6 +359,7 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 [CustomID("CHRONOSKIMMER-PREMEDITATED_MURDER")]
 public sealed class PremeditatedMurder() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 15), (8, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, ChronoskimmerKeywords.DelayedDamage];
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
@@ -385,6 +394,7 @@ public sealed class FlowOfTime() : ChronoskimmerCard(2, CardType.Power, CardRari
 [CustomID("CHRONOSKIMMER-FORESEE_CALAMITY")]
 public sealed class ForeseeCalamity() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 7)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.DelayedDamage];
 
@@ -398,17 +408,19 @@ public sealed class ForeseeCalamity() : ChronoskimmerCard(1, CardType.Power, Car
 [CustomID("CHRONOSKIMMER-ALL_IN_THEIR_HEADS")]
 public sealed class AllInTheirHeads() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(25, 50)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<AllInTheirHeadsPower>(context, Owner.Creature, Scale(25, 50));
+        await Apply<AllInTheirHeadsPower>(context, Owner.Creature, DynamicVars["Value1"].IntValue);
     }
 }
 
 [CustomID("CHRONOSKIMMER-FORGET")]
 public sealed class Forget() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
@@ -439,13 +451,15 @@ public sealed class Epiphany() : ChronoskimmerCard(3, CardType.Attack, CardRarit
 [CustomID("CHRONOSKIMMER-NOW_AND_THEN")]
 public sealed class NowAndThen() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
+    protected override int DelayedBlockDisplayValue => 2;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 13), (12, 15)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (TimeRelic?.PlaysThisTurn == 0) await Block(play, Scale(10, 13));
-        else await Apply<DelayedBlockPower>(context, Owner.Creature, Scale(12, 15));
+        else await DelayBlock(context, play, Scale(12, 15));
     }
 }
 

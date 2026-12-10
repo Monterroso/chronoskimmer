@@ -142,6 +142,22 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return new(totals, rows);
     }
 
+    internal static decimal PreviewHit(CardModel card, Creature target, ICombatState combat, int damage)
+    {
+        var entry = ForTarget(MakeEntry(card, damage, 1, null, alreadyModified: false, nonAttack: false), target);
+        var expected = entry.IsAttack && entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0
+            ? EnemyDebuffForecast.For(entry.Dealer) : default;
+        var previous = Active.Value;
+        Active.Value = new Evaluation(target, entry, SkipFlutter: target.GetPowerAmount<FlutterPower>() <= 0,
+            FutureMultiplier: expected.WeakMultiplier(entry.Dealer, card) * expected.ShrinkMultiplier);
+        try
+        {
+            return Hook.ModifyDamage(card.Owner.RunState, combat, target, entry.Dealer, damage - expected.StrengthLoss,
+                entry.Props, card, null, ModifyDamageHookType.All, CardPreviewMode.None, out _);
+        }
+        finally { Active.Value = previous; }
+    }
+
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
         => HealthBarForecasts.Single(Project(context.Creature, Entries(context.Creature)).Total.HpLoss,
             new Color("b559df"), HealthBarForecastDirection.FromRight,

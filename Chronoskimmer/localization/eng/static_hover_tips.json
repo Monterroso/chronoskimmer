@@ -1,4 +1,7 @@
 {
   "CHRONOSKIMMER-SELECT.prompt": "Choose a card.",
-  "CHRONOSKIMMER-SCRY.prompt": "Choose cards to discard. Use the arrows below to reorder the top of the draw pile."
+  "CHRONOSKIMMER-SCRY.prompt": "Click cards to discard. Drag Scried cards to reorder them.",
+  "CHRONOSKIMMER-SCRY.order": "Scry order · rightmost card goes on top",
+  "CHRONOSKIMMER-SCRY.known": "Known order",
+  "CHRONOSKIMMER-SCRY.unknown": "Order unknown"
 }

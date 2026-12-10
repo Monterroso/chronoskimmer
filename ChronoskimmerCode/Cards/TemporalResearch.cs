@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using MegaCrit.Sts2.Core.ValueProps;
 
@@ -35,13 +36,24 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
             _value = value;
             DynamicVars.Damage.BaseValue = value;
             DynamicVars.Block.BaseValue = value;
-            DynamicVars["QueuedValue"].BaseValue = value;
+            DynamicVars["DelayedDamage"].BaseValue = value;
+            DynamicVars["DelayedBlock"].BaseValue = value;
         }
     }
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new DamageVar(ResearchValue, ValueProp.Move), new BlockVar(ResearchValue, ValueProp.Move),
-            new IntVar("QueuedValue", ResearchValue)];
+            new DelayedDamageVar("DelayedDamage", ResearchValue, ValueProp.Move),
+            new BlockVar("DelayedBlock", ResearchValue, ValueProp.Move)];
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        description.Add("DelayedDamageAmount", SeparateAmount(DynamicVars.Damage, DynamicVars["DelayedDamage"]));
+        description.Add("DelayedBlockAmount", SeparateAmount(DynamicVars.Block, DynamicVars["DelayedBlock"]));
+
+        static string SeparateAmount(DynamicVar immediate, DynamicVar delayed)
+            => (int)immediate.PreviewValue == (int)delayed.PreviewValue ? "" : delayed.ToHighlightedString(false) + " ";
+    }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -50,11 +62,11 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
         bool countsForFatal = CanTriggerFatal(target);
         var attack = DamageCmd.Attack(value).FromCardCompatibility(this, play).Targeting(target);
         await attack.Execute(context);
-        if (countsForFatal && attack.Results.SelectMany(hits => hits).Any(hit => hit.WasTargetKilled))
-            Improve();
+        bool fatal = countsForFatal && attack.Results.SelectMany(hits => hits).Any(hit => hit.WasTargetKilled);
         await Delay(context, play, target, value);
         await Block(play, value);
-        await Apply<DelayedBlockPower>(context, Owner.Creature, value);
+        await DelayBlock(context, play, value);
+        if (fatal) Improve();
     }
 
     internal static bool CanTriggerFatal(Creature target)

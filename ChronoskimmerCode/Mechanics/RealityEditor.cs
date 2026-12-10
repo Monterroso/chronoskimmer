@@ -28,9 +28,10 @@ internal static class RealityEditor
         AddCreature(player.Creature, "Your");
         var enemies = combat.HittableEnemies.ToArray();
         for (int i = 0; i < enemies.Length; i++) AddCreature(enemies[i], $"Enemy {i + 1}");
-        edits.Add(new Edit("Current energy", state.Energy, d => PlayerCmd.SetEnergy(state.Energy + d, player), state.Energy > 0, Anchor: ui?.EnergyCounterContainer));
+        var energy = ui?.EnergyCounterContainer.GetChildren().OfType<NEnergyCounter>().FirstOrDefault()?.GetNodeOrNull<Control>("Label");
+        edits.Add(new Edit("Current energy", state.Energy, d => PlayerCmd.SetEnergy(state.Energy + d, player), state.Energy > 0, Anchor: energy));
         edits.Add(new Edit("Energy each turn (adjustment)", player.Creature.GetPowerAmount<RealityEnergyPower>(),
-            async d => { await PowerCmd.Apply<RealityEnergyPower>(context, player.Creature, d, player.Creature, source); }, Anchor: ui?.EnergyCounterContainer));
+            async d => { await PowerCmd.Apply<RealityEnergyPower>(context, player.Creature, d, player.Creature, source); }));
 
         bool hasHandCard = PileType.Hand.GetPile(player).Cards.Any(c => c != source);
         foreach (var (type, anchor) in new (PileType Type, Control? Anchor)[]
@@ -38,7 +39,7 @@ internal static class RealityEditor
         {
             var pile = type.GetPile(player);
             edits.Add(new Edit($"{type} pile size", pile.Cards.Count, d => MoveOne(type, d),
-                pile.Cards.Count > 0, hasHandCard, VisibleAnchor(anchor, ui?.EnergyCounterContainer)));
+                pile.Cards.Count > 0, hasHandCard, anchor?.GetNodeOrNull<Control>("CountContainer/Count")));
         }
 
         foreach (var card in PileType.Hand.GetPile(player).Cards.Where(c => c != source && !c.EnergyCost.CostsX))
@@ -66,7 +67,7 @@ internal static class RealityEditor
             var display = node?.GetNodeOrNull<NCreatureStateDisplay>("%HealthBar");
             var healthBar = display?.GetNodeOrNull<NHealthBar>("%HealthBar");
             var hp = VisibleAnchor(healthBar?.GetNodeOrNull<Control>("%HpLabel"), node?.Hitbox);
-            var block = VisibleAnchor(healthBar?.GetNodeOrNull<Control>("%BlockLabel"), hp);
+            var block = healthBar?.GetNodeOrNull<Control>("%BlockLabel");
             var icons = display?.GetNodeOrNull<NPowerContainer>("%PowerContainer")?.GetChildren().OfType<NPower>().ToArray() ?? [];
             edits.Add(new Edit($"{label} HP", creature.CurrentHp, d => CreatureCmd.SetCurrentHp(creature, creature.CurrentHp + d),
                 creature.CurrentHp > 1, creature.CurrentHp < creature.MaxHp, hp));
@@ -85,10 +86,10 @@ internal static class RealityEditor
             {
                 var attack = attacks[i];
                 edits.Add(new Edit($"{label} delayed hit {i + 1}", attack.DamagePerHit,
-                    d => DelayedDamagePower.ChangeDamage(context, creature, attack, d), attack.DamagePerHit > 1, Anchor: node?.Hitbox));
+                    d => DelayedDamagePower.ChangeDamage(context, creature, attack, d), attack.DamagePerHit > 1, Anchor: CombatReadouts.DelayedNumber(attack, hitCount: false)));
                 if (attack.Hits > 1)
                     edits.Add(new Edit($"{label} delayed hit count {i + 1}", attack.Hits,
-                        d => DelayedDamagePower.ChangeDamage(context, creature, attack, d, adjustHits: true), Anchor: node?.Hitbox));
+                        d => DelayedDamagePower.ChangeDamage(context, creature, attack, d, adjustHits: true), Anchor: CombatReadouts.DelayedNumber(attack, hitCount: true)));
             }
         }
 
