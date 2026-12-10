@@ -32,7 +32,7 @@ internal static class OrderedScry
         var remembered = player.Relics.OfType<DrawPileRelic>().FirstOrDefault()?.Seen;
         var known = draw.Cards.Where(c => !seen.Contains(c) && remembered?.Contains(c) == true).ToArray();
         var unknown = draw.Cards.Where(c => !seen.Contains(c) && remembered?.Contains(c) != true)
-            .OrderBy(c => c.Rarity).ThenBy(c => c.Id.Entry, StringComparer.Ordinal).ToArray();
+            .OrderBy(c => c.Rarity).ThenBy(c => c).ToArray();
         var choice = await CombatChoice.SelectMany(context, player, () => ScrySelection.Show(seen, known, unknown));
         bool complete = choice.Count == seen.Count && choice.All(i => i >= 0 && i / 2 < seen.Count)
             && choice.Select(i => i / 2).Distinct().Count() == seen.Count;

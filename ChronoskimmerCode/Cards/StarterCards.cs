@@ -18,6 +18,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-FUTURE_STRIKE")]
 public sealed class FutureStrike() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy)
 {
+    protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 20)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
@@ -31,6 +32,7 @@ public sealed class FutureStrike() : ChronoskimmerCard(1, CardType.Attack, CardR
 [CustomID("CHRONOSKIMMER-THIRD_EYE")]
 public sealed class ThirdEye() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Basic, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
@@ -57,6 +59,7 @@ public sealed class ChronoskimmerStrike() : ChronoskimmerCard(1, CardType.Attack
 [CustomID("CHRONOSKIMMER-DEFEND")]
 public sealed class ChronoskimmerDefend() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Basic, TargetType.Self, gainsBlock: true)
 {
+    protected override int BlockDisplayValue => 1;
     private static CardModel ArtSource => ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.DefendIronclad>();
     public override string CustomPortraitPath => ArtSource.PortraitPath;
     public override string PortraitPath => ArtSource.PortraitPath;

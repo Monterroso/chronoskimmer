@@ -1,4 +1,3 @@
-using BaseLib.Extensions;
 using Chronoskimmer.ChronoskimmerCode.Cards;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
@@ -10,6 +9,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 
 namespace Chronoskimmer.ChronoskimmerCode.Relics;
 
@@ -41,15 +41,29 @@ internal static class DeckEdgeAction
         return false;
     }
 
-    private static Task Execute(PlayCardAction action, CardModel card, bool bottom)
+    private static async Task Execute(PlayCardAction action, CardModel card, bool bottom)
     {
         var player = action.Player;
-        if (card.Owner != player || card.Pile?.Type != PileType.Draw
-            || player.Creature.CombatState is not { } combat || combat.CurrentSide != CombatSide.Player
-            || player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic)
-            return Task.CompletedTask;
+        if (card.Owner != player || player.Creature.CombatState is not { } combat) return;
+        var target = await combat.GetCreatureAsync(action.TargetId, 10);
+        if (combat.CurrentSide != CombatSide.Player
+            || player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic
+            || !relic.CanPlayEdge(card, bottom) || !card.CanPlayTargeting(target))
+            return;
 
-        if (!relic.CanPlayEdge(card, bottom)) return Task.CompletedTask;
-        return relic.TryPlayEdge(new GameActionPlayerChoiceContext(action), card, bottom, action.Target);
+        relic.SpendEdgePlay();
+        var (energy, stars) = await card.SpendResources();
+        await card.OnPlayWrapper(new GameActionPlayerChoiceContext(action), target, isAutoPlay: false,
+            new ResourceInfo { EnergySpent = energy, EnergyValue = energy, StarsSpent = stars, StarValue = stars });
+    }
+
+    // Draw-pile cards enter the native play container from the pile during manual play.
+    // The hand queue only has holders for cards that are already in hand.
+    [HarmonyPatch(typeof(NCardPlayQueue), "OnActionEnqueued")]
+    private static class SkipHandQueueForEdge
+    {
+        private static bool Prefix(GameAction action)
+            => action is not PlayCardAction play || !Markers().Contains(play.CardModelId)
+                || play.NetCombatCard.ToCardModelOrNull()?.Id == play.CardModelId;
     }
 }

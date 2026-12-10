@@ -3,7 +3,7 @@
   "CHRONOSKIMMER-SANDS_OF_TIME.description": "You can always see the top card of your deck. Once per combat, you may play it.",
   "CHRONOSKIMMER-SANDS_OF_TIME.flavor": "",
   "CHRONOSKIMMER-AEONDUST.title": "Aeondust",
-  "CHRONOSKIMMER-AEONDUST.description": "You can always see the top and bottom cards of your deck. Once per combat, you may play one of them. Scrying affects both cards in addition to the [gold]Scry[/gold] value.",
+  "CHRONOSKIMMER-AEONDUST.description": "You can always see the top and bottom cards of your deck. Twice per combat, you may play one of them. Scrying affects both cards in addition to the [gold]Scry[/gold] value.",
   "CHRONOSKIMMER-AEONDUST.flavor": "",
   "CHRONOSKIMMER-MERCURY_KNUCKLES.title": "Mercury Knuckles",
   "CHRONOSKIMMER-MERCURY_KNUCKLES.description": "The first time you would apply [gold]Delayed[/gold] damage in combat, double the amount applied.",

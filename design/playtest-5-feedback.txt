@@ -1,0 +1,38 @@
+# Scry GUI
+
+The latest iteration is closer to the goal, however it still relies on custom interface elements. The desired behavior is to fully use the existing vanilla interface and add extra functionality to it. This functionality should include:
+- Being able to drag & drop Scried cards
+- Seeing the other cards in the deck rendered in the same way they are in the View Deck screen
+- Having the 3 distinct sections for cards, as outlined in the previous prompts
+To emphasize, the goal is to modify the existing interface with this functionality rather than create new interface elements.
+
+# Topdeck preview
+
+Currently, playing the top card of the deck is free. Doing so should require paying the card's cost, as usual. I'm guessing this might also be a symptom of writing separate logic for this effect instead of re-using the base game functionality.
+
+Similarly to the previous point, the current implementation still uses custom rendering, showing cards as static images. Though they can now be dragged, the mod's behavior attempts to replicate the base game functionality rather than re-use the base game functionality.
+Perhaps we could try to implement this preview as if it were a second hand?
+
+The latest GUI patch did make it so once the top card is being dragged, it is rendered as if it were dragged from the hand, but the change did break being able to actually play the card. While the card isn't dragged, it's still rendered using the mod's custom methods.
+As mentioned, ideally the card should be always rendered the same way the cards in hand are rendered.
+
+The functionality of rendering up to 5 blank cards should be removed as it proved to be unnecessary. Only the top and bottom cards should have the chance to be rendered this way. The bottom card would only be rendered if the player upgraded their relic to Aeondust.
+
+Aeondust relic had a slight change. It's effect is now the following: "You can always see the top and bottom cards of your deck. Twice per combat, you may play one of them. Scrying affects both cards in addition to the Scry value." The change is that it can be activated twice per combat.
+
+# Cards
+
+For brevity, Temporal research's text should say "Deal 5 damage and Delayed damage, gain 5 block and Delayed block. Fatal: increase both values by 1." This is reflected in the latest Cards.csv
+Fatal should increase both the immediate and Delayed damage and block, which is why the instances aren't spelled out separately.
+
+The damage numbers on attack cards now properly reflect the various modifiers, but I've now noticed that the block cards don't. Make sure the block cards are similarly formatted to display the modified block values.
+
+Additionally, make sure that Delayed damage and block on cards also reflect these modifiers.
+
+All In Their Heads currently shows (50%) in the card's text. The (50%) is meant to show the value for the upgraded version of the card.
+
+## Shape Reality
+
+Shape Reality overlay is a solid start. However, playing it causes a large lag spike as the elements are being rendered.
+In line with the outlined goal of using as much of the base game as possible, could the overlay highlight the actual game elements themselves, and create the up and down arrows above and below that is being modified? These arrows should only show up when the mouse is near the target element.
+To summarize, Shape Reality would create a grayscale filter. The numbers which are valid for modification would be highlighted with a bloom effect. When the cursor approaches these elements, they glow a little brighter. If an element is clicked, the up and down arrows appear above and below it. Clicking one of the arrows commits the effect. Right-clicking undoes the selection of the element.

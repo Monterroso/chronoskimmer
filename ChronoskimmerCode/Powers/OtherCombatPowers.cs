@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -136,8 +137,11 @@ public sealed class AdaptiveRipostePower : ChronoskimmerBuff
         if (player.Creature != Owner || Source is not { } source) return;
         int amount = Amount;
         await PowerCmd.Remove(this);
-        if (_tookDamage)
-            await CreatureCmd.GainBlock(Owner, amount, ValueProp.Unpowered, null);
+        if (_tookDamage && Owner.CombatState is { } combat)
+        {
+            var block = Hook.ModifyBlock(combat, Owner, amount, ValueProp.Move, source, null, out _);
+            await CreatureCmd.GainBlock(Owner, block, ValueProp.Unpowered, null);
+        }
         else
             await DelayedDamagePower.EnqueueArea(context, source, amount, 1);
     }

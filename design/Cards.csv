@@ -79,7 +79,7 @@ Stuck on Replay,Rare,Skill,1,Immediately apply ALL Delayed damage and block with
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
 Déjà vu Strike,Rare,Attack,3,"Deal 1 damage. Whenever target enemy takes Delayed damage, it is reapplied.",Buried (Buried)
 Blasphemous Divinity,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain)
-Temporal Research,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block and Delayed block. If Fatal, both values by 1.",Exhaust
+Temporal Research,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block and Delayed block. Fatal: increase both values by 1.",Exhaust
 Impending Doom,Rare,Attack,6,Deal 66 damage. Costs 1 less each for each time you've Scried this combat.,(Buried)
 Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your discard pile, you have 2 (3) extra strength and dexterity.",Buried
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust

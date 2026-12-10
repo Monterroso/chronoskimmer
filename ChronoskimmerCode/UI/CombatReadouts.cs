@@ -1,4 +1,5 @@
 using BaseLib.Patches.UI;
+using System.Runtime.CompilerServices;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Character;
 using Chronoskimmer.ChronoskimmerCode.Relics;
@@ -19,6 +20,13 @@ internal static class CombatReadouts
     {
         public double Phase { get; set; }
     }
+
+    private static readonly ConditionalWeakTable<DelayedAttack, HBoxContainer> AttackRows = new();
+
+    internal static Control? DelayedNumber(DelayedAttack attack, bool hitCount)
+        => AttackRows.TryGetValue(attack, out var row) && GodotObject.IsInstanceValid(row)
+            ? row.GetChildren().OfType<Control>().FirstOrDefault(child =>
+                child.HasMeta(hitCount ? "shape_reality_count" : "shape_reality_damage")) : null;
 
     public static void Register()
     {
@@ -127,6 +135,7 @@ internal static class CombatReadouts
                 row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop };
                 view.Rows.AddChild(row);
                 view.Attacks.Add(entry, row);
+                AttackRows.AddOrUpdate(entry, row);
                 row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, HoverTipFactory.FromCard(entry.Source), HoverTipAlignment.Right);
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
@@ -159,7 +168,15 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                row.AddChild(LabelOf(group.Count == 1 ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{group.Count}", color));
+                var damageNumber = LabelOf(entry.DamagePerHit.ToString(), color);
+                damageNumber.SetMeta("shape_reality_damage", true);
+                row.AddChild(damageNumber);
+                if (group.Count > 1)
+                {
+                    var hitNumber = LabelOf($"×{group.Count}", color);
+                    hitNumber.SetMeta("shape_reality_count", true);
+                    row.AddChild(hitNumber);
+                }
                 foreach (var m in group[0].Modifiers.Where(m => !shared.Any(x => ModifierKey(x) == ModifierKey(m))))
                     AddMultiplier(row, m);
             }
