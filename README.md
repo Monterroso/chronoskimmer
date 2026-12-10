@@ -1,6 +1,6 @@
 # The Chronoskimmer
 
-Playtest 4.1 build for a Slay the Spire 2 character mod. The branch contains the project, the 88 card and nine relic models from the design, the character and starter deck, and English localization. Some models use interim implementations. Review the gaps below before treating this as a playable release.
+Native UI follow-up build for a Slay the Spire 2 character mod. The branch contains the project, the 88 card and nine relic models from the design, the character and starter deck, and English localization. Some models use interim implementations. Review the gaps below before treating this as a playable release.
 
 ## Build on a machine with the game
 
@@ -25,7 +25,8 @@ Use `dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true` 
 | Borrowed Time and Time Loop | Borrowed Time shows pending HP loss in the queue and health bar. Check that damage animates only when due or triggered by Stuck on Replay. Test Time Loop with Instant Gratification and verify the diminishing hits. |
 | Scry and deck edges | The native selection screen handles Scry discard, confirmation, card inspection, and peeking. Its footer uses native arrow buttons and card holders to reorder and display known and unknown cards. Deck-edge play uses the hand’s mouse controller, holder, and targeting. Test Sands of Time and Aeondust with cancellation, a drag into the play area, and multiplayer targeting. |
 | Card numbers | Immediate attack values use the native damage preview. Temporal Research uses native Fatal eligibility and saves the increase on the original deck card. Check Rewind after ending a turn with Block, and confirm Echoing Damage only uses contributions from the current fight. |
-| Shape Reality | The overlay covers HP, Block, energy, power stacks, pile counts, card costs, and Delayed hits. |
+| Shape Reality | The native overlay stack, Back button, and arrows handle the edit flow. The controls sit beside the game’s HP, Block, power, and card-cost displays where available. Test cancellation, an edit, and a pile adjustment using the native selector. |
+| Hand and pile selection | Card effects choose through the native hand, draw, discard, or exhaust picker. Check Vivid Visions can skip its discard selection, and test effects that select multiple hand cards. |
 
 ## Verification and references
 
