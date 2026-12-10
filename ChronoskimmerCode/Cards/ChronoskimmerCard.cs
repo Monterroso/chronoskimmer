@@ -32,8 +32,13 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     protected int Scale(int basic, int upgraded) => IsUpgraded ? upgraded : basic;
     protected virtual (int Basic, int Upgraded)[] DisplayValues => [];
+    protected virtual int DamageDisplayValue => 0;
     protected override IEnumerable<DynamicVar> CanonicalVars
-        => DisplayValues.Select((value, index) => new IntVar($"Value{index + 1}", value.Basic));
+        => DisplayValues.Select((value, index) => CreateDisplayValue(index + 1, value.Basic));
+
+    private DynamicVar CreateDisplayValue(int number, int value)
+        => number == DamageDisplayValue ? new DamageVar($"Value{number}", value, ValueProp.Move)
+            : new IntVar($"Value{number}", value);
 
     protected virtual int CostUpgrade => 0;
     protected virtual CardKeyword[] AddOnUpgrade => [];
@@ -80,7 +85,11 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
             .Append(Owner.Creature).Distinct().ToArray();
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
+        {
             await DelayedDamagePower.Resolve(context, creature, consume);
+            if (creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
+                await borrowed.Resolve(consume);
+        }
         if (consume) DelayedDamagePower.ClearArea(combat);
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
             if (creature.GetPower<DelayedBlockPower>() is { } power)

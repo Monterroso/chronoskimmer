@@ -49,6 +49,7 @@ public sealed class ChronoskimmerStrike() : ChronoskimmerCard(1, CardType.Attack
     public override string PortraitPath => ArtSource.PortraitPath;
     public override string BetaPortraitPath => ArtSource.BetaPortraitPath;
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 9)];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) => Attack(context, play, Scale(6, 9));
 }

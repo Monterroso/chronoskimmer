@@ -18,6 +18,12 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
         return new(total, blocked, capped);
     }
 
+    internal static int ReplayDamage(int damage, int percent, bool immediate)
+    {
+        int scaled = (int)(damage * (long)percent / 100);
+        return immediate ? Math.Min(scaled, damage - 1) : scaled;
+    }
+
     internal static int ApplyBlock(ref int block, int damage)
     {
         int absorbed = Math.Min(block, damage);

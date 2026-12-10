@@ -1,12 +1,15 @@
 using BaseLib.Utils;
-using Chronoskimmer.ChronoskimmerCode.Powers;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Mechanics;
+using Chronoskimmer.ChronoskimmerCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Saves.Runs;
+using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
@@ -17,12 +20,33 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
     public override IEnumerable<CardKeyword> CanonicalKeywords
         => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage, ChronoskimmerKeywords.DelayedBlock];
 
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        base.ExtraHoverTips.Append(HoverTipFactory.Static(StaticHoverTip.Fatal));
+
     private int _value = 5;
+
+    [SavedProperty]
+    public int ResearchValue
+    {
+        get => _value;
+        set
+        {
+            AssertMutable();
+            _value = value;
+            DynamicVars.Damage.BaseValue = value;
+            DynamicVars.Block.BaseValue = value;
+            DynamicVars["QueuedValue"].BaseValue = value;
+        }
+    }
+
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new DamageVar(ResearchValue, ValueProp.Move), new BlockVar(ResearchValue, ValueProp.Move),
+            new IntVar("QueuedValue", ResearchValue)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is not { IsHittable: true } target) return;
-        int value = _value;
+        int value = ResearchValue;
         bool countsForFatal = CanTriggerFatal(target);
         var attack = DamageCmd.Attack(value).FromCardCompatibility(this, play).Targeting(target);
         await attack.Execute(context);
@@ -36,11 +60,10 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
     internal static bool CanTriggerFatal(Creature target)
         => target.Powers.All(power => power.ShouldOwnerDeathTriggerFatal());
 
-    internal void Improve() => _value++;
-
-    protected override void AddExtraArgsToDescription(LocString description)
+    internal void Improve()
     {
-        base.AddExtraArgsToDescription(description);
-        description.Add("ResearchValue", _value);
+        ResearchValue++;
+        if (DeckVersion is TemporalResearch original && original != this)
+            original.ResearchValue++;
     }
 }

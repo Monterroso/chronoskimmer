@@ -21,6 +21,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-EXPUNGER")]
 public sealed class Expunger() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15)];
     internal int Hits { get; set; }
 

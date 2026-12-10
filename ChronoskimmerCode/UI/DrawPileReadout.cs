@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
@@ -55,13 +56,21 @@ internal static class DrawPileReadout
                     || !CanInteract() || !relic.CanPlayEdge(active.Card, active.Bottom))
                     CancelDrag();
                 else if (Input.IsMouseButtonPressed(MouseButton.Left))
-                    active.Ghost.GlobalPosition = stack.GetGlobalMousePosition() - CardSize / 2;
+                {
+                    Vector2 cursor = stack.GetGlobalMousePosition();
+                    active.Ghost.GlobalPosition = active.Ghost.GlobalPosition.Lerp(cursor - CardSize / 2, 0.65f);
+                    if (RequiresTarget(active.Card) && IsInPlayZone(active, cursor))
+                    {
+                        drag = null;
+                        TaskHelper.RunSafely(SelectNativeTarget(active));
+                    }
+                }
                 else
                 {
                     var position = stack.GetGlobalMousePosition();
                     CancelDrag();
-                    if (position.DistanceTo(active.Start) >= 24)
-                        PlayDrop(active, position);
+                    if (!RequiresTarget(active.Card) && IsInPlayZone(active, position))
+                        DeckEdgeAction.Request(active.Card, active.Bottom, null);
                 }
             }
             else if (!targeting) Refresh();
@@ -88,6 +97,7 @@ internal static class DrawPileReadout
                 var slot = slots[i];
                 var tile = MakeTile(slot.Card);
                 tile.Position = new Vector2(-Math.Min(i, 15) * 2, -i * 20);
+                tile.ZIndex = slot.Top ? 2 : slot.Card is null ? 0 : 1;
                 stack.AddChild(tile);
                 inputTiles.Add(tile);
                 if (slot.Card is not { } card) continue;
@@ -104,12 +114,6 @@ internal static class DrawPileReadout
                         || (!slot.Top && !slot.Bottom) || drag is not null || !CanInteract()
                         || !relic.CanPlayEdge(card, slot.Bottom)) return;
                     NHoverTipSet.Remove(tile);
-                    if (card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer)
-                    {
-                        TaskHelper.RunSafely(SelectNativeTarget(card, slot.Bottom, tile));
-                        tile.AcceptEvent();
-                        return;
-                    }
                     var ghost = MakeTile(card);
                     ghost.ZIndex = 40;
                     ghost.Modulate = new Color(1, 1, 1, 0.8f);
@@ -129,30 +133,64 @@ internal static class DrawPileReadout
             drag = null;
         }
 
-        void PlayDrop(Drag active, Vector2 position)
-        {
-            if (!CanInteract() || !relic.CanPlayEdge(active.Card, active.Bottom)) return;
-            if (inputTiles.Any(tile => tile.GetGlobalRect().HasPoint(position)) || position.Y >= stack.GlobalPosition.Y - 24)
-                return;
-            DeckEdgeAction.Request(active.Card, active.Bottom, null);
-        }
+        bool IsInPlayZone(Drag active, Vector2 position)
+            => position.DistanceTo(active.Start) >= 24 && position.Y < stack.GlobalPosition.Y - 24
+                && !inputTiles.Any(tile => tile.GetGlobalRect().HasPoint(position));
 
-        async Task SelectNativeTarget(CardModel card, bool bottom, Control tile)
+        async Task SelectNativeTarget(Drag active)
         {
-            if (NTargetManager.Instance is not { } manager) return;
+            var manager = NTargetManager.Instance;
+            var ghost = active.Ghost;
+            var visual = ghost.GetChildren().OfType<NCard>().FirstOrDefault();
             targeting = true;
             try
             {
-                manager.StartTargeting(card.TargetType, tile, TargetMode.ReleaseMouseToTarget,
-                    () => !GodotObject.IsInstanceValid(tile) || !relic.CanPlayEdge(card, bottom),
-                    node => node is NCreature creature && card.IsValidTarget(creature.Entity));
-                if (await manager.SelectionFinished() is NCreature selected && relic.CanPlayEdge(card, bottom))
-                    DeckEdgeAction.Request(card, bottom, selected.Entity);
+                if (manager is null) return;
+                if (visual is not null)
+                {
+                    visual.CardHighlight.AnimFlash();
+                    manager.CreatureHovered += Hover;
+                    manager.CreatureUnhovered += Unhover;
+                }
+                manager.StartTargeting(active.Card.TargetType, (Control?)visual ?? ghost, TargetMode.ReleaseMouseToTarget,
+                    () => !GodotObject.IsInstanceValid(stack) || !stack.IsInsideTree()
+                        || !relic.CanPlayEdge(active.Card, active.Bottom), ValidTarget);
+                var target = TargetOf(await manager.SelectionFinished());
+                if (target is not null && active.Card.IsValidTarget(target) && relic.CanPlayEdge(active.Card, active.Bottom))
+                    DeckEdgeAction.Request(active.Card, active.Bottom, target);
             }
-            finally { targeting = false; }
-        }
+            finally
+            {
+                if (visual is not null && manager is not null && GodotObject.IsInstanceValid(manager))
+                {
+                    manager.CreatureHovered -= Hover;
+                    manager.CreatureUnhovered -= Unhover;
+                }
+                if (GodotObject.IsInstanceValid(ghost)) ghost.QueueFree();
+                targeting = false;
+            }
 
+            bool ValidTarget(Node node) => TargetOf(node) is { } creature && active.Card.IsValidTarget(creature);
+            void Hover(NCreature node)
+            {
+                if (GodotObject.IsInstanceValid(visual)) visual!.SetPreviewTarget(node.Entity);
+            }
+            void Unhover(NCreature node)
+            {
+                if (GodotObject.IsInstanceValid(visual)) visual!.SetPreviewTarget(null);
+            }
+        }
     }
+
+    private static bool RequiresTarget(CardModel card)
+        => card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer;
+
+    private static Creature? TargetOf(Node? node) => node switch
+    {
+        NCreature creature => creature.Entity,
+        NMultiplayerPlayerState peer => peer.Player.Creature,
+        _ => null
+    };
 
     private static List<Slot> MakeSlots(IReadOnlyList<CardModel> cards, DrawPileRelic relic)
     {

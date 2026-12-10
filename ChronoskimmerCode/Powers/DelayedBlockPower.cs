@@ -14,7 +14,7 @@ public sealed class DelayedBlockPower : ChronoskimmerBuff
     {
         if (amount <= 0 || !target.IsAlive) return;
         if (target.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
-            await borrowed.Settle(context, amount);
+            await borrowed.Settle(amount);
         else if (target.GetPowerAmount<InstantGratificationPower>() > 0)
             await CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
         else
@@ -32,7 +32,7 @@ public sealed class DelayedBlockPower : ChronoskimmerBuff
         int repeat = creature.GetPowerAmount<TimeLoopPower>();
         if (consume) await PowerCmd.Remove(this);
         if (creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
-            await borrowed.Settle(context, amount);
+            await borrowed.Settle(amount);
         else
             await CreatureCmd.GainBlock(creature, amount, ValueProp.Unpowered, null);
         if (consume) await Enqueue(context, creature, amount * repeat / 100, source: null);

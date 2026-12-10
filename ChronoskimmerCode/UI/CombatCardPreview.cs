@@ -18,7 +18,7 @@ internal static class CombatCardPreview
         {
             visual.Model = model;
             visual.Visibility = ModelVisibility.Visible;
-            visual.UpdateVisuals(pile, CardPreviewMode.None);
+            visual.UpdateVisuals(pile, pile == PileType.Hand ? CardPreviewMode.Normal : CardPreviewMode.None);
             visual.Position = position;
             visual.Scale = Vector2.One * scale;
             IgnorePointer(visual);

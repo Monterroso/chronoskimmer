@@ -74,6 +74,9 @@ public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRa
 [CustomID("CHRONOSKIMMER-ONE_WITH_EVERYTHING")]
 public sealed class OneWithEverything() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
+    protected override int DamageDisplayValue => 1;
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
     protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
 
@@ -189,6 +192,7 @@ public sealed class CheatDeath() : ChronoskimmerCard(2, CardType.Power, CardRari
 [CustomID("CHRONOSKIMMER-CONJURE_BLADE")]
 public sealed class ConjureBlade() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override bool HasEnergyCostX => true;
@@ -242,6 +246,9 @@ public sealed class Keepsake() : ChronoskimmerCard(-1, CardType.Skill, CardRarit
 [CustomID("CHRONOSKIMMER-REWIND")]
 public sealed class Rewind() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
+    public override bool CanBeGeneratedInCombat => false;
+    public override bool CanBeGeneratedByModifiers => false;
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
@@ -303,6 +310,9 @@ public sealed class DoubleTime() : ChronoskimmerCard(1, CardType.Skill, CardRari
 [CustomID("CHRONOSKIMMER-DEJAVU")]
 public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
+    protected override int DamageDisplayValue => 1;
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, ChronoskimmerKeywords.DelayedDamage];
     protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
 
@@ -317,6 +327,9 @@ public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardR
 [CustomID("CHRONOSKIMMER-IMPENDING_DOOM")]
 public sealed class ImpendingDoom() : ChronoskimmerCard(6, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(66, 66)];
+    protected override int DamageDisplayValue => 1;
+
     protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.Buried];
 
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)

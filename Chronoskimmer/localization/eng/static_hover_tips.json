@@ -1,3 +1,4 @@
 {
-  "CHRONOSKIMMER-SELECT.prompt": "Choose a card."
+  "CHRONOSKIMMER-SELECT.prompt": "Choose a card.",
+  "CHRONOSKIMMER-SCRY.prompt": "Choose cards to discard. Use the arrows below to reorder the top of the draw pile."
 }
