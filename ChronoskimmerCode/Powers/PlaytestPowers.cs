@@ -24,8 +24,8 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
         => side == Owner.Side ? PowerCmd.Remove(this) : Task.CompletedTask;
 }
 
-[CustomID("CHRONOSKIMMER-DIVINITY_POWER")]
-public sealed class ChronoskimmerDivinityPower : ChronoskimmerBuff
+[CustomID("CHRONOSKIMMER-END_OF_TIME_POWER")]
+public sealed class EndOfTimePower : ChronoskimmerBuff
 {
     public override PowerStackType StackType => PowerStackType.Single;
     private bool _spent;
@@ -40,6 +40,12 @@ public sealed class ChronoskimmerDivinityPower : ChronoskimmerBuff
         return Task.CompletedTask;
     }
 
-    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
-        => player.Creature == Owner ? CreatureCmd.Kill(Owner, force: true) : Task.CompletedTask;
+    public override async Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    {
+        if (player.Creature != Owner) return;
+        var target = Owner;
+        await PowerCmd.Remove(this);
+        await CreatureCmd.Damage(context, target, 99999, ValueProp.Unblockable | ValueProp.Unpowered,
+            dealer: null, cardSource: null, cardPlay: null);
+    }
 }

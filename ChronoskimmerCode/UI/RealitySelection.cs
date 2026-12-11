@@ -16,7 +16,7 @@ internal static class RealitySelection
         {
             if (options.Count == 0 || NOverlayStack.Instance is not { } overlays) return [];
             NPlayerHand.Instance?.CancelAllCardPlay();
-            var overlay = new RealityOverlay { Targets = options };
+            var overlay = new RealityOverlay { Player = player, Targets = options };
             RealityCardNumbers.SetEnabled(true);
             try
             {

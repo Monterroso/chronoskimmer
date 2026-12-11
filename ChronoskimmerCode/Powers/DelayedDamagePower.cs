@@ -44,6 +44,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     public static bool IsResolving => Active.Value is not null;
 
     public override PowerType Type => PowerType.None;
+    protected override bool IsVisibleInternal => false;
     public override PowerStackType StackType => PowerStackType.Counter;
 
     public static IReadOnlyList<DelayedAttack> Entries(Creature target)

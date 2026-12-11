@@ -152,7 +152,7 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
 }
 
 [CustomID("CHRONOSKIMMER-GLIMPSE_CHAOS")]
-public sealed class GlimpseChaos() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -175,13 +175,13 @@ public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRar
 public sealed class TheLongGame() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override int DelayedDamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(50, 65)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(40, 50)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Delay(context, play, play.Target!, Scale(50, 65));
+        await Delay(context, play, play.Target!, Scale(40, 50));
     }
 }
 
@@ -406,22 +406,6 @@ public sealed class AllInTheirHeads() : ChronoskimmerCard(1, CardType.Power, Car
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<AllInTheirHeadsPower>(context, Owner.Creature, DynamicVars["Value1"].IntValue);
-    }
-}
-
-[CustomID("CHRONOSKIMMER-FORGET")]
-public sealed class Forget() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
-{
-    protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (2, 3)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        await Block(play, Scale(8, 10));
-        await Scry(context, Scale(2, 3));
-        foreach (var card in await Select(context, PileType.Discard))
-            await CardCmd.Exhaust(context, card);
     }
 }
 

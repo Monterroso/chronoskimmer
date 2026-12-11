@@ -18,7 +18,7 @@ internal static class DiscoverySelection
 
     internal static int Picks(Player player, int count)
         => count > 0 && player.Relics.OfType<DecrepitMap>().FirstOrDefault()?.Use() == true
-            ? count : 1 + player.Creature.GetPowerAmount<CrossingTimelinesPower>();
+            ? count : 1 + player.Creature.GetPowerAmount<TimelineCrossoverPower>();
 
     private static CardModel[] GetPool(Player player, Func<CardModel, bool> filter, bool anyColor = false)
         => (anyColor ? ModelDb.AllCardPools : new[] { player.Character.CardPool })
@@ -97,7 +97,7 @@ internal static class DiscoverySelection
         var top = PileType.Draw.GetPile(player).Cards.FirstOrDefault();
         var constraint = player.RunState.CardMultiplayerConstraint;
         var candidates = top is not null
-            ? top.Pool.GetUnlockedCards(player.UnlockState, constraint).Where(card => card.Type == top.Type)
+            ? ModelDb.AllCardPools.SelectMany(pool => pool.GetUnlockedCards(player.UnlockState, constraint)).Where(card => card.Type == top.Type)
             : ModelDb.AllCardPools.SelectMany(pool => pool.GetUnlockedCards(player.UnlockState, constraint));
         var options = candidates.Distinct().TakeRandom(3 + ExtraOptions(player), player.RunState.Rng.CombatCardGeneration)
             .Select(card => combat.CreateCard(card, player)).ToList();

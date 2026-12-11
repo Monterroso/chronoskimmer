@@ -24,8 +24,8 @@ public abstract class ChronoskimmerBuff : ChronoskimmerPower
 
 [CustomID("CHRONOSKIMMER-CURIOSITY_POWER")]
 public sealed class CuriosityPower : ChronoskimmerBuff;
-[CustomID("CHRONOSKIMMER-CROSSING_TIMELINES_POWER")]
-public sealed class CrossingTimelinesPower : ChronoskimmerBuff;
+[CustomID("CHRONOSKIMMER-TIMELINE_CROSSOVER_POWER")]
+public sealed class TimelineCrossoverPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER")]
 public sealed class InstantGratificationPower : ChronoskimmerBuff
 {
@@ -133,8 +133,8 @@ public sealed class MasterRealityPower : ChronoskimmerBuff
     }
 }
 
-[CustomID("CHRONOSKIMMER-ESTABLISHMENT_POWER")]
-public sealed class EstablishmentPower : ChronoskimmerBuff
+[CustomID("CHRONOSKIMMER-INVESTMENT_POWER")]
+public sealed class InvestmentPower : ChronoskimmerBuff
 {
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {

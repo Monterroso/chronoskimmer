@@ -115,7 +115,7 @@ internal static class VanillaDiscover
     private static async Task<IEnumerable<CardModel>> ChooseFromPile(PlayerChoiceContext context, CardPile pile,
         Player player, CardSelectorPrefs prefs, Func<CardModel, bool>? filter)
     {
-        if (player.Creature.GetPowerAmount<CrossingTimelinesPower>() == 0 && !player.Relics.OfType<DecrepitMap>().Any())
+        if (player.Creature.GetPowerAmount<TimelineCrossoverPower>() == 0 && !player.Relics.OfType<DecrepitMap>().Any())
             return await CardSelectCmd.FromCombatPile(context, pile, player, prefs, filter);
 
         var candidates = pile.Cards.Where(card => filter?.Invoke(card) != false).ToArray();

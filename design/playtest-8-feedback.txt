@@ -1,0 +1,46 @@
+# Scry GUI
+
+The functionality is all in place, but the implementation still looks out of place. Let's do another rewrite, this time using the card selector screen similar to the one used by Droplet of Precognition potion or Foregone Conclusion.
+The goal is to have two instances of this interface:
+- The top section is being scried, and cards inside can be dragged around and reordered
+- The bottom section should be view-only
+Essentially, the idea is to use the vanilla card selection interface, create two instances of it, and then add different functionality to each.
+
+Additionally, if the player has Aeondust (the upgraded starting relic), highlight which card is the bottom one and which is the top. Use the same effect as what the game uses to highlight "active" cards in hand, such as Forgotten Ritual when its condition was met. The top card should appear on the far left, the bottom on the far right, and the bottom card should have a darker highlight effect.
+
+# Topdeck preview
+
+Topdeck Preview is now behaving as expected!
+Make a few small adjustments:
+- Increase the card preview size by further 15%
+- Move the preview slightly to the right to account for the size increase
+- Normally cards in hand have a white outline when it's possible to play them, and lose the outline when they can't be played. For example, cards that cost more energy than currently available and cards that are unplayable don't have this outline. When the character relic is used up, the previewed cards should similarly lose the outline to indicate that they can't be played.
+
+# Delayed Damage preview
+
+Since the Damage preview and Delayed damage status effect are redundant information, hide the Delayed damage status effect while keeping the functionality of seeing the incoming health change on the enemies or the player.
+
+# Cards
+
+Some cards were renamed.
+
+End of Times was renamed to End of Time. Its effect should deal 99999 damage to the player rather than ending the run. Don't change the effect description. Update the effect name to reflect the new card name.
+
+Rewind was reworked.
+
+Forget was removed.
+
+Timescale is a new card that changes its values depending on how many turns have passed. Whenever it's generated during combat, the values on the generated card should be immediately calculated and displayed on the card. For example, playing a Power Potion on turn 5 and being presented with Timescale would show the card with 5 points randomly distributed between its Strength and Dexterity values.
+
+## Shape Reality
+
+The new highlighting is really dim, it looks like the effect is bound inside of the numbers rather than emanating from them. If possible, try using the same filter as the one used for highlighting playable cards, only scaled down to match the size of the numbers.
+
+If possible, make it so the numbers glow not just when they're hovered over, but also when the cursor approaches them. The closer the cursor is to a number, the stronger the effect should be.
+
+It's now possible to hover over cards in hand, but this causes them to bypass the grayscale filter. This also means that the arrow buttons are rendered underneath the hovered cards, making it difficult to select them. Additionally, numbers on the cards other than the energy can't be modified, though this is possibly due to the arrows being hidden by the card body.
+Hovering over an obstructed arrow button causes the button and the card to flicker because the card doesn't count as hovered over when the arrow takes priority. Make it so the arrows don't steal hover priority.
+
+While the overlay is enabled, it's impossible to view the deck, discard pile, or exhaust pile. Typically selection interfaces in spire use an eye button to hide the selection and view the state of the game. Try to copy that functionality for this overlay, following the usual guideline of re-using existing game code rather than implementing custom interface elements.
+
+Shape Reality should be able to target the numbers on relics.

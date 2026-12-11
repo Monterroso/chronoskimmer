@@ -36,6 +36,9 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     public virtual bool RevealsBottom => false;
     protected virtual int EdgePlaysPerCombat => 1;
     public bool SpentThisCombat => State.EdgePlays >= EdgePlaysPerCombat;
+    public override bool ShowCounter => CombatManager.Instance.IsInProgress;
+    public override int DisplayAmount => Math.Max(0, EdgePlaysPerCombat - State.EdgePlays);
+    internal int MaximumCharges => EdgePlaysPerCombat;
     public IReadOnlySet<CardModel> Seen => State.Seen;
     public CardModel? LastCard => State.LastCard;
     public int PlaysThisTurn => State.PlaysThisTurn;
@@ -46,6 +49,7 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
         States.Remove(this);
         State.StartingHp = Owner.Creature.CurrentHp;
         Status = RelicStatus.Normal;
+        InvokeDisplayAmountChanged();
         return Task.CompletedTask;
     }
 
@@ -98,9 +102,15 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
 
     internal void SpendEdgePlay()
     {
-        State.EdgePlays++;
+        ChangeCharges(-1);
         Flash();
-        if (SpentThisCombat) Status = RelicStatus.Disabled;
+    }
+
+    internal void ChangeCharges(int delta)
+    {
+        State.EdgePlays = Math.Clamp(State.EdgePlays - delta, 0, EdgePlaysPerCombat);
+        Status = SpentThisCombat ? RelicStatus.Disabled : RelicStatus.Normal;
+        InvokeDisplayAmountChanged();
     }
 }
 
