@@ -125,7 +125,7 @@ public sealed class RecurringDisaster() : ChronoskimmerCard(1, CardType.Attack, 
     }
 }
 
-[CustomID("CHRONOSKIMMER-VIVVID_VISIONS")]
+[CustomID("CHRONOSKIMMER-VIVID-VISIONS")]
 public sealed class VividVisions() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
@@ -146,7 +146,7 @@ public sealed class BranchingPaths() : ChronoskimmerCard(1, CardType.Skill, Card
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DiscoverySelection.BranchingPaths(context, Owner, IsUpgraded ? CardRarity.Uncommon : CardRarity.Common);
+        await DiscoverySelection.BranchingPaths(context, Owner, IsUpgraded);
     }
 }
 
@@ -231,6 +231,8 @@ public sealed class Confidence() : ChronoskimmerCard(1, CardType.Skill, CardRari
 [CustomID("CHRONOSKIMMER-TRIGGER_POINTS")]
 public sealed class TriggerPoints() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
@@ -273,8 +275,8 @@ public sealed class SlowTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity
     }
 }
 
-[CustomID("CHRONOSKIMMER-IMPROVISED_WEAPON")]
-public sealed class ImprovisedWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-TEMPORAL_WEAPON")]
+public sealed class TemporalWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 9)];
@@ -283,7 +285,7 @@ public sealed class ImprovisedWeapon() : ChronoskimmerCard(1, CardType.Attack, C
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Attack(context, play, Scale(8, 9));
-        await Discover(context, card => card.Type == CardType.Attack &&
-            card.Rarity == (IsUpgraded ? CardRarity.Uncommon : CardRarity.Common));
+        await DiscoverySelection.Run(context, Owner, card => card.Type == CardType.Attack &&
+            card.Rarity == (IsUpgraded ? CardRarity.Uncommon : CardRarity.Common), 0, exhaust: true);
     }
 }

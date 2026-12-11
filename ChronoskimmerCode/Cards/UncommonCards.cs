@@ -26,12 +26,12 @@ public sealed class StunningBlow() : ChronoskimmerCard(2, CardType.Attack, CardR
     protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
 
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 16), (2, 3)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 17), (2, 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Attack(context, play, Scale(13, 16));
+        await Attack(context, play, Scale(14, 17));
         await Apply<WeakPower>(context, play.Target!, Scale(2, 3));
     }
 }
@@ -151,16 +151,12 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
     }
 }
 
-[CustomID("CHRONOSKIMMER-FOREIGN_INFLUENCE")]
-public sealed class ForeignInfluence() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+[CustomID("CHRONOSKIMMER-GLIMPSE_CHAOS")]
+public sealed class GlimpseChaos() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
-    protected override int CostUpgrade => -1;
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        await Discover(context, card => card.Type == CardType.Attack, int.MaxValue, anyColor: true);
-    }
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
+        => DiscoverySelection.Glimpse(context, Owner);
 }
 
 [CustomID("CHRONOSKIMMER-PREMONITION")]
@@ -202,15 +198,12 @@ public sealed class Nirvana() : ChronoskimmerCard(1, CardType.Power, CardRarity.
 }
 
 [CustomID("CHRONOSKIMMER-CURIOSITY")]
-public sealed class Curiosity() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Curiosity() : ChronoskimmerCard(0, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        await Apply<CuriosityPower>(context, Owner.Creature, 1);
-    }
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
+        => Apply<CuriosityPower>(context, Owner.Creature, DynamicVars["Value1"].IntValue);
 }
 
 [CustomID("CHRONOSKIMMER-PERFECTION_TAKES")]
@@ -379,15 +372,14 @@ public sealed class PremeditatedMurder() : ChronoskimmerCard(2, CardType.Attack,
     }
 }
 
-[CustomID("CHRONOSKIMMER-FLOW_OF_TIME")]
-public sealed class FlowOfTime() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+[CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT")]
+public sealed class MomentaryInsight() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
     protected override int CostUpgrade => -1;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<FlowOfTimePower>(context, Owner.Creature, 1);
+        await Apply<MomentaryInsightPower>(context, Owner.Creature, 1);
     }
 }
 
@@ -433,8 +425,8 @@ public sealed class Forget() : ChronoskimmerCard(2, CardType.Skill, CardRarity.U
     }
 }
 
-[CustomID("CHRONOSKIMMER-EPIPHANY")]
-public sealed class Epiphany() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-INSPIRATION")]
+public sealed class Inspiration() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 20)];

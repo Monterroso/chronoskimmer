@@ -14,8 +14,8 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
-[CustomID("CHRONOSKIMMER-TEMPORAL_RESEARCH")]
-public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy,
+[CustomID("CHRONOSKIMMER-CHRONOLOGY")]
+public sealed class Chronology() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy,
     gainsBlock: true)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords
@@ -75,7 +75,7 @@ public sealed class TemporalResearch() : ChronoskimmerCard(2, CardType.Attack, C
     internal void Improve()
     {
         ResearchValue++;
-        if (DeckVersion is TemporalResearch original && original != this)
+        if (DeckVersion is Chronology original && original != this)
             original.ResearchValue++;
     }
 }

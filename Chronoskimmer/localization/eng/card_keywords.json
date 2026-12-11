@@ -4,7 +4,7 @@
   "CHRONOSKIMMER-SCRY.title": "Scry",
   "CHRONOSKIMMER-SCRY.description": "Look at the indicated cards from the top of your draw pile. You may discard them or change their order.",
   "CHRONOSKIMMER-DISCOVER.title": "Discover",
-  "CHRONOSKIMMER-DISCOVER.description": "Choose one of three randomly offered cards from the indicated pool.",
+  "CHRONOSKIMMER-DISCOVER.description": "Choose one of three random cards to add to your hand. Similar effects from the base game count as having this keyword for the purposes of triggered effects.",
   "CHRONOSKIMMER-DELAYEDDAMAGE.title": "Delayed Damage",
   "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Delayed damage is resolved at the end of the enemy turn. Slow effect's damage multiplier is applied the moment the Delayed attack damage is queued. Other modifiers are applied the moment Delayed attack damage is dealt.",
   "CHRONOSKIMMER-DELAYEDBLOCK.title": "Delayed Block",

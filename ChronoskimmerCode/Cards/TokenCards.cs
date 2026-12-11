@@ -1,6 +1,7 @@
 using BaseLib.Extensions;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Models.CardPools;
+using MegaCrit.Sts2.Core.Localization;
 using BaseLib.Hooks;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -19,11 +20,18 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
 [Pool(typeof(TokenCardPool))]
 [CustomID("CHRONOSKIMMER-EXPUNGER")]
-public sealed class Expunger() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
+public sealed class Expunger() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15)];
-    internal int Hits { get; set; }
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15), (-1, -1)];
+    internal int Hits
+    {
+        get => DynamicVars["Value2"].IntValue;
+        set => DynamicVars["Value2"].BaseValue = value;
+    }
+
+    protected override void AddExtraArgsToDescription(LocString description)
+        => description.Add("Hits", Hits < 0 ? "X" : Hits.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
