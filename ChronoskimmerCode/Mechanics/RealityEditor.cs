@@ -22,7 +22,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 internal static class RealityEditor
 {
     private sealed record Edit(Func<int, Task> Change, bool CanDecrease = true, bool CanIncrease = true,
-        Control? Anchor = null, Func<Rect2?>? Bounds = null);
+        Control? Anchor = null, Func<Rect2?>? Bounds = null, CardModel? Card = null);
 
     public static async Task Run(PlayerChoiceContext context, CardModel source)
     {
@@ -69,7 +69,7 @@ internal static class RealityEditor
                 {
                     card.EnergyCost.SetThisCombat(cost + delta);
                     return Task.CompletedTask;
-                }, cost > 0, Anchor: visual?.GetNodeOrNull<Control>("%EnergyLabel")));
+                }, cost > 0, Anchor: visual?.GetNodeOrNull<Control>("%EnergyLabel"), Card: card));
             }
 
             if (!card.HasStarCostX && card.GetStarCostWithModifiers() > 0)
@@ -79,7 +79,7 @@ internal static class RealityEditor
                 {
                     card.SetStarCostThisCombat(cost + delta);
                     return Task.CompletedTask;
-                }, Anchor: visual?.GetNodeOrNull<Control>("%StarLabel")));
+                }, Anchor: visual?.GetNodeOrNull<Control>("%StarLabel"), Card: card));
             }
 
             foreach (var variable in card.DynamicVars.Values.Where(variable => variable is DamageVar or BlockVar))
@@ -89,25 +89,21 @@ internal static class RealityEditor
                     RealityValues.ChangeCard(card, variable is DamageVar, delta);
                     if (GodotObject.IsInstanceValid(visual)) visual!.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
                     return Task.CompletedTask;
-                }, variable.BaseValue > 0, Bounds: () => RealityCardNumbers.Bounds(card, variable.Name)));
+                }, variable.BaseValue > 0, Bounds: () => RealityCardNumbers.Bounds(card, variable.Name), Card: card));
             }
         }
 
         var relicNodes = NRun.Instance?.GlobalUi.RelicInventory.RelicNodes;
         foreach (var ownedRelic in player.Relics)
         {
-            if (!RealityRelicCounters.TryGet(ownedRelic, out var change, out int maximum) || change is null) continue;
+            if (!RealityRelicCounters.TryGet(ownedRelic, context, out var change, out int maximum) || change is null) continue;
             var holder = relicNodes?.FirstOrDefault(node => node.Relic.Model == ownedRelic);
-            edits.Add(new Edit(delta =>
-            {
-                change(delta);
-                return Task.CompletedTask;
-            }, ownedRelic.DisplayAmount > 0, ownedRelic.DisplayAmount < maximum,
+            edits.Add(new Edit(change, ownedRelic.DisplayAmount > 0, ownedRelic.DisplayAmount < maximum,
                 holder?.GetNodeOrNull<Control>("%AmountLabel")));
         }
 
         var targets = edits.Select(edit => new RealitySelection.Target(edit.CanDecrease, edit.CanIncrease,
-            edit.Anchor, edit.Bounds)).ToArray();
+            edit.Anchor, edit.Bounds, edit.Card)).ToArray();
         int index = await RealitySelection.Choose(context, player, targets);
         if (index >= 0 && index / 2 < edits.Count)
         {

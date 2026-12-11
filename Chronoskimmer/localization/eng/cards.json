@@ -159,7 +159,7 @@
   "CHRONOSKIMMER-VIVID-VISIONS.title": "Vivid Visions",
   "CHRONOSKIMMER-TEMPORAL_WEAPON.description": "Deal {Value1:diff()} damage. [gold]Discover[/gold] {IfUpgraded:show:an uncommon|a common} Attack. Give it [gold]Exhaust[/gold].",
   "CHRONOSKIMMER-TEMPORAL_WEAPON.title": "Temporal Weapon",
-  "CHRONOSKIMMER-GLIMPSE_CHAOS.description": "[gold]Discover[/gold] a card of the same type as the top card of your draw pile. If your draw pile is empty, [gold]Discover[/gold] from any pool. It’s free until played.",
+  "CHRONOSKIMMER-GLIMPSE_CHAOS.description": "Discover a card of the same type as the top of your deck. If there are none, discover a card from ANY pool. It's free until played.",
   "CHRONOSKIMMER-GLIMPSE_CHAOS.title": "Glimpse Chaos",
   "CHRONOSKIMMER-MOMENTARY_INSIGHT.description": "The first time you [gold]Scry[/gold] each turn, draw 1 card.",
   "CHRONOSKIMMER-MOMENTARY_INSIGHT.title": "Momentary Insight",

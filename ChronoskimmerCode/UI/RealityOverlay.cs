@@ -17,31 +17,23 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             shader_type canvas_item;
             uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
             uniform sampler2D glow_mask : repeat_disable, filter_linear;
-            float brightness(vec2 uv) {
-                vec3 sample_color = texture(screen_texture, uv).rgb;
-                return dot(sample_color, vec3(0.299, 0.587, 0.114));
+            float luminance(vec2 point) {
+                return dot(texture(screen_texture, point).rgb, vec3(0.299, 0.587, 0.114));
+            }
+            float emission(vec2 point) {
+                float mask = texture(glow_mask, point).r;
+                return smoothstep(0.36, 0.80, luminance(point)) * mask;
             }
             void fragment() {
-                float gray = brightness(SCREEN_UV);
-                float active = texture(glow_mask, UV).r;
-                vec3 result = vec3(gray * 0.57);
-                if (active > 0.01) {
-                    vec2 step_size = SCREEN_PIXEL_SIZE * 2.0;
-                    float a = brightness(SCREEN_UV + vec2(step_size.x, 0.0));
-                    float b = brightness(SCREEN_UV + vec2(-step_size.x, 0.0));
-                    float c = brightness(SCREEN_UV + vec2(0.0, step_size.y));
-                    float d = brightness(SCREEN_UV + vec2(0.0, -step_size.y));
-                    float lightest = max(max(a, b), max(c, d));
-                    float darkest = min(min(a, b), min(c, d));
-                    float glyph = smoothstep(0.18, 0.68, gray) * smoothstep(0.12, 0.42, gray - darkest);
-                    float ring = smoothstep(0.10, 0.43, lightest - gray) * smoothstep(0.32, 0.66, lightest);
-                    vec2 spread = SCREEN_PIXEL_SIZE * 6.0;
-                    float wide = max(max(brightness(SCREEN_UV + vec2(spread.x, 0.0)), brightness(SCREEN_UV - vec2(spread.x, 0.0))),
-                        max(brightness(SCREEN_UV + vec2(0.0, spread.y)), brightness(SCREEN_UV - vec2(0.0, spread.y))));
-                    float halo = smoothstep(0.10, 0.55, wide - gray);
-                    result += vec3(0.48, 0.94, 1.0) * (ring * 1.25 + glyph * 0.92 + halo * 0.24) * active;
-                }
-                COLOR = vec4(result, 1.0);
+                float gray = luminance(SCREEN_UV);
+                vec2 blur = SCREEN_PIXEL_SIZE * 4.0;
+                float halo = emission(SCREEN_UV) * 0.22;
+                halo += (emission(SCREEN_UV + vec2(blur.x, 0.0)) + emission(SCREEN_UV - vec2(blur.x, 0.0))
+                      + emission(SCREEN_UV + vec2(0.0, blur.y)) + emission(SCREEN_UV - vec2(0.0, blur.y))) * 0.12;
+                halo += (emission(SCREEN_UV + blur) + emission(SCREEN_UV - blur)
+                      + emission(SCREEN_UV + vec2(blur.x, -blur.y)) + emission(SCREEN_UV + vec2(-blur.x, blur.y))) * 0.075;
+                float bloom = halo * 0.86 + emission(SCREEN_UV) * 0.33;
+                COLOR = vec4(vec3(gray * 0.57) + vec3(0.48, 0.94, 1.0) * bloom, 1.0);
             }
             """
     };
@@ -52,6 +44,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     private Rect2I[] _maskRects = [];
     private int[] _glowStrengths = [];
     private Image? _mask;
+    private byte[] _maskPixels = [];
     private ImageTexture? _maskTexture;
     private ShaderMaterial _material = null!;
     private NBackButton? _back;
@@ -90,6 +83,10 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         _peek = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("combat/peek_button")).Instantiate<NPeekButton>();
         AddChild(_peek);
         _peek.ZIndex = 192;
+        _peek.SetAnchorAndOffset(Side.Left, 0, 100);
+        _peek.SetAnchorAndOffset(Side.Right, 0, 228);
+        _peek.SetAnchorAndOffset(Side.Top, 0.5f, -64);
+        _peek.SetAnchorAndOffset(Side.Bottom, 0.5f, 64);
         _peek.AddTargets(shade, _back);
         _peekPiles = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("combat/combat_piles_container"))
             .Instantiate<NCombatPilesContainer>();
@@ -105,7 +102,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                 if (button.IsPeeking) piles.Enable();
                 else piles.Disable();
             }
-            _selected = -1;
+            Select(-1);
             _pressedArrow = -1;
             PositionArrows();
         };
@@ -139,6 +136,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         if (changed)
         {
             _mask?.Dispose();
+            _maskPixels = new byte[dimensions.X * dimensions.Y];
             _mask = Image.CreateEmpty(dimensions.X, dimensions.Y, false, Image.Format.L8);
             _maskTexture = ImageTexture.CreateFromImage(_mask);
             _material.SetShaderParameter("glow_mask", _maskTexture);
@@ -164,7 +162,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             var rect = new Rect2I((Vector2I)(glow.Position / 4), (Vector2I)(glow.Size / 4))
                 .Intersection(new Rect2I(Vector2I.Zero, dimensions));
             float distance = pointer.DistanceTo(pointer.Clamp(bounds.Position, bounds.End));
-            int strength = bounds.HasArea() ? 2 + Mathf.RoundToInt(10 * (1 - Math.Clamp(distance / 135f, 0, 1))) : 0;
+            int strength = bounds.HasArea() ? 5 + Mathf.RoundToInt(4 * (1 - Math.Clamp(distance / 135f, 0, 1))) : 0;
             changed |= rect != _maskRects[index] || strength != _glowStrengths[index];
             _maskRects[index] = rect;
             _glowStrengths[index] = strength;
@@ -172,13 +170,24 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
         if (changed)
         {
-            _mask!.Fill(Colors.Black);
-            foreach (int index in Enumerable.Range(0, _maskRects.Length).OrderBy(index => _glowStrengths[index]))
-                if (_maskRects[index].HasArea())
+            Array.Clear(_maskPixels);
+            for (int index = 0; index < _maskRects.Length; index++)
+            {
+                var region = _maskRects[index];
+                if (!region.HasArea()) continue;
+                var core = _bounds[index];
+                for (int y = region.Position.Y; y < region.End.Y; y++)
+                for (int x = region.Position.X; x < region.End.X; x++)
                 {
-                    float strength = _glowStrengths[index] / 12f;
-                    _mask.FillRect(_maskRects[index], new Color(strength, strength, strength));
+                    var point = new Vector2(x * 4 + 2, y * 4 + 2);
+                    float distance = point.DistanceTo(point.Clamp(core.Position, core.End));
+                    float falloff = 1 - Mathf.SmoothStep(0, 11, distance);
+                    int pixel = y * dimensions.X + x;
+                    _maskPixels[pixel] = Math.Max(_maskPixels[pixel],
+                        (byte)Mathf.RoundToInt(255 * (_glowStrengths[index] / 9f) * falloff));
                 }
+            }
+            _mask!.SetData(dimensions.X, dimensions.Y, false, Image.Format.L8, _maskPixels);
             _maskTexture!.Update(_mask);
         }
         PositionArrows();
@@ -226,7 +235,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         {
             if (button.Pressed)
             {
-                _selected = -1;
+                Select(-1);
                 _pressedArrow = -1;
                 PositionArrows();
             }
@@ -247,8 +256,13 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         }
 
         int target = FindTarget(GetLocalMousePosition());
-        if (target < 0) return;
-        _selected = target;
+        if (target < 0 || target == _selected)
+        {
+            Select(-1);
+            PositionArrows();
+            return;
+        }
+        Select(target);
         if (_increase is null)
         {
             using var arrows = new NativeArrows();
@@ -260,6 +274,12 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             MakePointerTransparent(_decrease);
         }
         PositionArrows();
+    }
+
+    private void Select(int target)
+    {
+        _selected = target;
+        RealityCardPin.Select(target >= 0 ? Targets[target].Card : null);
     }
 
     private static bool Contains(Control? control, Vector2 point)
@@ -286,7 +306,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         float x = bounds.GetCenter().X - 14;
         _increase.Position = new Vector2(x, Math.Max(0, bounds.Position.Y - 31));
         _decrease.Position = new Vector2(x, Math.Min(Size.Y - 26, bounds.End.Y + 5));
-        bool near = bounds.Grow(52).HasPoint(mouse) || _pressedArrow >= 0;
+        bool near = Targets[_selected].Card is not null || bounds.Grow(52).HasPoint(mouse) || _pressedArrow >= 0;
         _increase.Visible = near && Targets[_selected].CanIncrease;
         _decrease.Visible = near && Targets[_selected].CanDecrease;
     }
@@ -302,6 +322,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
     public void AfterOverlayHidden()
     {
+        Select(-1);
         RestoreBackstop();
         _back?.Disable();
         _peek?.Disable();
@@ -317,6 +338,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
     public override void _ExitTree()
     {
+        Select(-1);
         RestoreBackstop();
         _completion.TrySetResult(_result);
         _mask?.Dispose();

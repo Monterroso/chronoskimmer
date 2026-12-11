@@ -52,27 +52,27 @@ internal static class DrawPileCardPlay
         Restore(holder, edge);
         holder.HolderFocused += _ =>
         {
-            if (!IsBeingPlayed(holder) && !hand.InCardPlay)
+            if (!RealityCardPin.IsPinned(holder) && !IsBeingPlayed(holder) && !hand.InCardPlay)
             {
                 holder.ZIndex = 3;
                 holder.SetAngleInstantly(0);
                 holder.SetTargetScale(HoverScale);
             }
         };
-        holder.HolderUnfocused += _ =>
-        {
-            if (!IsBeingPlayed(holder))
-            {
-                holder.ZIndex = edge.Bottom ? 0 : 1;
-                holder.SetTargetAngle(edge.Angle);
-                holder.SetTargetScale(RestScale);
-            }
-        };
+        holder.HolderUnfocused += _ => ResetHover(holder);
         holder.HolderMouseClicked += _ =>
         {
             if (hand.CurrentMode == NPlayerHand.Mode.Play && holder.CardModel is { } card && relic.CanPlayEdge(card, bottom))
                 OnHolderPressed(hand, holder);
         };
+    }
+
+    internal static void ResetHover(NHandCardHolder holder)
+    {
+        if (RealityCardPin.IsPinned(holder) || IsBeingPlayed(holder) || !Edges.TryGetValue(holder, out var edge)) return;
+        holder.ZIndex = edge.Bottom ? 0 : 1;
+        holder.SetTargetAngle(edge.Angle);
+        holder.SetTargetScale(RestScale);
     }
 
     internal static NCard? FindPreview(CardModel card)
