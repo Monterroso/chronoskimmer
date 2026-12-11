@@ -13,7 +13,7 @@ using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
-using MegaCrit.Sts2.Core.Nodes;
+using Chronoskimmer.ChronoskimmerCode.Relics;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
@@ -29,16 +29,8 @@ internal static class RealityEditor
         if (player.PlayerCombatState is not { } state || player.Creature.CombatState is not { } combat) return;
         var edits = new List<Edit>();
         var ui = NCombatRoom.Instance?.Ui;
-        var top = NRun.Instance?.GlobalUi.TopBar;
-
         AddCreature(player.Creature);
         foreach (var creature in combat.HittableEnemies) AddCreature(creature);
-
-        edits.Add(new Edit(delta => RealityValues.ChangeGold(player, combat, delta), player.Gold > 0,
-            Anchor: top?.Gold.GetNodeOrNull<Control>("%GoldLabel")));
-        edits.Add(new Edit(delta => RealityValues.ChangeHp(player, combat, delta),
-            player.Creature.CurrentHp > 1, player.Creature.CurrentHp < player.Creature.MaxHp,
-            top?.Hp.GetNodeOrNull<Control>("%HpLabel")));
 
         var energy = ui?.EnergyCounterContainer.GetChildren().OfType<NEnergyCounter>()
             .FirstOrDefault()?.GetNodeOrNull<Control>("Label");
@@ -58,9 +50,17 @@ internal static class RealityEditor
                 anchor?.GetNodeOrNull<Control>("CountContainer/Count")));
         }
 
-        foreach (var card in handCards)
+        var editableCards = handCards.AsEnumerable();
+        var draw = PileType.Draw.GetPile(player).Cards;
+        if (draw.Count > 0 && player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is { } relic)
         {
-            var visual = NCard.FindOnTable(card, PileType.Hand);
+            editableCards = editableCards.Append(draw[0]);
+            if (relic.RevealsBottom && draw.Count > 1) editableCards = editableCards.Append(draw[^1]);
+        }
+
+        foreach (var card in editableCards)
+        {
+            var visual = RealityCardNumbers.FindVisual(card);
             if (!card.EnergyCost.CostsX && card.EnergyCost.GetResolved() >= 0)
             {
                 int cost = card.EnergyCost.GetResolved();
@@ -113,7 +113,7 @@ internal static class RealityEditor
             edits.Add(new Edit(delta => creature == player.Creature
                 ? RealityValues.ChangeHp(player, combat, delta)
                 : CreatureCmd.SetCurrentHp(creature, creature.CurrentHp + delta),
-                creature.CurrentHp > 1, creature.CurrentHp < creature.MaxHp, hp));
+                creature.CurrentHp > (creature.IsEnemy ? 0 : 1), creature.CurrentHp < creature.MaxHp, hp));
             edits.Add(new Edit(delta => delta > 0
                 ? CreatureCmd.GainBlock(creature, 1, ValueProp.Unpowered, null)
                 : CreatureCmd.LoseBlock(context, creature, 1, player.Creature), creature.Block > 0, Anchor: block));

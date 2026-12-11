@@ -6,6 +6,10 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
+using MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -16,7 +20,7 @@ internal static class DrawPileReadout
         if (player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic) return;
         var pile = PileType.Draw.GetPile(player);
         var preview = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        ui.AddChild(preview);
+        ui.Hand.AddChild(preview);
         NHandCardHolder? top = null;
         NHandCardHolder? bottom = null;
 
@@ -24,16 +28,26 @@ internal static class DrawPileReadout
         tracker.CombatStateChanged += UpdateVisuals;
         pile.ContentsChanged += ScheduleRefresh;
         ui.EnergyCounterContainer.ItemRectChanged += Place;
+        ActiveScreenContext.Instance.Updated += UpdateVisibility;
         preview.TreeExiting += () =>
         {
             tracker.CombatStateChanged -= UpdateVisuals;
             pile.ContentsChanged -= ScheduleRefresh;
             ui.EnergyCounterContainer.ItemRectChanged -= Place;
+            ActiveScreenContext.Instance.Updated -= UpdateVisibility;
         };
         Place();
+        UpdateVisibility();
         ScheduleRefresh();
 
         void Place() => preview.GlobalPosition = ui.EnergyCounterContainer.GlobalPosition + new Vector2(48, -420);
+
+        void UpdateVisibility()
+        {
+            var overlay = NOverlayStack.Instance?.Peek();
+            preview.Visible = NCapstoneContainer.Instance?.CurrentCapstoneScreen is null
+                && NMapScreen.Instance?.IsOpen != true && overlay is null or RealityOverlay;
+        }
 
         void ScheduleRefresh() => Callable.From(Refresh).CallDeferred();
 
@@ -44,6 +58,9 @@ internal static class DrawPileReadout
 
             bottom = UpdateEdge(bottom, relic.RevealsBottom && pile.Cards.Count > 1 ? pile.Cards[^1] : null, hand, true);
             top = UpdateEdge(top, pile.Cards.FirstOrDefault(), hand, false);
+            int count = bottom is null ? 1 : 2;
+            DrawPileCardPlay.Arrange(top, count);
+            DrawPileCardPlay.Arrange(bottom, count);
             top?.UpdateCard();
             bottom?.UpdateCard();
         }

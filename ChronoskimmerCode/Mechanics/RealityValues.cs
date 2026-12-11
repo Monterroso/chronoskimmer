@@ -21,7 +21,6 @@ internal static class RealityValues
     private sealed class TemporaryChange
     {
         public int Hp;
-        public int Gold;
     }
 
     private static readonly ConditionalWeakTable<CardModel, CardOffsets> Cards = new();
@@ -40,13 +39,6 @@ internal static class RealityValues
         int before = creature.CurrentHp;
         await CreatureCmd.SetCurrentHp(creature, before + delta);
         ChangeFor(player, combat).Hp += creature.CurrentHp - before;
-    }
-
-    internal static Task ChangeGold(Player player, ICombatState combat, int delta)
-    {
-        player.Gold += delta;
-        ChangeFor(player, combat).Gold += delta;
-        return Task.CompletedTask;
     }
 
     private static TemporaryChange ChangeFor(Player player, ICombatState combat)
@@ -73,7 +65,6 @@ internal static class RealityValues
             await original;
             foreach (var (player, change) in changes)
             {
-                player.Gold = Math.Max(0, player.Gold - change.Gold);
                 if (change.Hp != 0 && player.Creature.IsAlive)
                     await CreatureCmd.SetCurrentHp(player.Creature,
                         Math.Clamp(player.Creature.CurrentHp - change.Hp, 1, player.Creature.MaxHp));

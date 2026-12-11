@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
@@ -36,8 +37,19 @@ internal static class CombatReadouts
             if (!combat.Players.Any(p => p.Character is ChronoskimmerCharacter || p.Relics.OfType<DrawPileRelic>().Any())) return;
             var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 50 };
             ui.AddChild(layer);
+            var numbersTheme = new Theme();
+            layer.Theme = numbersTheme;
             var area = LabelOf("", Colors.Orange);
+            area.MouseFilter = Control.MouseFilterEnum.Stop;
             layer.AddChild(area);
+            area.MouseEntered += () =>
+            {
+                var tips = DelayedDamagePower.AreaEntries(combat).Select(EntryTip).ToArray();
+                if (tips.Length > 0) NHoverTipSet.CreateAndShow(area, tips, HoverTipAlignment.Right);
+            };
+            area.MouseExited += () => NHoverTipSet.Remove(area);
+            double areaPhase = 0;
+            bool hasIntentFont = false;
             var displays = new Dictionary<Creature, EnemyDisplay>();
             var timer = new Godot.Timer { WaitTime = 0.05 };
             layer.AddChild(timer);
@@ -57,6 +69,14 @@ internal static class CombatReadouts
                 foreach (var target in targets)
                 {
                     if (NCombatRoom.Instance?.GetCreatureNode(target) is not { } node) continue;
+                    if (!hasIntentFont && target.IsEnemy
+                        && node.IntentContainer.GetChildren().OfType<NIntent>().FirstOrDefault()
+                            ?.GetNodeOrNull<RichTextLabel>("%Value") is { } intentValue)
+                    {
+                        numbersTheme.SetFont("font", "Label", intentValue.GetThemeFont("normal_font"));
+                        numbersTheme.SetFontSize("font_size", "Label", intentValue.GetThemeFontSize("normal_font_size"));
+                        hasIntentFont = true;
+                    }
                     var bounds = node.Hitbox.GetGlobalRect();
                     if (target.IsEnemy) lowest = Math.Max(lowest, bounds.End.Y);
                     var pending = DelayedDamagePower.Entries(target);
@@ -81,24 +101,38 @@ internal static class CombatReadouts
                     }
 
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
-                    bool near = view.Panel.GetGlobalRect().Grow(26).HasPoint(layer.GetGlobalMousePosition());
-                    view.Phase += near ? 0.045 : 0.13;
-                    view.Panel.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(view.Phase + bounds.Position.X / 160));
-                    view.Panel.Scale = view.Panel.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
+                    view.Phase = FloatReadout(view.Panel, anchor, layer.GetGlobalMousePosition(), view.Phase);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
                         Refresh(layer, target, view, pending, borrowed);
                 }
 
                 var areaEntries = DelayedDamagePower.AreaEntries(combat);
+                if (area.Visible && areaEntries.Count == 0) NHoverTipSet.Remove(area);
                 area.Visible = areaEntries.Count > 0;
-                area.GlobalPosition = new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 60);
-                area.Text = $"✹  Area · {string.Join(" + ", areaEntries.Select(entry => entry.Hits == 1
-                    ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{entry.Hits}"))}";
+                if (area.Visible)
+                {
+                    area.Text = $"✹  Area · {string.Join(" + ", areaEntries.Select(entry => entry.Hits == 1
+                        ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{entry.Hits}"))}";
+                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 60),
+                        layer.GetGlobalMousePosition(), areaPhase);
+                }
                 tick++;
             };
             timer.Start();
         });
     }
+
+    private static double FloatReadout(Control readout, Vector2 anchor, Vector2 pointer, double phase)
+    {
+        bool near = readout.GetGlobalRect().Grow(26).HasPoint(pointer);
+        phase += near ? 0.045 : 0.13;
+        readout.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(phase + anchor.X / 160));
+        readout.Scale = readout.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
+        return phase;
+    }
+
+    private static IHoverTip EntryTip(DelayedAttack attack)
+        => attack.Source is { } card ? HoverTipFactory.FromCard(card) : HoverTipFactory.FromPotion(attack.Potion!);
 
     private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed)
     {
@@ -136,7 +170,7 @@ internal static class CombatReadouts
                 view.Rows.AddChild(row);
                 view.Attacks.Add(entry, row);
                 AttackRows.AddOrUpdate(entry, row);
-                row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, entry.Source is { } source ? HoverTipFactory.FromCard(source) : HoverTipFactory.FromPotion(entry.Potion!), HoverTipAlignment.Right);
+                row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, EntryTip(entry), HoverTipAlignment.Right);
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
             string key = string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));

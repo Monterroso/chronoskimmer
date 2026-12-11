@@ -279,8 +279,8 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Block(play, Scale(5, 8));
-        int amount = Owner.Creature.GetPowerAmount<DelayedBlockPower>();
-        if (amount > 0) await CreatureCmd.GainBlock(Owner.Creature, amount, ValueProp.Unpowered, null);
+        if (Owner.Creature.GetPower<BlockNextTurnPower>() is { } nextTurn)
+            await DelayedBlock.Resolve(context, nextTurn, consume: false);
     }
 }
 

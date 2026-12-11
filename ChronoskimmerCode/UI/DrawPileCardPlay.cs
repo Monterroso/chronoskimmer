@@ -3,6 +3,11 @@ using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 
@@ -10,10 +15,18 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class DrawPileCardPlay
 {
-    private sealed record Edge(Control Preview, DrawPileRelic Relic, bool Bottom, Vector2 Position, float Angle);
+    private sealed record Edge(Control Preview, DrawPileRelic Relic, bool Bottom)
+    {
+        public int Count { get; set; } = 1;
+        public Vector2 Position => Bottom ? new Vector2(-59, -34) : Vector2.Zero;
+        public float Angle => Count < 2 ? 0 : HandPosHelper.GetAngle(2, Bottom ? 0 : 1);
+    }
     private static readonly ConditionalWeakTable<NHandCardHolder, Edge> Edges = new();
-    private static readonly Vector2 RestScale = Vector2.One * 0.32f;
-    private static readonly Vector2 HoverScale = Vector2.One * 0.43f;
+    private static readonly ConditionalWeakTable<CardModel, NHandCardHolder> PreviewCards = new();
+    private static readonly Action<NCardPlay, bool> CompletePlay =
+        AccessTools.MethodDelegate<Action<NCardPlay, bool>>(AccessTools.Method(typeof(NCardPlay), "Cleanup"));
+    private static readonly Vector2 RestScale = Vector2.One * (0.32f * 1.15f);
+    private static readonly Vector2 HoverScale = Vector2.One * (0.43f * 1.15f);
     private static readonly AccessTools.FieldRef<NPlayerHand, NCardPlay?> HandPlay =
         AccessTools.FieldRefAccess<NPlayerHand, NCardPlay?>("_currentCardPlay");
     private static readonly AccessTools.FieldRef<NPlayerHand, HashSet<NHandCardHolder>> AwaitingQueue =
@@ -25,8 +38,17 @@ internal static class DrawPileCardPlay
 
     internal static void Attach(NPlayerHand hand, NHandCardHolder holder, Control preview, DrawPileRelic relic, bool bottom)
     {
-        var edge = new Edge(preview, relic, bottom, bottom ? new Vector2(-59, -34) : Vector2.Zero, bottom ? -7 : 9);
+        var edge = new Edge(preview, relic, bottom);
         Edges.Add(holder, edge);
+        if (holder.CardModel is { } model)
+        {
+            PreviewCards.AddOrUpdate(model, holder);
+            holder.TreeExited += () =>
+            {
+                if (holder.IsQueuedForDeletion() && PreviewCards.TryGetValue(model, out var current) && current == holder)
+                    PreviewCards.Remove(model);
+            };
+        }
         Restore(holder, edge);
         holder.HolderFocused += _ =>
         {
@@ -53,14 +75,51 @@ internal static class DrawPileCardPlay
         };
     }
 
-    internal static bool TryGetActiveEdge(CardModel card, out bool bottom)
+    internal static NCard? FindPreview(CardModel card)
+        => PreviewCards.TryGetValue(card, out var holder) && GodotObject.IsInstanceValid(holder)
+            && !holder.IsQueuedForDeletion() ? holder.CardNode : null;
+
+    internal static void RefreshPreviews()
     {
-        bottom = false;
-        if (NPlayerHand.Instance is not { } hand || HandPlay(hand)?.Holder is not { } holder
-            || holder.CardModel != card || !Edges.TryGetValue(holder, out var edge))
+        foreach (var (_, holder) in PreviewCards)
+            if (GodotObject.IsInstanceValid(holder) && holder.IsInsideTree() && !holder.IsQueuedForDeletion())
+                holder.UpdateCard();
+    }
+
+    internal static void Arrange(NHandCardHolder? holder, int count)
+    {
+        if (holder is null || !Edges.TryGetValue(holder, out var edge) || edge.Count == count) return;
+        edge.Count = count;
+        if (!IsBeingPlayed(holder)) holder.SetTargetAngle(edge.Angle);
+    }
+
+    [HarmonyPatch(typeof(NCardPlay), "TryPlayCard")]
+    private static class SubmitEdge
+    {
+        private static bool Prefix(NCardPlay __instance, Creature? target)
+        {
+            if (__instance.Holder is not { } holder || !Edges.TryGetValue(holder, out var edge)) return true;
+            if (holder.CardModel is not { } card)
+            {
+                __instance.CancelPlayCard();
+                return false;
+            }
+
+            bool targeted = card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly;
+            if (!targeted) target = null;
+            if (!edge.Relic.CanPlayEdge(card, edge.Bottom) || !card.CanPlayTargeting(target)
+                || (target is not null && !target.IsHittable))
+            {
+                __instance.CancelPlayCard();
+                return false;
+            }
+
+            if (targeted && NCombatRoom.Instance is { } room) room.LastTargetedCreature = target;
+            DeckEdgeAction.Enqueue(card, edge.Bottom, target);
+            CompletePlay(__instance, true);
+            MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext.ActiveScreenContext.Instance.FocusOnDefaultControl();
             return false;
-        bottom = edge.Bottom;
-        return true;
+        }
     }
 
     private static bool IsBeingPlayed(NHandCardHolder holder)
@@ -118,7 +177,7 @@ internal static class DrawPileCardPlay
             // An edge starts higher than a hand card. Use the hand's play zone
             // so aiming down at a valid enemy does not cancel the play.
             if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _))
-                __result = __instance.GetViewport().GetVisibleRect().Size.Y * 0.75f;
+                __result = __instance.GetViewport().GetVisibleRect().Size.Y * 0.95f;
         }
     }
 }

@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using BaseLib.Commands;
 
@@ -26,7 +27,15 @@ public sealed class CuriosityPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-CROSSING_TIMELINES_POWER")]
 public sealed class CrossingTimelinesPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER")]
-public sealed class InstantGratificationPower : ChronoskimmerBuff;
+public sealed class InstantGratificationPower : ChronoskimmerBuff
+{
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+        => amount > 0 && power is BlockNextTurnPower nextTurn && nextTurn.Owner == Owner
+            && Owner.GetPowerAmount<ChronoskimmerBorrowedTimePower>() == 0
+            ? DelayedBlock.SettleApplied(nextTurn, (int)amount)
+            : Task.CompletedTask;
+}
 [CustomID("CHRONOSKIMMER-TIME_LOOP_POWER")]
 public sealed class TimeLoopPower : ChronoskimmerBuff;
 

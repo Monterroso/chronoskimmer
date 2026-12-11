@@ -72,7 +72,7 @@ internal static class VanillaDiscover
     private static async Task<CardModel?> ChooseGenerated(PlayerChoiceContext context,
         IReadOnlyList<CardModel> cards, Player player, bool canSkip)
     {
-        var first = await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip);
+        var first = await DiscoverySelection.ChooseOne(context, cards, player, canSkip);
         if (first is null) return null;
         int picks = DiscoverySelection.Picks(player, cards.Count);
         if (picks <= 1) return first;
@@ -82,7 +82,7 @@ internal static class VanillaDiscover
         var extraPicks = new List<CardModel>();
         for (int i = 1; i < picks && remaining.Count > 0; i++)
         {
-            var extra = await CardSelectCmd.FromChooseACardScreen(context, remaining, player, canSkip: true);
+            var extra = await DiscoverySelection.ChooseOne(context, remaining, player, canSkip: true);
             if (extra is null) break;
             remaining.Remove(extra);
             extraPicks.Add(extra);

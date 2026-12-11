@@ -12,7 +12,6 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -64,7 +63,10 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     {
         var values = DisplayValues;
         for (int i = 0; i < values.Length; i++)
-            DynamicVars[DisplayVariableName(i + 1)].UpgradeValueBy(values[i].Upgraded - values[i].Basic);
+        {
+            int difference = values[i].Upgraded - values[i].Basic;
+            if (difference != 0) DynamicVars[DisplayVariableName(i + 1)].UpgradeValueBy(difference);
+        }
         if (CostUpgrade != 0) EnergyCost.UpgradeBy(CostUpgrade);
         foreach (var keyword in RemoveOnUpgrade) RemoveKeyword(keyword);
         foreach (var keyword in AddOnUpgrade) AddKeyword(keyword);
@@ -93,8 +95,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     {
         if (CombatState is not { } combat) return Task.CompletedTask;
         var creature = Owner.Creature;
-        int adjusted = (int)Hook.ModifyBlock(combat, creature, amount, ValueProp.Move, this, play, out _);
-        return DelayedBlockPower.Enqueue(context, creature, adjusted, this);
+        int adjusted = DelayedBlock.Calculate(combat, creature, amount, this, play);
+        return DelayedBlock.Enqueue(context, creature, adjusted, this);
     }
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
@@ -112,8 +114,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         }
         if (consume) DelayedDamagePower.ClearArea(combat);
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
-            if (creature.GetPower<DelayedBlockPower>() is { } power)
-                await power.Resolve(context, consume);
+            if (creature.GetPower<BlockNextTurnPower>() is { } power)
+                await DelayedBlock.Resolve(context, power, consume);
     }
 
     protected Task Delay(PlayerChoiceContext context, CardPlay play, Creature target, int amount, int hits = 1)

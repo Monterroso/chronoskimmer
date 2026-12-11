@@ -23,7 +23,7 @@ public sealed class DelayedPotion : ChronoskimmerPotion
     {
         if (target is null) return;
         await DelayedDamagePower.EnqueuePotion(context, target, this, DynamicVars["Damage"].IntValue);
-        await DelayedBlockPower.Enqueue(context, Owner.Creature, DynamicVars["Block"].IntValue, source: null);
+        await DelayedBlock.Enqueue(context, Owner.Creature, DynamicVars["Block"].IntValue, source: null);
     }
 }
 

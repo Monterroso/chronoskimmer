@@ -66,8 +66,8 @@ public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRa
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
-        if (power is not null && Owner.Creature.GetPower<DelayedBlockPower>() is { } delayed)
-            await delayed.Resolve(context, consume: true);
+        if (power is not null && Owner.Creature.GetPower<BlockNextTurnPower>() is { } delayed)
+            await DelayedBlock.Resolve(context, delayed, consume: true);
     }
 }
 

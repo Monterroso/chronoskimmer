@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
@@ -25,6 +26,7 @@ internal static partial class RealityCardNumbers
     private static readonly ConditionalWeakTable<MegaRichTextLabel, LabelLayout> Layouts = new();
     private static bool _enabled;
     private static bool _formatting;
+    private static CardModel? _renderedDeckPreview;
     private const string Prefix = "[url=chronoskimmer-shape-";
     [GeneratedRegex("\\[(?:[^\\[\\]]+)\\]")]
     private static partial Regex BbCode();
@@ -33,13 +35,16 @@ internal static partial class RealityCardNumbers
     {
         _enabled = enabled;
         if (NPlayerHand.Instance is not { } hand) return;
-        foreach (var holder in hand.ActiveHolders)
-            holder.UpdateCard();
+        foreach (var holder in hand.ActiveHolders) holder.UpdateCard();
+        DrawPileCardPlay.RefreshPreviews();
     }
+
+    internal static NCard? FindVisual(CardModel card)
+        => NCard.FindOnTable(card, PileType.Hand) ?? DrawPileCardPlay.FindPreview(card);
 
     internal static Rect2? Bounds(CardModel card, string variable)
     {
-        if (NCard.FindOnTable(card, PileType.Hand)?.GetNodeOrNull<MegaRichTextLabel>("%DescriptionLabel") is not { } label
+        if (FindVisual(card)?.GetNodeOrNull<MegaRichTextLabel>("%DescriptionLabel") is not { } label
             || !label.IsVisibleInTree())
             return null;
 
@@ -91,10 +96,13 @@ internal static partial class RealityCardNumbers
     [HarmonyPatch(typeof(NCard), nameof(NCard.UpdateVisuals))]
     private static class WhileRenderingHand
     {
-        private static void Prefix(NCard __instance, PileType pileType, out bool __state)
+        private static void Prefix(NCard __instance, PileType pileType, out (bool Formatting, CardModel? Preview) __state)
         {
-            __state = _formatting;
-            _formatting = _enabled && pileType == PileType.Hand && __instance.Model?.Pile?.Type == PileType.Hand;
+            __state = (_formatting, _renderedDeckPreview);
+            _renderedDeckPreview = pileType == PileType.Hand && __instance.Model is { } model
+                && model.Pile?.Type == PileType.Draw && DrawPileCardPlay.FindPreview(model) == __instance ? model : null;
+            _formatting = _enabled && pileType == PileType.Hand
+                && (__instance.Model?.Pile?.Type == PileType.Hand || _renderedDeckPreview is not null);
             if (__instance.IsNodeReady() && __instance.GetNodeOrNull<MegaRichTextLabel>("%DescriptionLabel") is { } label)
             {
                 if (_formatting && !Layouts.TryGetValue(label, out _))
@@ -110,7 +118,20 @@ internal static partial class RealityCardNumbers
             }
         }
 
-        private static void Finalizer(bool __state) => _formatting = __state;
+        private static void Finalizer((bool Formatting, CardModel? Preview) __state)
+            => (_formatting, _renderedDeckPreview) = __state;
+    }
+
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.UpdateDynamicVarPreview))]
+    private static class PreviewDrawCardAsHand
+    {
+        private static void Postfix(CardModel __instance, CardPreviewMode previewMode, Creature? target,
+            DynamicVarSet dynamicVarSet)
+        {
+            if (__instance != _renderedDeckPreview) return;
+            foreach (var value in dynamicVarSet.Values)
+                value.UpdateCardPreview(__instance, previewMode, target, runGlobalHooks: true);
+        }
     }
 
     [HarmonyPatch(typeof(DynamicVar), nameof(DynamicVar.ToHighlightedString))]

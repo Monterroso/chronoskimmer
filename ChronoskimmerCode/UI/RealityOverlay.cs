@@ -15,18 +15,26 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             shader_type canvas_item;
             uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
             uniform sampler2D glow_mask : repeat_disable, filter_linear;
+            float brightness(vec2 uv) {
+                vec3 sample_color = texture(screen_texture, uv).rgb;
+                return dot(sample_color, vec3(0.299, 0.587, 0.114));
+            }
             void fragment() {
-                vec3 original = texture(screen_texture, SCREEN_UV).rgb;
-                float gray = dot(original, vec3(0.299, 0.587, 0.114));
-                float inside = texture(glow_mask, UV).r;
-                vec2 spread = SCREEN_PIXEL_SIZE * 7.0;
-                float glow = texture(glow_mask, UV + vec2(spread.x, 0.0)).r
-                           + texture(glow_mask, UV - vec2(spread.x, 0.0)).r
-                           + texture(glow_mask, UV + vec2(0.0, spread.y)).r
-                           + texture(glow_mask, UV - vec2(0.0, spread.y)).r;
-                vec3 emphasized = max(original, vec3(gray)) * (1.0 + inside * 0.35);
-                vec3 result = mix(vec3(gray * 0.57), emphasized, smoothstep(0.0, 0.44, inside));
-                result += vec3(1.0, 0.33, 1.0) * glow * 0.09;
+                float gray = brightness(SCREEN_UV);
+                float active = texture(glow_mask, UV).r;
+                vec3 result = vec3(gray * 0.57);
+                if (active > 0.01) {
+                    vec2 step_size = SCREEN_PIXEL_SIZE * 2.0;
+                    float a = brightness(SCREEN_UV + vec2(step_size.x, 0.0));
+                    float b = brightness(SCREEN_UV + vec2(-step_size.x, 0.0));
+                    float c = brightness(SCREEN_UV + vec2(0.0, step_size.y));
+                    float d = brightness(SCREEN_UV + vec2(0.0, -step_size.y));
+                    float lightest = max(max(a, b), max(c, d));
+                    float darkest = min(min(a, b), min(c, d));
+                    float glyph = smoothstep(0.18, 0.68, gray) * smoothstep(0.12, 0.42, gray - darkest);
+                    float ring = smoothstep(0.10, 0.43, lightest - gray) * smoothstep(0.32, 0.66, lightest);
+                    result += vec3(1.0, 0.31, 0.92) * (ring * 0.46 + glyph * 0.50) * active;
+                }
                 COLOR = vec4(result, 1.0);
             }
             """
@@ -40,6 +48,8 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     private ImageTexture? _maskTexture;
     private ShaderMaterial _material = null!;
     private NBackButton? _back;
+    private Control? _combatBackstop;
+    private MouseFilterEnum _previousMouseFilter;
     private NGoldArrowButton? _increase;
     private NGoldArrowButton? _decrease;
     private int _hover = -1;
@@ -67,7 +77,24 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         UpdateTargets();
     }
 
-    public override void _Process(double delta) => UpdateTargets();
+    public override void _Process(double delta)
+    {
+        if (NOverlayStack.Instance is { } stack && stack.Peek() == this
+            && stack.GetNodeOrNull<Control>("OverlayBackstop") is { } backstop
+            && _combatBackstop is null)
+        {
+            _combatBackstop = backstop;
+            _previousMouseFilter = backstop.MouseFilter;
+            backstop.MouseFilter = MouseFilterEnum.Ignore;
+        }
+        UpdateTargets();
+    }
+
+    private void RestoreBackstop()
+    {
+        if (GodotObject.IsInstanceValid(_combatBackstop)) _combatBackstop!.MouseFilter = _previousMouseFilter;
+        _combatBackstop = null;
+    }
 
     private void UpdateTargets()
     {
@@ -91,7 +118,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                 var anchor = target.Anchor;
                 var global = target.Bounds?.Invoke()
                     ?? (anchor is not null && GodotObject.IsInstanceValid(anchor) && anchor.IsVisibleInTree()
-                        ? anchor.GetGlobalRect() : (Rect2?)null);
+                        ? TextBounds(anchor) : (Rect2?)null);
                 if (global is { } globalRect && globalRect.HasArea())
                     bounds = new Rect2(globalRect.Position - GlobalPosition, globalRect.Size).Grow(3);
             }
@@ -114,6 +141,21 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             _maskTexture!.Update(_mask);
         }
         PositionArrows();
+    }
+
+    private static Rect2 TextBounds(Control control)
+    {
+        var bounds = control.GetGlobalRect();
+        if (control is not Label label || string.IsNullOrWhiteSpace(label.Text)) return bounds;
+        var font = label.LabelSettings?.Font ?? label.GetThemeFont("font");
+        int size = label.LabelSettings?.FontSize ?? label.GetThemeFontSize("font_size");
+        var text = font.GetStringSize(label.Text, fontSize: size);
+        var scale = control.GetGlobalTransformWithCanvas().Scale.Abs();
+        var measured = (text * scale).Min(bounds.Size);
+        var offset = (bounds.Size - measured) / 2;
+        if (label.HorizontalAlignment == HorizontalAlignment.Left) offset.X = 0;
+        if (label.HorizontalAlignment == HorizontalAlignment.Right) offset.X *= 2;
+        return new Rect2(bounds.Position + offset, measured);
     }
 
     private int FindTarget(Vector2 mouse)
@@ -193,6 +235,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
     public void AfterOverlayHidden()
     {
+        RestoreBackstop();
         _back?.Disable();
         Hide();
     }
@@ -205,6 +248,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
     public override void _ExitTree()
     {
+        RestoreBackstop();
         _completion.TrySetResult(_result);
         _mask?.Dispose();
     }
