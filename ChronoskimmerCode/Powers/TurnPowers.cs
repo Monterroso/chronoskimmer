@@ -42,20 +42,30 @@ public sealed class TimeLoopPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER")]
 public sealed class MomentaryInsightPower : ChronoskimmerBuff, IAfterScryed
 {
-    private bool _drew;
+    private int _scries;
+    private int _secondScryDraws;
+
+    internal void AddSecondScryDraw() => _secondScryDraws = Math.Min(Amount, _secondScryDraws + 1);
 
     public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
     {
-        if (player.Creature == Owner) _drew = false;
+        if (player.Creature == Owner) _scries = 0;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+    {
+        if (power == this && amount < 0) _secondScryDraws = Math.Min(Amount, _secondScryDraws);
         return Task.CompletedTask;
     }
 
     public async Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
         List<CardModel> seen, List<CardModel> discarded)
     {
-        if (player.Creature != Owner || _drew) return;
-        _drew = true;
-        await CardPileCmd.Draw(context, Amount, player);
+        if (player.Creature != Owner || _scries >= 2) return;
+        int cards = ++_scries == 1 ? Amount : _secondScryDraws;
+        if (cards > 0) await CardPileCmd.Draw(context, cards, player);
     }
 }
 

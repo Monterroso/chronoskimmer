@@ -161,7 +161,7 @@
   "CHRONOSKIMMER-TEMPORAL_WEAPON.title": "Temporal Weapon",
   "CHRONOSKIMMER-GLIMPSE_CHAOS.description": "Discover a card of the same type as the top of your deck. If there are none, discover a card from ANY pool. It's free until played.",
   "CHRONOSKIMMER-GLIMPSE_CHAOS.title": "Glimpse Chaos",
-  "CHRONOSKIMMER-MOMENTARY_INSIGHT.description": "The first time you [gold]Scry[/gold] each turn, draw 1 card.",
+  "CHRONOSKIMMER-MOMENTARY_INSIGHT.description": "The first {IfUpgraded:show:two times|time} you [gold]Scry[/gold] each turn, draw 1 card.",
   "CHRONOSKIMMER-MOMENTARY_INSIGHT.title": "Momentary Insight",
   "CHRONOSKIMMER-INSPIRATION.description": "Deal {Value1:diff()} damage. [gold]Discover[/gold] a card from any color that costs 2 or more. It's free until played.",
   "CHRONOSKIMMER-INSPIRATION.title": "Inspiration",
@@ -173,6 +173,6 @@
   "CHRONOSKIMMER-END_OF_TIME.title": "End of Time",
   "CHRONOSKIMMER-CHRONOLOGY.description": "Deal {Damage:diff()} damage and {DelayedDamageAmount}[gold]Delayed damage[/gold], gain {Block:diff()} block and {DelayedBlockAmount}[gold]Delayed block[/gold]. [gold]Fatal[/gold]: increase both values by 1.",
   "CHRONOSKIMMER-CHRONOLOGY.title": "Chronology",
-  "CHRONOSKIMMER-TIMESCALE.description": "Gain {Strength:diff()} [gold]Strength[/gold] and {Dexterity:diff()} [gold]Dexterity[/gold]. For every turn you’ve taken, one of these values is increased by 1.",
+  "CHRONOSKIMMER-TIMESCALE.description": "Gain {Strength:diff()} [gold]Strength[/gold] and {Dexterity:diff()} [gold]Dexterity[/gold]. For every turn you’ve taken, one of these values is randomly increased by 1.",
   "CHRONOSKIMMER-TIMESCALE.title": "Timescale"
 }
