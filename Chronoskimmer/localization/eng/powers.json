@@ -87,8 +87,8 @@
   "CHRONOSKIMMER-TIMELINE_CROSSOVER_POWER.description": "You may choose additional cards when you [gold]Discover[/gold].",
   "CHRONOSKIMMER-TIMELINE_CROSSOVER_POWER.smartDescription": "You may choose additional cards when you [gold]Discover[/gold].",
   "CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER.title": "Momentary Insight",
-  "CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER.description": "Draw the first time you [gold]Scry[/gold] each turn.",
-  "CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER.smartDescription": "Draw the first time you [gold]Scry[/gold] each turn.",
+  "CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER.description": "Draw the first time you [gold]Scry[/gold] each turn. Upgraded copies also draw the second time.",
+  "CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER.smartDescription": "Draw the first time you [gold]Scry[/gold] each turn. Upgraded copies also draw the second time.",
   "CHRONOSKIMMER-CURIOSITY_POWER.title": "Curiosity",
   "CHRONOSKIMMER-CURIOSITY_POWER.description": "See additional options when you [gold]Discover[/gold].",
   "CHRONOSKIMMER-CURIOSITY_POWER.smartDescription": "See additional options when you [gold]Discover[/gold]."

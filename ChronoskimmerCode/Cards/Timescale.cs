@@ -1,4 +1,5 @@
 using BaseLib.Utils.Attributes;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Models;
@@ -12,11 +13,11 @@ using MegaCrit.Sts2.Core.Models.Powers;
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
 [CustomID("CHRONOSKIMMER-TIMESCALE")]
-public sealed class Timescale() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Timescale() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     private int _distributedTurns;
 
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
+    protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.Buried];
     protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Strength", 0), new IntVar("Dexterity", 0)];
 
     public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)

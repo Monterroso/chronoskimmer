@@ -375,11 +375,10 @@ public sealed class PremeditatedMurder() : ChronoskimmerCard(2, CardType.Attack,
 [CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT")]
 public sealed class MomentaryInsight() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override int CostUpgrade => -1;
-
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<MomentaryInsightPower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<MomentaryInsightPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (IsUpgraded && power is not null) power.AddSecondScryDraw();
     }
 }
 

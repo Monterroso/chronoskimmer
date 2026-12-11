@@ -50,10 +50,10 @@ Perfect Timing,Uncommon,Attack,1,"Deal 10 (13) damage. If fatal, gain 1 (2) ener
 Slow Down!,Uncommon,Skill,2,Apply Slow and 2 Weak to the enemy. Gain 2 (1) weak.,Exhaust.
 Contingency Plan,Uncommon,Power,1,"Gain 7 (10) Delayed block. At the end of combat, regain up to 9 (12) hp lost this combat.",
 Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain
-Momentary Insight,Uncommon,Power,2 (1),"The first time you Scry each turn, draw a card.",
+Momentary Insight,Uncommon,Power,2,"The first time (two times) you Scry each turn, draw a card.",
 Foresee Calamity,Uncommon,Power,1,"Whenever you Scry, deal 5 (7) Delayed damage to all enemies.",
 All In Their Heads,Uncommon,Power,1,"Whenever you deal instant damage, deal 25% (50%) more as Delayed damage.",
-Timescale,Uncommon,Power,2,"Gain 0 Strength and 0 Dexterity. For every turn you've taken, one of these values is increased by 1.",Retain.
+Timescale,Uncommon,Power,1,"Gain 0 Strength and 0 Dexterity. For every turn you've taken, one of these values is randomly increased by 1.",(Buried)
 Inspiration,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any color that costs 2 or more. It's free until played.,Buried (Buried)
 Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 10 (13) block. Otherwise, Delayed block 12 (15).",
 Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate)
