@@ -30,7 +30,7 @@ internal static class OrderedScry
         var seen = draw.Cards.Where(IsRevealed).ToList();
         if (seen.Count == 0) return [];
         var unknown = draw.Cards.Where(c => !seen.Contains(c)).OrderBy(c => c.Rarity).ThenBy(c => c).ToArray();
-        var choice = await CombatChoice.SelectMany(context, player, () => ScrySelection.Show(draw, seen, unknown));
+        var choice = await CombatChoice.SelectMany(context, player, () => ScrySelection.Show(draw, seen, unknown, edgeBonus));
         bool complete = choice.Count == seen.Count && choice.All(i => i >= 0 && i / 2 < seen.Count)
             && choice.Select(i => i / 2).Distinct().Count() == seen.Count;
         var codes = complete ? choice : Enumerable.Range(0, seen.Count).Select(i => i * 2).ToList();

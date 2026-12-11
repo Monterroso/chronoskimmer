@@ -101,8 +101,8 @@ public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity
     }
 }
 
-[CustomID("CHRONOSKIMMER-END_OF_TIMES")]
-public sealed class EndOfTimes() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
+[CustomID("CHRONOSKIMMER-END_OF_TIME")]
+public sealed class EndOfTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
@@ -110,6 +110,6 @@ public sealed class EndOfTimes() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await PlayerCmd.GainEnergy(3, Owner);
-        await Apply<ChronoskimmerDivinityPower>(context, Owner.Creature, 1);
+        await Apply<EndOfTimePower>(context, Owner.Creature, 1);
     }
 }

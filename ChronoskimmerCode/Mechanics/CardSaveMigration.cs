@@ -19,8 +19,14 @@ internal static class CardSaveMigration
             "CHRONOSKIMMER-FLOW_OF_TIME" => ModelDb.Card<MomentaryInsight>().Id,
             "CHRONOSKIMMER-EPIPHANY" => ModelDb.Card<Inspiration>().Id,
             "CHRONOSKIMMER-CHEAT_DEATH" => ModelDb.Card<Epiphany>().Id,
-            "CHRONOSKIMMER-MULTIPLE_TIMELINES" => ModelDb.Card<CrossingTimelines>().Id,
-            "CHRONOSKIMMER-BLASPHEMOUS_DIVINITY" => ModelDb.Card<EndOfTimes>().Id,
+            "CHRONOSKIMMER-MULTIPLE_TIMELINES" => ModelDb.Card<TimelineCrossover>().Id,
+            "CHRONOSKIMMER-BLASPHEMOUS_DIVINITY" => ModelDb.Card<EndOfTime>().Id,
+            "CHRONOSKIMMER-BORROWED_TIME" => ModelDb.Card<FutureMesProblem>().Id,
+            "CHRONOSKIMMER-CONJURE_BLADE" => ModelDb.Card<PoweringMyPhaser>().Id,
+            "CHRONOSKIMMER-ESTABLISHMENT" => ModelDb.Card<Investment>().Id,
+            "CHRONOSKIMMER-CROSSING_TIMELINES" => ModelDb.Card<TimelineCrossover>().Id,
+            "CHRONOSKIMMER-END_OF_TIMES" => ModelDb.Card<EndOfTime>().Id,
+            "CHRONOSKIMMER-EXPUNGER" => ModelDb.Card<Phaser>().Id,
             _ => save.Id
         };
     }

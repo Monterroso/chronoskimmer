@@ -18,7 +18,7 @@ internal static class DeckEdgeAction
     // The native packet has no origin field. A registered model ID distinct
     // from the real combat card marks an explicit draw-pile action.
     private static readonly string[] MarkerEntries =
-        ["CHRONOSKIMMER-PATIENCE", "CHRONOSKIMMER-EXPUNGER", "STRIKE_IRONCLAD"];
+        ["CHRONOSKIMMER-PATIENCE", "CHRONOSKIMMER-PHASER", "STRIKE_IRONCLAD"];
 
     private static readonly Action<PlayCardAction, PlayerChoiceContext> SetChoiceContext =
         AccessTools.MethodDelegate<Action<PlayCardAction, PlayerChoiceContext>>(

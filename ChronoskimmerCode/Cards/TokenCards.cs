@@ -19,8 +19,8 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
 [Pool(typeof(TokenCardPool))]
-[CustomID("CHRONOSKIMMER-EXPUNGER")]
-public sealed class Expunger() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-PHASER")]
+public sealed class Phaser() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15), (-1, -1)];

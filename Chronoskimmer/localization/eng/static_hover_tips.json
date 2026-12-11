@@ -1,5 +1,5 @@
 {
   "CHRONOSKIMMER-SELECT.prompt": "Choose a card.",
-  "CHRONOSKIMMER-SCRY.prompt": "Click to mark cards for discard. Drag to reorder. The rightmost Scried card goes on top.",
+  "CHRONOSKIMMER-SCRY.prompt": "Click to mark cards for discard. Drag to reorder. The leftmost Scried card goes on top.",
   "CHRONOSKIMMER-DISCOVER.prompt": "Choose a card to add to your hand."
 }

@@ -30,9 +30,9 @@ Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, appl
 Adaptive Riposte,Uncommon,Skill,2,"Gain 14 (18) block. If you take no damage this turn, deal 7 (9) Delayed damage to all enemies. Otherwise, Delayed block 7 (9).",
 Stolen Future,Uncommon,Skill,1,"Draw 4 (5) cards. Next turn, draw 1 less card.",
 Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <6> damage\),
-Glimpse Chaos,Uncommon,Skill,0,"Discover a card of the same type as the top of your deck. It's free until played. If there are none, discover a card from ANY pool.",Exhaust (Exhaust)
+Glimpse Chaos,Uncommon,Skill,1,"Discover a card of the same type as the top of your deck. If there are none, discover a card from ANY pool. It's free until played. ",Exhaust (Exhaust)
 Premonition,Uncommon,Skill,1,Discover a card with Retain or next turn effects from any color. It's free until played.,Exhaust (Exhaust)
-The Long Game,Uncommon,Attack,2,Deal 50 (65) Delayed damage,Buried
+The Long Game,Uncommon,Attack,2,Deal 40 (50) Delayed damage,Buried
 Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block",
 Curiosity,Uncommon,Power,0,"When you discover, you have 1 (2) more option(s) to choose from.",
 Perfection Takes,Uncommon,Attack,2,Deal 10 (15) damage. Put Patience on the bottom of your deck.,
@@ -53,14 +53,14 @@ Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retaine
 Momentary Insight,Uncommon,Power,2 (1),"The first time you Scry each turn, draw a card.",
 Foresee Calamity,Uncommon,Power,1,"Whenever you Scry, deal 5 (7) Delayed damage to all enemies.",
 All In Their Heads,Uncommon,Power,1,"Whenever you deal instant damage, deal 25% (50%) more as Delayed damage.",
-Forget,Uncommon,Skill,2,Gain 8 (10) block. Scry 2 (3). Exhaust a card in your discard pile.,
+Timescale,Uncommon,Power,2,"Gain 0 Strength and 0 Dexterity. For every turn you've taken, one of these values is increased by 1.",Retain.
 Inspiration,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any color that costs 2 or more. It's free until played.,Buried (Buried)
 Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 10 (13) block. Otherwise, Delayed block 12 (15).",
 Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate)
 Time Walk,Rare,Skill,4 (3),Take an extra turn after this one.,
 Instant Gratification,Rare,Power,2,All Delayed damage and block are applied immediately.,(Innate)
 Chaos Form,Rare,Power,3,"Gain 3 Strength and Dexterity. Each turn, gain 1 star, summon 1, and Discover a card from any color.",Ethereal (Ethereal)
-Borrowed Time,Rare,Power,3 (2),"Damage you take is Delayed. Instead of gaining block or Delayed block, you subtract from Delayed damage you've taken.",
+Future Me's Problem,Rare,Power,3 (2),"Damage you take is Delayed. Instead of gaining block or Delayed block, you subtract from Delayed damage you've taken.",
 One with Everything,Rare,Attack,1,"Deal 1 damage (and Delayed damage), gain 1 block (and Delayed block), gain 1 energy, gain 1 gold, heal 1 hp, scry 1, draw 1 card.",Exhaust
 Remember,Rare,Skill,1,Scry 3 (4). Choose 1 (2) card(s) from your discard pile to add to your hand. Give it (them) Retain.,Exhaust
 Time Loop,Rare,Power,2,"When triggered, Delayed block and damage are re-applied for 20% (40%) of their original value.",
@@ -69,20 +69,20 @@ Omniscience,Rare,Skill,4 (3),Choose a card in your draw pile. Play it twice and 
 Master Reality,Rare,Power,1 (0),"Whenever you create a card during combat, upgrade it.",
 Delayed Gratification,Rare,Skill,0,"Gain 0 (1) energy and draw 1 card. When Retained, increase these values by 1.","Retain, Exhaust"
 Epiphany,Rare,Skill,2 (1),"Discover an attack, a skill, and a power. Reduce their costs by 1 until played.",Exhaust
-Conjure Blade,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle an Expunger with X into your draw pile.,Exhaust
-Establishment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate)
-Crossing Timelines,Rare,Power,1,"Whenever you Discover, you may choose an extra card.",(Innate)
+Powering my Phaser,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle an Expunger with X into your draw pile.,Exhaust
+Investment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate)
+Timeline Crossover,Rare,Power,1,"Whenever you Discover, you may choose an extra card.",(Innate)
 Keepsake,Rare,Skill,-,"If this is in your hand at the start of the turn, gain 1 energy.","Buried, Unplayable, Retain (Buried)"
-Rewind,Rare,Skill,2,"Set your hp and block to what you had at the end of the previous turn. \(%A hp, %B block\)",Exhaust. (Retain)
+Rewind,Rare,Attack,2,Set the enemy's intent to what it was on the previous turn.,Exhaust. (Retain)
 Wanderlust,Rare,Power,2,"At the start of your turn, Discover a card.",(Innate)
-Stuck on Replay,Rare,Skill,1,Immediately apply ALL Delayed damage and block without consuming them.,Exhaust (Exhaust)
+Stuck on Replay,Rare,Skill,1,Trigger ALL Delayed damage and block without consuming them.,Exhaust (Exhaust)
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
 Déjà vu Strike,Rare,Attack,3,"Deal 1 damage. Whenever target enemy takes Delayed damage, it is reapplied.",Buried (Buried)
-End of Times,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain)
+End of Time,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain)
 Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block and Delayed block. If Fatal, increase both values by 1.",Exhaust
 Impending Doom,Rare,Attack,13,Deal 66 (77) damage. Costs 2 (3) less each for each time you've Scried this combat.,
 Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your hand or discard pile, gain 2 (3) Strength and Dexterity.",Buried
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,
-Expunger,Token,Attack,1,Deal 9 (15) damage X times.,
+Phaser,Token,Attack,1,Deal 9 (15) damage X times.,
 Patience,Token,Attack,0,Deal 20 (30) Delayed damage and gain 10 (15) Delayed block.,Buried. Exhaust.

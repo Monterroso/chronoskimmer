@@ -14,7 +14,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
-[CustomID("CHRONOSKIMMER-BORROWED_TIME_POWER")]
+[CustomID("CHRONOSKIMMER-FUTURE_MES_PROBLEM_POWER")]
 public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 {
     private SortedDictionary<int, int> _dueByTurn = [];

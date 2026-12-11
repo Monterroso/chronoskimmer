@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using BaseLib.Utils;
@@ -57,8 +59,8 @@ public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarit
     }
 }
 
-[CustomID("CHRONOSKIMMER-BORROWED_TIME")]
-public sealed class BorrowedTime() : ChronoskimmerCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
+[CustomID("CHRONOSKIMMER-FUTURE_MES_PROBLEM")]
+public sealed class FutureMesProblem() : ChronoskimmerCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
     protected override int CostUpgrade => -1;
@@ -192,45 +194,45 @@ public sealed class Epiphany() : ChronoskimmerCard(2, CardType.Skill, CardRarity
     }
 }
 
-[CustomID("CHRONOSKIMMER-CONJURE_BLADE")]
-public sealed class ConjureBlade() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-POWERING_MY_PHASER")]
+public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override bool HasEnergyCostX => true;
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<Expunger>())];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<Phaser>())];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         int amount = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
         await Attack(context, play, Scale(9, 15));
         if (CombatState is not { } combat) return;
-        var expunger = combat.CreateCard<Expunger>(Owner);
+        var expunger = combat.CreateCard<Phaser>(Owner);
         expunger.Hits = amount;
         await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Draw, creator: Owner, position: CardPilePosition.Random);
     }
 }
 
-[CustomID("CHRONOSKIMMER-ESTABLISHMENT")]
-public sealed class Establishment() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
+[CustomID("CHRONOSKIMMER-INVESTMENT")]
+public sealed class Investment() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<EstablishmentPower>(context, Owner.Creature, 1);
+        await Apply<InvestmentPower>(context, Owner.Creature, 1);
     }
 }
 
-[CustomID("CHRONOSKIMMER-CROSSING_TIMELINES")]
-public sealed class CrossingTimelines() : ChronoskimmerCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
+[CustomID("CHRONOSKIMMER-TIMELINE_CROSSOVER")]
+public sealed class TimelineCrossover() : ChronoskimmerCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Apply<CrossingTimelinesPower>(context, Owner.Creature, 1);
+        => Apply<TimelineCrossoverPower>(context, Owner.Creature, 1);
 }
 
 [CustomID("CHRONOSKIMMER-KEEPSAKE")]
@@ -244,28 +246,17 @@ public sealed class Keepsake() : ChronoskimmerCard(-1, CardType.Skill, CardRarit
 }
 
 [CustomID("CHRONOSKIMMER-REWIND")]
-public sealed class Rewind() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class Rewind() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    public override bool CanBeGeneratedInCombat => false;
-    public override bool CanBeGeneratedByModifiers => false;
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
-    protected override void AddExtraArgsToDescription(LocString description)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        base.AddExtraArgsToDescription(description);
-        var old = CombatState is { } combat ? CombatCardHistory.PreviousEnd(combat, Owner.Creature) : null;
-        description.Add("PreviousHp", old?.Hp.ToString() ?? "—");
-        description.Add("PreviousBlock", old?.Block.ToString() ?? "—");
-    }
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        if (CombatCardHistory.PreviousEnd(CombatState, Owner.Creature) is not { } old) return;
-        await CreatureCmd.SetCurrentHp(Owner.Creature, old.Hp);
-        await CreatureCmd.LoseBlock(context, Owner.Creature, Owner.Creature.Block, Owner.Creature);
-        if (old.Block > 0) await CreatureCmd.GainBlock(Owner.Creature, old.Block, ValueProp.Unpowered, null);
+        if (play.Target?.Monster is { } monster && CombatManager.Instance.History.Entries
+            .OfType<MonsterPerformedMoveEntry>().LastOrDefault(entry => entry.Monster == monster) is { } previous)
+            monster.SetMoveImmediate(previous.Move, forceTransition: true);
+        return Task.CompletedTask;
     }
 }
 

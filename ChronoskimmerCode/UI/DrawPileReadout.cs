@@ -27,12 +27,14 @@ internal static class DrawPileReadout
         var tracker = CombatManager.Instance.StateTracker;
         tracker.CombatStateChanged += UpdateVisuals;
         pile.ContentsChanged += ScheduleRefresh;
+        relic.DisplayAmountChanged += ScheduleRefresh;
         ui.EnergyCounterContainer.ItemRectChanged += Place;
         ActiveScreenContext.Instance.Updated += UpdateVisibility;
         preview.TreeExiting += () =>
         {
             tracker.CombatStateChanged -= UpdateVisuals;
             pile.ContentsChanged -= ScheduleRefresh;
+            relic.DisplayAmountChanged -= ScheduleRefresh;
             ui.EnergyCounterContainer.ItemRectChanged -= Place;
             ActiveScreenContext.Instance.Updated -= UpdateVisibility;
         };
@@ -40,7 +42,7 @@ internal static class DrawPileReadout
         UpdateVisibility();
         ScheduleRefresh();
 
-        void Place() => preview.GlobalPosition = ui.EnergyCounterContainer.GlobalPosition + new Vector2(48, -420);
+        void Place() => preview.GlobalPosition = ui.EnergyCounterContainer.GlobalPosition + new Vector2(76, -420);
 
         void UpdateVisibility()
         {

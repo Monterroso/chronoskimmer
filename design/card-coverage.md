@@ -59,14 +59,14 @@ The following models are registered for this playtest build.
 | Momentary Insight | Source |
 | Foresee Calamity | Source |
 | All In Their Heads | Source |
-| Forget | Source |
+| Timescale | Source |
 | Inspiration | Source |
 | Now and Then | Source |
 | Self-Improvement | Source |
 | Time Walk | Source |
 | Instant Gratification | Source |
 | Chaos Form | Source |
-| Borrowed Time | Source |
+| Future Me's Problem | Source |
 | One with Everything | Source |
 | Remember | Source |
 | Time Loop | Source |
@@ -75,20 +75,20 @@ The following models are registered for this playtest build.
 | Master Reality | Source |
 | Delayed Gratification | Source |
 | Epiphany | Source |
-| Conjure Blade | Source |
-| Establishment | Source |
-| Crossing Timelines | Source |
+| Powering my Phaser | Source |
+| Investment | Source |
+| Timeline Crossover | Source |
 | Keepsake | Source |
 | Rewind | Source |
 | Wanderlust | Source |
 | Stuck on Replay | Source |
 | Double Time | Source |
 | Déjà vu Strike | Source |
-| End of Times | Source |
+| End of Time | Source |
 | Chronology | Source |
 | Impending Doom | Source |
 | Lessons of the Past | Source |
 | Shape Reality | Source |
 | Event Horizon | Source |
-| Expunger | Source |
+| Phaser | Source |
 | Patience | Source |

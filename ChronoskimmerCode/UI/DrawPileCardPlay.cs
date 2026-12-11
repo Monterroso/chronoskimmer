@@ -25,8 +25,8 @@ internal static class DrawPileCardPlay
     private static readonly ConditionalWeakTable<CardModel, NHandCardHolder> PreviewCards = new();
     private static readonly Action<NCardPlay, bool> CompletePlay =
         AccessTools.MethodDelegate<Action<NCardPlay, bool>>(AccessTools.Method(typeof(NCardPlay), "Cleanup"));
-    private static readonly Vector2 RestScale = Vector2.One * (0.32f * 1.15f);
-    private static readonly Vector2 HoverScale = Vector2.One * (0.43f * 1.15f);
+    private static readonly Vector2 RestScale = Vector2.One * (0.32f * 1.15f * 1.15f);
+    private static readonly Vector2 HoverScale = Vector2.One * (0.43f * 1.15f * 1.15f);
     private static readonly AccessTools.FieldRef<NPlayerHand, NCardPlay?> HandPlay =
         AccessTools.FieldRefAccess<NPlayerHand, NCardPlay?>("_currentCardPlay");
     private static readonly AccessTools.FieldRef<NPlayerHand, HashSet<NHandCardHolder>> AwaitingQueue =
@@ -78,6 +78,16 @@ internal static class DrawPileCardPlay
     internal static NCard? FindPreview(CardModel card)
         => PreviewCards.TryGetValue(card, out var holder) && GodotObject.IsInstanceValid(holder)
             && !holder.IsQueuedForDeletion() ? holder.CardNode : null;
+
+    [HarmonyPatch(typeof(NHandCardHolder), nameof(NHandCardHolder.UpdateCard))]
+    private static class SuppressSpentGlow
+    {
+        private static void Postfix(NHandCardHolder __instance)
+        {
+            if (Edges.TryGetValue(__instance, out var edge) && edge.Relic.SpentThisCombat)
+                __instance.CardNode?.CardHighlight.AnimHide();
+        }
+    }
 
     internal static void RefreshPreviews()
     {

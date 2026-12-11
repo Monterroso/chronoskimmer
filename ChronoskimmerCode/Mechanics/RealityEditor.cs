@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using MegaCrit.Sts2.Core.ValueProps;
 
@@ -90,6 +91,19 @@ internal static class RealityEditor
                     return Task.CompletedTask;
                 }, variable.BaseValue > 0, Bounds: () => RealityCardNumbers.Bounds(card, variable.Name)));
             }
+        }
+
+        var relicNodes = NRun.Instance?.GlobalUi.RelicInventory.RelicNodes;
+        foreach (var ownedRelic in player.Relics)
+        {
+            if (!RealityRelicCounters.TryGet(ownedRelic, out var change, out int maximum) || change is null) continue;
+            var holder = relicNodes?.FirstOrDefault(node => node.Relic.Model == ownedRelic);
+            edits.Add(new Edit(delta =>
+            {
+                change(delta);
+                return Task.CompletedTask;
+            }, ownedRelic.DisplayAmount > 0, ownedRelic.DisplayAmount < maximum,
+                holder?.GetNodeOrNull<Control>("%AmountLabel")));
         }
 
         var targets = edits.Select(edit => new RealitySelection.Target(edit.CanDecrease, edit.CanIncrease,
