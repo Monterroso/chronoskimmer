@@ -1,0 +1,29 @@
+# Scry GUI
+
+The latest implementation functions as intended, but there are some visual issues:
+The interface element we repurposed had shadows at the top and bottom of the screen. Since we've reused the element and changed its bounds to be different than the entirety of the screen, these shadows are now being rendered in the middle. See Scry-preview-9.png for how it currently looks. Follow the instructions below to address this.
+
+- Change the bounding boxes of the Scrying and Deck sections to meet exactly in the middle; currently there's some space between them.
+- The deck section, when scrolled, can overlay the scrying section. Create an alpha mask that prevents the deck section from reaching the scrying section. The top shadow of the deck is in exactly the spot where the fade should happen. Maybe the shadow can be used as an alpha mask? Do the same for the scrying section, except that its bottom should be the place where an alpha mask is applied.
+- The bottom shadow of the deck display should be at the very bottom of the screen. Stretch the element's bounding box to reach the bottom.
+- The scroll bar on the either section is rendered above the confirm button. Move the scroll bar to the left to avoid conflict.
+- Both sections as a whole are rendered on a layer above the confirm and hide interface (eyeball) button, making it impossible to click them. Change the layer order so that the confirm and hide selection buttons stay on top.
+
+
+# Cards
+
+Update Glimpse Chaos to use the exact wording from the previous card list file; current wording takes too much space.
+
+## Shape Reality
+
+The highlighting effect reacting to the cursor is good, but the bloom itself seems to have issues. I think it's using a mixing mode that affects visual edges disproportionately and raises the sharpness of the affected area. The intended effect should be a soft bloom instead.
+
+The valid numbers are also not highlighted well enough without the mouse being nearby, though this might be a symptom of the blending mode used to render the bloom. The previous instruction to intensify the glow was also likely due to this -- the intensity is high in code, but the blending mode makes it subtler. As a result, when the mouse is near a number, the highlighting is too intense. Additionally, the edge of the bloom is very stark; ideally it should softly fade. For a visual example, see Shape-reality-9-1.png.
+
+Currently Glimpse Reality can't affect relics that are about to trigger, such as increasing Kunai stacks from 2 to 3.
+
+Clicking on any of the numbers on a highlighted card should prevent it from moving back into the hand until the change is confirmed or the number on the card is deselected. For example, hovering over a card, clicking its energy cost, and then attempting to increase it causes the cursor to move off the card, returning it to hand.
+
+The hitboxes for the numbers on the cards are misaligned with the actual numbers. See Shape-reality-9-2.png.
+
+The hide overlay button is rendered at the very top left corner of the screen instead of its usual place. Try to render it in the same spot as vanilla interfaces.

@@ -1,4 +1,5 @@
 using Godot;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Combat;
@@ -8,7 +9,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class RealitySelection
 {
-    internal sealed record Target(bool CanDecrease, bool CanIncrease, Control? Anchor, Func<Rect2?>? Bounds);
+    internal sealed record Target(bool CanDecrease, bool CanIncrease, Control? Anchor, Func<Rect2?>? Bounds, CardModel? Card);
 
     internal static async Task<int> Choose(PlayerChoiceContext context, Player player, IReadOnlyList<Target> options)
     {

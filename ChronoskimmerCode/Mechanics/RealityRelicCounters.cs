@@ -1,6 +1,9 @@
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models.Relics;
 
 namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
@@ -19,14 +22,14 @@ internal static class RealityRelicCounters
             [typeof(LetterOpener)] = ("SkillsPlayedThisTurn", "Cards")
         };
 
-    internal static bool TryGet(RelicModel relic, out Action<int>? change, out int maximum)
+    internal static bool TryGet(RelicModel relic, PlayerChoiceContext context, out Func<int, Task>? change, out int maximum)
     {
         change = null;
         maximum = 0;
         if (!relic.ShowCounter) return false;
         if (relic is DrawPileRelic edge)
         {
-            change = edge.ChangeCharges;
+            change = delta => { edge.ChangeCharges(delta); return Task.CompletedTask; };
             maximum = edge.MaximumCharges;
             return true;
         }
@@ -34,13 +37,39 @@ internal static class RealityRelicCounters
         var property = AccessTools.Property(relic.GetType(), spec.Property);
         if (property?.GetSetMethod(nonPublic: true) is not { } setter || property.PropertyType != typeof(int)) return false;
         int period = spec.Threshold.Length == 0 ? 10 : relic.DynamicVars[spec.Threshold].IntValue;
-        maximum = Math.Max(0, period - 1);
-        change = delta =>
+        // Pen Nib's reward is tied to the next attack, which must still be
+        // supplied by a genuine card play. Other counters can resolve now.
+        maximum = relic is PenNib ? period - 1 : period;
+        change = async delta =>
         {
-            int value = (int)property.GetValue(relic)!;
-            // Update the real counter through the relic's own setter so its effects
-            // and the inventory amount label continue to agree.
-            setter.Invoke(relic, [Math.Max(0, value + delta)]);
+            int value = Math.Max(0, (int)property.GetValue(relic)! + delta);
+            if (delta <= 0 || relic is PenNib || value % period != 0)
+            {
+                setter.Invoke(relic, [value]);
+                return;
+            }
+
+            setter.Invoke(relic, [relic is HappyFlower ? 0 : value]);
+            relic.Flash();
+            var owner = relic.Owner.Creature;
+            switch (relic)
+            {
+                case Kunai:
+                    await PowerCmd.Apply<DexterityPower>(context, owner, relic.DynamicVars.Dexterity.BaseValue, owner, null);
+                    break;
+                case Shuriken:
+                    await PowerCmd.Apply<StrengthPower>(context, owner, relic.DynamicVars.Strength.BaseValue, owner, null);
+                    break;
+                case OrnamentalFan:
+                    await CreatureCmd.GainBlock(owner, relic.DynamicVars.Block, null);
+                    break;
+                case LetterOpener when owner.CombatState is { } combat:
+                    await CreatureCmd.Damage(context, combat.HittableEnemies, relic.DynamicVars.Damage, owner);
+                    break;
+                case HappyFlower or Nunchaku:
+                    await PlayerCmd.GainEnergy(relic.DynamicVars.Energy.BaseValue, relic.Owner);
+                    break;
+            }
         };
         return true;
     }

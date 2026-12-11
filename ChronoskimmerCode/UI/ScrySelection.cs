@@ -35,15 +35,27 @@ internal static partial class ScrySelection
             upper.AddChild(lower);
             lower.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             lower.MouseFilter = Control.MouseFilterEnum.Ignore;
+            upper.MoveChild(lower, interaction.Grid.GetIndex() + 1);
             var lowerGrid = lower.GetNode<NCardGrid>("%CardGrid");
             foreach (var child in lower.GetChildren().OfType<Control>())
                 if (child != lowerGrid && !child.IsAncestorOf(lowerGrid)) child.Hide();
+            lowerGrid.SetAnchorAndOffset(Side.Top, 0.50f, 0);
+            lowerGrid.SetAnchorAndOffset(Side.Bottom, 1, 0);
+            interaction.Grid.SetAnchorAndOffset(Side.Bottom, 0.50f, 0);
+            ScryLayout.FadeAtSeam(interaction.Grid, upper: true);
+            ScryLayout.FadeAtSeam(lowerGrid, upper: false);
+            interaction.ResetGrid();
             lowerGrid.SetCards(unknown, PileType.Draw, [SortingOrders.Ascending]);
-            lowerGrid.SetAnchorAndOffset(Side.Top, 0.50f, 20);
-            lowerGrid.SetAnchorAndOffset(Side.Bottom, 1, -132);
-            interaction.Grid.SetAnchorAndOffset(Side.Bottom, 0.50f, -12);
             upper.GetNode<NPeekButton>("%PeekButton").AddTargets(lower);
         }
+
+        ScryLayout.MoveScrollbarLeft(interaction.Grid);
+        var confirm = upper.GetNode<Control>("%Confirm");
+        var peek = upper.GetNode<NPeekButton>("%PeekButton");
+        confirm.ZIndex = 120;
+        peek.ZIndex = 120;
+        upper.MoveChild(peek, -1);
+        upper.MoveChild(confirm, -1);
 
         try
         {
