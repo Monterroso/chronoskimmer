@@ -30,7 +30,7 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<DelayedBlockPower>() > 0 ? 2 : 1));
+        => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<BlockNextTurnPower>() > 0 ? 2 : 1));
 }
 
 [CustomID("CHRONOSKIMMER-WRATH")]

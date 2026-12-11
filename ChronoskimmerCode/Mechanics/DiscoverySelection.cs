@@ -1,6 +1,8 @@
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Factories;
@@ -49,7 +51,7 @@ internal static class DiscoverySelection
         var options = Roll(player, GetPool(player, c => c.Id != original.Id),
             3 + ExtraOptions(player));
         if (options.Count == 0) return;
-        var chosen = await CardSelectCmd.FromChooseACardScreen(context, options, player, canSkip: true);
+        var chosen = await ChooseOne(context, options, player, canSkip: true);
         if (chosen is null || original.Pile?.Type != PileType.Draw) return;
         MakeFreeUntilPlayed(chosen);
         await CardCmd.Transform(original, chosen);
@@ -102,13 +104,24 @@ internal static class DiscoverySelection
         await Choose(context, player, options, int.MaxValue);
     }
 
+    internal static async Task<CardModel?> ChooseOne(PlayerChoiceContext context, IReadOnlyList<CardModel> cards,
+        Player player, bool canSkip)
+    {
+        if (cards.Count == 0) return null;
+        if (cards.Count <= 3) return await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip);
+
+        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-DISCOVER.prompt");
+        var prefs = new CardSelectorPrefs(prompt, canSkip ? 0 : 1, 1) { RequireManualConfirmation = true };
+        return (await CardSelectCmd.FromSimpleGrid(context, cards, player, prefs)).FirstOrDefault();
+    }
+
     private static async Task Choose(PlayerChoiceContext context, Player player, List<CardModel> cards, int discount,
         bool exhaust = false)
     {
         int picks = Picks(player, cards.Count);
         for (int i = 0; i < picks && cards.Count > 0; i++)
         {
-            var card = await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip: true);
+            var card = await ChooseOne(context, cards, player, canSkip: true);
             if (card is null) break;
             cards.Remove(card);
             if (discount == int.MaxValue)

@@ -1,0 +1,45 @@
+# Scry GUI
+
+The gui is close to working as intended, though there are still a few issues to sort out. The biggest step forward is native card rendering, so that should stay.
+Though the interface is closer to base game deck preview, it still looks out of place. Let's try copying the way vanilla handles viewing the draw pile, and then build custom logic on top of that. This probably means the current Scry GUI would need to be scrapped again.
+
+For this attempt, only implement the Scrying section and the unknown section. There's no need to label them, just make the separation clear.
+
+Something to note in the current implementation is that card reordering works inconsistently. Sometimes a card can't be moved, but another one can. Other times, none of the cards can move. Read scry-log.txt for detailed information.
+
+# Topdeck preview
+
+The previewed cards are rendered as intended! There are still a few issues to fix:
+- Currently the previewed card is always tilted. The tilt should only appear when two cards are previewed due to the upgraded starting relic. The tilt should use the same or similar mechanism to how cards in hand are fanned out.
+- The top card still can't be played, though the dragging and targeting animations play as intended.
+- The preview is being rendered on top of other GUI elements, including the map, deck view, card selection prompts, etc. The preview should be on the same rendering priority layer as the hand.
+- The preview should be made 15% larger as it's hard to read
+
+# Delayed Damage preview
+
+Delayed area damage should have the same hovering effect as targeted delayed damage.
+Delayed damage font size and font type should be the same as the font used for enemy attack intents.
+
+# Cards
+
+Glimpse Chaos wording was changed, make sure to reflect it accurately in game.
+
+The keywords on Keepsake shouldn't be separated with line breaks to save on text space.
+
+Delayed Gratification upgrade highlights the amount of energy gained and number of cards drawn, even though only the former is changed by the upgrade.
+
+All instances of Delayed block should use the vanilla "Block Next Turn" effect given by cards like Dodge and Roll. All effects that interact with Delayed block should interact with "Block Next Turn."
+
+Change the wording on Adaptive Riposte effect to "If you take damage this turn, gain Delayed block. Otherwise, deal Delayed damage."
+
+Curiosity power causes a soft lock. See curiosity-log for more details.
+
+## Shape Reality
+
+The new implementation is very close to the desired result! For reference, a screenshot of the current implementation is attached as share-reality-preview.png
+Here's what needs to be adjusted:
+- The overlay shouldn't prevent the player from hovering over their cards. This way, they could hover over a card in hand and adjust one of the numbers in its text.
+- It should be possible to lower enemy hp to 0.
+- It should be possible to affect the card shown in the Topdeck preview.
+- The current highlighting effect renders a rectangle over the highlighted number. Ideally, the highlight effect should give the text a glowing outline and slight bloom.
+- Elements on the top of the screen, such as gold and player health, shouldn't be valid edit targets. Player hp under their character should still be valid.

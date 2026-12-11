@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models.Powers;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -24,11 +25,11 @@ public sealed class AmalgamChunk : ChronoskimmerRelic
     public override async Task BeforeDamageReceived(PlayerChoiceContext context, Creature target, decimal amount,
         ValueProp props, Creature? dealer, CardModel? source)
     {
-        if (_used || target != Owner.Creature || amount <= target.Block || target.GetPower<DelayedBlockPower>() is not { } power)
+        if (_used || target != Owner.Creature || amount <= target.Block || target.GetPower<BlockNextTurnPower>() is not { } power)
             return;
         _used = true;
         Flash();
         Status = RelicStatus.Disabled;
-        await power.Resolve(context, consume: true);
+        await DelayedBlock.Resolve(context, power, consume: true);
     }
 }

@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
@@ -37,6 +39,12 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             ? Settle((int)amount)
             : Task.CompletedTask;
 
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+        => amount > 0 && power is BlockNextTurnPower nextTurn && nextTurn.Owner == Owner
+            ? DelayedBlock.SettleApplied(nextTurn, (int)amount)
+            : Task.CompletedTask;
+
     internal Task Settle(int amount)
     {
         foreach (int turn in _dueByTurn.Keys.ToArray())
@@ -52,7 +60,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 
     public override decimal ModifyBlockMultiplicative(Creature target, decimal block, ValueProp props,
         MegaCrit.Sts2.Core.Models.CardModel? cardSource, MegaCrit.Sts2.Core.Entities.Cards.CardPlay? cardPlay)
-        => target == Owner ? 0 : 1;
+        => target == Owner && !DelayedBlock.IsCalculating ? 0 : 1;
 
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
         => HealthBarForecasts.Single(PendingDamage, new Color("b559df"), HealthBarForecastDirection.FromRight,
