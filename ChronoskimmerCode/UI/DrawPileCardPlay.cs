@@ -1,69 +1,124 @@
+using System.Runtime.CompilerServices;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.ControllerInput;
-using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
-using MegaCrit.Sts2.Core.Runs;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class DrawPileCardPlay
 {
-    private sealed record Play(CardModel Card, DrawPileRelic Relic, bool Bottom, NCardPlay Controller);
-    private static Play? _active;
-    private static readonly Action<NHandCardHolder> StopAnimations =
-        AccessTools.MethodDelegate<Action<NHandCardHolder>>(AccessTools.Method(typeof(NHandCardHolder), "StopAnimations"));
+    private sealed record Edge(Control Preview, DrawPileRelic Relic, bool Bottom, Vector2 Position, float Angle);
+    private static readonly ConditionalWeakTable<NHandCardHolder, Edge> Edges = new();
+    private static readonly Vector2 RestScale = Vector2.One * 0.32f;
+    private static readonly Vector2 HoverScale = Vector2.One * 0.43f;
     private static readonly AccessTools.FieldRef<NPlayerHand, NCardPlay?> HandPlay =
         AccessTools.FieldRefAccess<NPlayerHand, NCardPlay?>("_currentCardPlay");
+    private static readonly AccessTools.FieldRef<NPlayerHand, HashSet<NHandCardHolder>> AwaitingQueue =
+        AccessTools.FieldRefAccess<NPlayerHand, HashSet<NHandCardHolder>>("_holdersAwaitingQueue");
+    private static readonly Action<NHandCardHolder> StopAnimations =
+        AccessTools.MethodDelegate<Action<NHandCardHolder>>(AccessTools.Method(typeof(NHandCardHolder), "StopAnimations"));
+    private static readonly Action<NPlayerHand, NCardHolder> OnHolderPressed =
+        AccessTools.MethodDelegate<Action<NPlayerHand, NCardHolder>>(AccessTools.Method(typeof(NPlayerHand), "OnHolderPressed"));
 
-    internal static void Start(NPlayerHand hand, NHandCardHolder holder, DrawPileRelic relic, bool bottom)
+    internal static void Attach(NPlayerHand hand, NHandCardHolder holder, Control preview, DrawPileRelic relic, bool bottom)
     {
-        if (holder.CardModel is not { } card) return;
-        var origin = holder.GlobalPosition;
-        var slot = holder.Position;
-        var scale = holder.Scale;
-        var mouseFilter = holder.Hitbox.MouseFilter;
-        holder.TopLevel = true;
-        holder.GlobalPosition = origin;
-        holder.BeginDrag();
-        var play = NMouseCardPlay.Create(holder, MegaInput.cancel, wasStartedWithShortcut: false);
-        hand.AddChild(play);
-        HandPlay(hand) = play;
-        _active = new(card, relic, bottom, play);
-        play.Finished += _ =>
+        var edge = new Edge(preview, relic, bottom, bottom ? new Vector2(-59, -34) : Vector2.Zero, bottom ? -7 : 9);
+        Edges.Add(holder, edge);
+        Restore(holder, edge);
+        holder.HolderFocused += _ =>
         {
-            if (_active?.Controller == play) _active = null;
-            if (GodotObject.IsInstanceValid(hand) && HandPlay(hand) == play) HandPlay(hand) = null;
-            if (GodotObject.IsInstanceValid(holder))
+            if (!IsBeingPlayed(holder) && !hand.InCardPlay)
             {
-                StopAnimations(holder);
-                holder.CancelDrag();
-                holder.TopLevel = false;
-                holder.Position = slot;
-                holder.SetScaleInstantly(scale);
-                holder.Hitbox.SetEnabled(false);
-                holder.Hitbox.SetEnabled(true);
-                holder.Hitbox.MouseFilter = mouseFilter;
+                holder.ZIndex = 3;
+                holder.SetAngleInstantly(0);
+                holder.SetTargetScale(HoverScale);
             }
-            if (RunManager.Instance.IsInProgress) RunManager.Instance.HoveredModelTracker.OnLocalCardDeselected();
         };
-        RunManager.Instance.HoveredModelTracker.OnLocalCardSelected(card);
-        play.Start();
+        holder.HolderUnfocused += _ =>
+        {
+            if (!IsBeingPlayed(holder))
+            {
+                holder.ZIndex = edge.Bottom ? 0 : 1;
+                holder.SetTargetAngle(edge.Angle);
+                holder.SetTargetScale(RestScale);
+            }
+        };
+        holder.HolderMouseClicked += _ =>
+        {
+            if (hand.CurrentMode == NPlayerHand.Mode.Play && holder.CardModel is { } card && relic.CanPlayEdge(card, bottom))
+                OnHolderPressed(hand, holder);
+        };
     }
 
-    [HarmonyPatch(typeof(CardModel), nameof(CardModel.TryManualPlay))]
-    private static class QueueRelicPlay
+    internal static bool TryGetActiveEdge(CardModel card, out bool bottom)
     {
-        private static bool Prefix(CardModel __instance, Creature? target, ref bool __result)
-        {
-            if (_active is not { } play || play.Card != __instance || !GodotObject.IsInstanceValid(play.Controller))
-                return true;
-            __result = play.Relic.CanPlayEdge(__instance, play.Bottom) && __instance.CanPlayTargeting(target);
-            if (__result) DeckEdgeAction.Request(__instance, play.Bottom, target);
+        bottom = false;
+        if (NPlayerHand.Instance is not { } hand || HandPlay(hand)?.Holder is not { } holder
+            || holder.CardModel != card || !Edges.TryGetValue(holder, out var edge))
             return false;
+        bottom = edge.Bottom;
+        return true;
+    }
+
+    private static bool IsBeingPlayed(NHandCardHolder holder)
+        => NPlayerHand.Instance is { } hand && HandPlay(hand) is { } play
+            && GodotObject.IsInstanceValid(play) && play.Holder == holder;
+
+    private static void Restore(NHandCardHolder holder, Edge edge)
+    {
+        StopAnimations(holder);
+        holder.CancelDrag();
+        if (holder.GetParent() != edge.Preview) holder.Reparent(edge.Preview, false);
+        holder.Position = edge.Position;
+        holder.ZIndex = edge.Bottom ? 0 : 1;
+        holder.SetAngleInstantly(edge.Angle);
+        holder.SetScaleInstantly(RestScale);
+        holder.SetIndexLabel(0);
+        holder.Hitbox.MouseFilter = Control.MouseFilterEnum.Stop;
+        holder.Hitbox.SetEnabled(true);
+    }
+
+    [HarmonyPatch(typeof(NPlayerHand), "StartCardPlay")]
+    private static class NativeDrag
+    {
+        private static void Postfix(NPlayerHand __instance, NHandCardHolder holder)
+        {
+            if (!Edges.TryGetValue(holder, out var edge) || HandPlay(__instance) is not { } play) return;
+            play.Finished += success =>
+            {
+                if (!success) return; // Native cancellation calls ReturnHolderToHand.
+                AwaitingQueue(__instance).Remove(holder);
+                Restore(holder, edge);
+            };
+            holder.SetIndexLabel(0);
+        }
+    }
+
+    [HarmonyPatch(typeof(NPlayerHand), "ReturnHolderToHand")]
+    private static class ReturnEdge
+    {
+        private static bool Prefix(NPlayerHand __instance, NHandCardHolder holder)
+        {
+            if (!Edges.TryGetValue(holder, out var edge)) return true;
+            AwaitingQueue(__instance).Remove(holder);
+            if (GodotObject.IsInstanceValid(edge.Preview) && edge.Preview.IsInsideTree()) Restore(holder, edge);
+            else holder.QueueFree();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(NMouseCardPlay), "get_PlayZoneThreshold")]
+    private static class EdgePlayZone
+    {
+        private static void Postfix(NMouseCardPlay __instance, ref float __result)
+        {
+            // An edge starts higher than a hand card. Use the hand's play zone
+            // so aiming down at a valid enemy does not cancel the play.
+            if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _))
+                __result = __instance.GetViewport().GetVisibleRect().Size.Y * 0.75f;
         }
     }
 }

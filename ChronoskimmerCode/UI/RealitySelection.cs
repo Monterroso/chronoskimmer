@@ -8,7 +8,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class RealitySelection
 {
-    internal sealed record Target(string Label, int Value, bool CanDecrease, bool CanIncrease, Control? Anchor);
+    internal sealed record Target(bool CanDecrease, bool CanIncrease, Control? Anchor, Func<Rect2?>? Bounds);
 
     internal static async Task<int> Choose(PlayerChoiceContext context, Player player, IReadOnlyList<Target> options)
     {
@@ -17,8 +17,13 @@ internal static class RealitySelection
             if (options.Count == 0 || NOverlayStack.Instance is not { } overlays) return [];
             NPlayerHand.Instance?.CancelAllCardPlay();
             var overlay = new RealityOverlay { Targets = options };
-            overlays.Push(overlay);
-            return await overlay.Selection;
+            RealityCardNumbers.SetEnabled(true);
+            try
+            {
+                overlays.Push(overlay);
+                return await overlay.Selection;
+            }
+            finally { RealityCardNumbers.SetEnabled(false); }
         });
         return choice.Count == 1 && choice[0] >= 0 && choice[0] / 2 < options.Count ? choice[0] : -1;
     }

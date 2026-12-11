@@ -14,12 +14,12 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
 internal static class OrderedScry
 {
-    public static async Task Execute(PlayerChoiceContext context, Player player, int amount)
+    public static async Task<IReadOnlyList<CardModel>> Execute(PlayerChoiceContext context, Player player, int amount)
     {
-        if (player.Creature.CombatState is not { } combat) return;
+        if (player.Creature.CombatState is not { } combat) return [];
         int modified = BaseLibHooks.ModifyScryAmount(player, amount, out var modifiers);
         await BaseLibHooks.AfterModifyingScryAmount(context, player, modifiers, amount, modified);
-        if (modified <= 0) return;
+        if (modified <= 0) return [];
 
         var draw = PileType.Draw.GetPile(player);
         bool edgeBonus = player.Relics.OfType<Aeondust>().Any();
@@ -28,7 +28,7 @@ internal static class OrderedScry
             || (edgeBonus && card == draw.Cards.LastOrDefault());
 
         var seen = draw.Cards.Where(IsRevealed).ToList();
-        if (seen.Count == 0) return;
+        if (seen.Count == 0) return [];
         var remembered = player.Relics.OfType<DrawPileRelic>().FirstOrDefault()?.Seen;
         var known = draw.Cards.Where(c => !seen.Contains(c) && remembered?.Contains(c) == true).ToArray();
         var unknown = draw.Cards.Where(c => !seen.Contains(c) && remembered?.Contains(c) != true)
@@ -62,5 +62,6 @@ internal static class OrderedScry
         }
 
         await BaseLibHooks.AfterScryed(context, player, modified, discarded.Count, seen, discarded);
+        return discarded;
     }
 }

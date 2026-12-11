@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Powers;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
@@ -22,13 +23,14 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
-public sealed record DelayedAttack(CardModel Source, int DamagePerHit, int Hits, CardPlay? Play,
+public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
-    public Creature Dealer => Source.Owner.Creature;
+    public Player Owner => Source?.Owner ?? Potion!.Owner;
+    public Creature Dealer => Owner.Creature;
 }
 
 [CustomID("CHRONOSKIMMER-DELAYED_DAMAGE_POWER")]
@@ -93,7 +95,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 expected = EnemyDebuffForecast.For(entry.Dealer);
                 intentForecasts.Add(entry.Dealer, expected);
             }
-            decimal weak = expected.WeakMultiplier(entry.Dealer, entry.Source);
+            decimal weak = entry.Source is { } sourceCard ? expected.WeakMultiplier(entry.Dealer, sourceCard) : 1m;
             decimal shrink = expected.ShrinkMultiplier;
             var hits = new List<ProjectedHit>();
             for (int i = 0; i < entry.Hits; i++)
@@ -103,7 +105,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 try
                 {
                     decimal raw = entry.DamagePerHit + entry.VigorousBonus - expected.StrengthLoss;
-                    var damage = Hook.ModifyDamage(entry.Source.Owner.RunState, combat, target,
+                    var damage = Hook.ModifyDamage(entry.Owner.RunState, combat, target,
                         entry.Dealer, raw, entry.Props, entry.Source, entry.Play,
                         ModifyDamageHookType.All, CardPreviewMode.None, out var sources);
                     var mods = new List<DelayedMultiplier>();
@@ -192,6 +194,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return AddSnapshot(context, target, ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target));
     }
 
+    internal static Task EnqueuePotion(PlayerChoiceContext context, Creature target, PotionModel potion, int damage)
+        => AddSnapshot(context, target, new(null, damage, 1, null, IsAttack: false, Potion: potion));
+
     internal static async Task EnqueueArea(PlayerChoiceContext context, CardModel source, int damage, int hits, CardPlay? play = null)
     {
         if (source.Owner.Creature.CombatState is not { } combat || damage <= 0 || hits <= 0) return;
@@ -215,7 +220,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     public static async Task AddSnapshot(PlayerChoiceContext context, Creature target, DelayedAttack entry)
     {
         if (!target.IsAlive || entry.DamagePerHit <= 0 || entry.Hits <= 0) return;
-        if (entry.Source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() > 0)
+        if (entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0)
         {
             await DealImmediately(context, target, entry);
             return;
@@ -223,7 +228,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
         var queue = Pending.GetOrCreateValue(target);
         queue.Add(entry);
-        var applied = await PowerCmd.Apply<DelayedDamagePower>(context, target, entry.Total, entry.Source.Owner.Creature, entry.Source);
+        var applied = await PowerCmd.Apply<DelayedDamagePower>(context, target, entry.Total, entry.Dealer, entry.Source);
         if (applied is null) queue.Remove(entry);
     }
 
@@ -239,7 +244,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             Hits = Math.Max(1, attack.Hits + (adjustHits ? change : 0))
         };
         queue[index] = replacement;
-        await PowerCmd.ModifyAmount(context, power, replacement.Total - attack.Total, attack.Source.Owner.Creature, attack.Source);
+        await PowerCmd.ModifyAmount(context, power, replacement.Total - attack.Total, attack.Dealer, attack.Source);
     }
 
     public static async Task Resolve(PlayerChoiceContext context, Creature target, bool consume)
@@ -308,15 +313,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         try
         {
             decimal amount = entry.DamagePerHit + entry.VigorousBonus;
-            if (entry.IsAttack)
+            if (entry.IsAttack && entry.Source is { } source)
             {
                 // Uses the vanilla attack animation until Chronoskimmer has a dedicated Delayed attack animation.
-                var attack = DamageCmd.Attack(amount).FromCardCompatibility(entry.Source, entry.Play)
+                var attack = DamageCmd.Attack(amount).FromCardCompatibility(source, entry.Play)
                     .Targeting(target).WithHitCount(entry.Hits);
-                bool canTriggerFatal = entry.Source is TemporalResearch && TemporalResearch.CanTriggerFatal(target);
+                bool canTriggerFatal = entry.Source is Chronology && Chronology.CanTriggerFatal(target);
                 await attack.Execute(context);
                 results.AddRange(attack.Results.SelectMany(hits => hits));
-                if (canTriggerFatal && entry.Source is TemporalResearch research && results.Any(hit => hit.WasTargetKilled))
+                if (canTriggerFatal && entry.Source is Chronology research && results.Any(hit => hit.WasTargetKilled))
                     research.Improve();
             }
             else
@@ -325,9 +330,6 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                         entry.Dealer, entry.Source, entry.Play));
         }
         finally { Active.Value = previous; }
-        if (entry.Dealer == entry.Source.Owner.Creature)
-            foreach (var flow in entry.Dealer.Powers.OfType<FlowOfTimePower>().ToArray())
-                await flow.AfterDelayedDamage(context);
         return results.Any(hit => hit.UnblockedDamage > 0);
     }
 

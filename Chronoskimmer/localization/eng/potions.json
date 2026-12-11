@@ -1,0 +1,8 @@
+{
+  "CHRONOSKIMMER-DELAYED_POTION.title": "Delayed Potion",
+  "CHRONOSKIMMER-DELAYED_POTION.description": "Deal {Damage} [gold]Delayed damage[/gold]. Gain {Block} [gold]Delayed Block[/gold].",
+  "CHRONOSKIMMER-BOTTLED_IDEAS.title": "Bottled Ideas",
+  "CHRONOSKIMMER-BOTTLED_IDEAS.description": "[gold]Discover[/gold] twice. Chosen cards cost 0 until played.",
+  "CHRONOSKIMMER-LIQUID_LUCK.title": "Liquid Luck",
+  "CHRONOSKIMMER-LIQUID_LUCK.description": "[gold]Scry[/gold] 7. Randomly play one of the discarded cards for free."
+}

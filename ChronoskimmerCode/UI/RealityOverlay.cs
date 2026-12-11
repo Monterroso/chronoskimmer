@@ -4,7 +4,6 @@ using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
-using MegaCrit.Sts2.addons.mega_text;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -27,14 +26,13 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                            + texture(glow_mask, UV - vec2(0.0, spread.y)).r;
                 vec3 emphasized = max(original, vec3(gray)) * (1.0 + inside * 0.35);
                 vec3 result = mix(vec3(gray * 0.57), emphasized, smoothstep(0.0, 0.44, inside));
-                result += vec3(1.0, 0.77, 0.28) * glow * 0.09;
+                result += vec3(1.0, 0.33, 1.0) * glow * 0.09;
                 COLOR = vec4(result, 1.0);
             }
             """
     };
 
     private readonly TaskCompletionSource<List<int>> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly List<(int Index, Control Anchor, bool Fallback)> _anchors = [];
     private List<int> _result = [];
     private Rect2[] _bounds = [];
     private Rect2I[] _maskRects = [];
@@ -56,32 +54,11 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Stop;
+        MouseFilter = MouseFilterEnum.Ignore;
         _material = new ShaderMaterial { Shader = Grayscale };
         var shade = new ColorRect { MouseFilter = MouseFilterEnum.Ignore, Material = _material };
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        for (int index = 0; index < Targets.Count; index++)
-        {
-            var target = Targets[index];
-            if (!target.CanDecrease && !target.CanIncrease) continue;
-            if (target.Anchor is { } anchor && GodotObject.IsInstanceValid(anchor) && anchor.IsVisibleInTree()
-                && _anchors.All(item => item.Anchor != anchor))
-            {
-                _anchors.Add((index, anchor, false));
-                continue;
-            }
-
-            // Some rules have no numeral on the combat HUD, such as zero Block.
-            var label = new MegaLabel { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-            label.AddThemeColorOverride("font_color", Colors.Gold);
-            label.AddThemeColorOverride("font_outline_color", Colors.Black);
-            label.AddThemeConstantOverride("outline_size", 4);
-            AddChild(label);
-            label.SetTextAutoSize($"{target.Label}  {target.Value}");
-            _anchors.Add((index, label, true));
-        }
-
         _bounds = new Rect2[Targets.Count];
         _maskRects = new Rect2I[Targets.Count];
         _back = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("ui/back_button")).Instantiate<NBackButton>();
@@ -105,20 +82,18 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             _material.SetShaderParameter("glow_mask", _maskTexture);
         }
 
-        // Put targets without native numerals in unused space at the right edge.
-        float fallbackY = 95;
-        foreach (var (index, anchor, fallback) in _anchors)
+        for (int index = 0; index < Targets.Count; index++)
         {
+            var target = Targets[index];
             Rect2 bounds = default;
-            if (GodotObject.IsInstanceValid(anchor) && anchor.IsVisibleInTree())
+            if (target.CanDecrease || target.CanIncrease)
             {
-                if (fallback)
-                {
-                    anchor.Size = anchor.GetCombinedMinimumSize();
-                    anchor.Position = new Vector2(Math.Max(10, Size.X - anchor.Size.X - 22), fallbackY);
-                    fallbackY += anchor.Size.Y + 7;
-                }
-                bounds = new Rect2(anchor.GlobalPosition - GlobalPosition, anchor.GetGlobalRect().Size).Grow(5);
+                var anchor = target.Anchor;
+                var global = target.Bounds?.Invoke()
+                    ?? (anchor is not null && GodotObject.IsInstanceValid(anchor) && anchor.IsVisibleInTree()
+                        ? anchor.GetGlobalRect() : (Rect2?)null);
+                if (global is { } globalRect && globalRect.HasArea())
+                    bounds = new Rect2(globalRect.Position - GlobalPosition, globalRect.Size).Grow(3);
             }
 
             _bounds[index] = bounds;
@@ -145,7 +120,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     {
         int closest = -1;
         float distance = float.MaxValue;
-        foreach (var (index, _, _) in _anchors)
+        for (int index = 0; index < _bounds.Length; index++)
         {
             var bounds = _bounds[index];
             if (!bounds.HasArea() || !bounds.Grow(13).HasPoint(mouse)) continue;
@@ -157,29 +132,35 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         return closest;
     }
 
-    public override void _GuiInput(InputEvent input)
+    public override void _Input(InputEvent input)
     {
-        if (input is not InputEventMouseButton { Pressed: true } button) return;
+        if (!IsVisibleInTree() || input is not InputEventMouseButton button) return;
+        var pointer = GetGlobalMousePosition();
+        if (button.ButtonIndex != MouseButton.Left && button.ButtonIndex != MouseButton.Right) return;
+        if (button.ButtonIndex == MouseButton.Left && (Contains(_back) || Contains(_increase) || Contains(_decrease)))
+            return;
+        GetViewport().SetInputAsHandled();
+        if (!button.Pressed) return;
         if (button.ButtonIndex == MouseButton.Right)
         {
             _selected = -1;
             PositionArrows();
-            AcceptEvent();
+            return;
         }
-        else if (button.ButtonIndex == MouseButton.Left)
+
+        int target = FindTarget(GetLocalMousePosition());
+        if (target < 0) return;
+        _selected = target;
+        if (_increase is null)
         {
-            int target = FindTarget(GetLocalMousePosition());
-            if (target < 0) return;
-            _selected = target;
-            if (_increase is null)
-            {
-                using var arrows = new NativeArrows();
-                _increase = arrows.Add(this, forward: true, "Increase by 1", () => Finish(_selected * 2 + 1));
-                _decrease = arrows.Add(this, forward: false, "Decrease by 1", () => Finish(_selected * 2));
-            }
-            PositionArrows();
-            AcceptEvent();
+            using var arrows = new NativeArrows();
+            _increase = arrows.Add(this, forward: true, "Increase by 1", () => Finish(_selected * 2 + 1));
+            _decrease = arrows.Add(this, forward: false, "Decrease by 1", () => Finish(_selected * 2));
         }
+        PositionArrows();
+
+        bool Contains(Control? control)
+            => control is not null && control.IsVisibleInTree() && control.GetGlobalRect().HasPoint(pointer);
     }
 
     private void PositionArrows()

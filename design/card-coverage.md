@@ -27,7 +27,7 @@ The following models are registered for this playtest build.
 | Courage | Source |
 | Expect Pain | Source |
 | Slow Time | Source |
-| Improvised Weapon | Source |
+| Temporal Weapon | Source |
 | Stunning Blow | Source |
 | Weave | Source |
 | Follow-up | Source |
@@ -36,7 +36,7 @@ The following models are registered for this playtest build.
 | Adaptive Riposte | Source |
 | Stolen Future | Source |
 | Toll of Time | Source |
-| Foreign Influence | Source |
+| Glimpse Chaos | Source |
 | Premonition | Source |
 | The Long Game | Source |
 | Nirvana | Source |
@@ -56,11 +56,11 @@ The following models are registered for this playtest build.
 | Slow Down! | Source |
 | Contingency Plan | Source |
 | Premeditated Murder | Source |
-| Flow of Time | Source |
+| Momentary Insight | Source |
 | Foresee Calamity | Source |
 | All In Their Heads | Source |
 | Forget | Source |
-| Epiphany | Source |
+| Inspiration | Source |
 | Now and Then | Source |
 | Self-Improvement | Source |
 | Time Walk | Source |
@@ -74,18 +74,18 @@ The following models are registered for this playtest build.
 | Omniscience | Source |
 | Master Reality | Source |
 | Delayed Gratification | Source |
-| Cheat Death | Source |
+| Epiphany | Source |
 | Conjure Blade | Source |
 | Establishment | Source |
-| Multiple Timelines | Source |
+| Crossing Timelines | Source |
 | Keepsake | Source |
 | Rewind | Source |
 | Wanderlust | Source |
 | Stuck on Replay | Source |
 | Double Time | Source |
-| Déjà Vu Strike | Source |
-| Blasphemous Divinity | Source |
-| Temporal Research | Source |
+| Déjà vu Strike | Source |
+| End of Times | Source |
+| Chronology | Source |
 | Impending Doom | Source |
 | Lessons of the Past | Source |
 | Shape Reality | Source |

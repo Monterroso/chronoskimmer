@@ -40,13 +40,20 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     private DynamicVar CreateDisplayValue(int number, int value)
     {
-        string name = $"Value{number}";
+        string name = DisplayVariableName(number);
         if (number == DamageDisplayValue) return new DamageVar(name, value, ValueProp.Move);
         if (number == DelayedDamageDisplayValue)
             return new DelayedDamageVar(name, value, Type == CardType.Attack ? ValueProp.Move : ValueProp.Unpowered);
         if (number == BlockDisplayValue || number == DelayedBlockDisplayValue)
             return new BlockVar(name, value, ValueProp.Move);
         return new IntVar(name, value);
+    }
+
+    private string DisplayVariableName(int number)
+    {
+        if (number == BlockDisplayValue) return "Block";
+        if (number == DelayedBlockDisplayValue) return "DelayedBlock";
+        return $"Value{number}";
     }
 
     protected virtual int CostUpgrade => 0;
@@ -57,7 +64,7 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     {
         var values = DisplayValues;
         for (int i = 0; i < values.Length; i++)
-            DynamicVars[$"Value{i + 1}"].UpgradeValueBy(values[i].Upgraded - values[i].Basic);
+            DynamicVars[DisplayVariableName(i + 1)].UpgradeValueBy(values[i].Upgraded - values[i].Basic);
         if (CostUpgrade != 0) EnergyCost.UpgradeBy(CostUpgrade);
         foreach (var keyword in RemoveOnUpgrade) RemoveKeyword(keyword);
         foreach (var keyword in AddOnUpgrade) AddKeyword(keyword);

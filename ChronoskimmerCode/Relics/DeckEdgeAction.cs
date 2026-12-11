@@ -1,69 +1,111 @@
-using Chronoskimmer.ChronoskimmerCode.Cards;
+using System.Reflection;
+using System.Reflection.Emit;
+using Chronoskimmer.ChronoskimmerCode.UI;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.GameActions;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 
 namespace Chronoskimmer.ChronoskimmerCode.Relics;
 
-[HarmonyPatch(typeof(PlayCardAction), "ExecuteAction")]
 internal static class DeckEdgeAction
 {
-    // Use a registered card ID for each edge so the request travels through the native queue.
-    // A real play with one of these cards keeps its own ID and follows the normal path.
-    private static ModelId[] Markers()
-        => [ModelDb.Card<Patience>().Id, ModelDb.Card<Expunger>().Id, ModelDb.Card<StrikeIronclad>().Id];
+    // The native action packet has no origin field. Only requests whose registered
+    // model ID differs from the actual combat card are interpreted as deck plays.
+    private static readonly string[] MarkerEntries =
+        ["CHRONOSKIMMER-PATIENCE", "CHRONOSKIMMER-EXPUNGER", "STRIKE_IRONCLAD"];
 
-    internal static void Request(CardModel card, bool bottom, Creature? target)
+    private static IEnumerable<ModelId> Markers(CardModel card) => MarkerEntries
+        .Where(entry => entry != card.Id.Entry).Select(entry => new ModelId(card.Id.Category, entry));
+
+    internal static PlayCardAction Create(CardModel card, Creature? target)
+        => DrawPileCardPlay.TryGetActiveEdge(card, out bool bottom)
+            ? new PlayCardAction(card.Owner, NetCombatCard.FromModel(card), Markers(card).ElementAt(bottom ? 1 : 0), target?.CombatId)
+            : new PlayCardAction(card, target);
+
+    private static bool IsMarked(PlayCardAction action, CardModel? card)
+        => MarkerEntries.Contains(action.CardModelId.Entry) && card?.Id != action.CardModelId;
+
+    private static DrawPileRelic? Validate(PlayCardAction action, CardModel card)
     {
-        var markers = Markers().Where(id => id != card.Id).ToArray();
-        RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(
-            new PlayCardAction(card.Owner, NetCombatCard.FromModel(card), markers[bottom ? 1 : 0], target?.CombatId));
+        if (card.Owner != action.Player || card.Pile?.Type != PileType.Draw || card.Owner.Creature.IsDead)
+            return null;
+        var relic = card.Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
+        int edge = Array.IndexOf(Markers(card).Take(2).ToArray(), action.CardModelId);
+        return edge >= 0 && relic?.CanPlayEdge(card, bottom: edge == 1) == true ? relic : null;
     }
 
-    private static bool Prefix(PlayCardAction __instance, ref Task __result)
+    private static PileType ResolveActionPile(CardPile pile, PlayCardAction action)
     {
-        var id = __instance.CardModelId;
-        var markers = Markers();
-        if (!markers.Contains(id)) return true;
-        var card = __instance.NetCombatCard.ToCardModelOrNull();
-        if (card is not null && card.Id == id) return true;
-        int edge = card is null ? -1 : Array.IndexOf(markers.Where(marker => marker != card.Id).ToArray(), id);
-        __result = card is not null && edge is 0 or 1
-            ? Execute(__instance, card, bottom: edge == 1) : Task.CompletedTask;
-        return false;
+        var card = action.NetCombatCard.ToCardModelOrNull();
+        if (!IsMarked(action, card)) return pile.Type;
+        return card is not null && Validate(action, card) is not null ? PileType.Hand : PileType.None;
     }
 
-    private static async Task Execute(PlayCardAction action, CardModel card, bool bottom)
+    private static Task<(int, int)> SpendResources(CardModel card, PlayCardAction action)
     {
-        var player = action.Player;
-        if (card.Owner != player || player.Creature.CombatState is not { } combat) return;
-        var target = await combat.GetCreatureAsync(action.TargetId, 10);
-        if (combat.CurrentSide != CombatSide.Player
-            || player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic
-            || !relic.CanPlayEdge(card, bottom) || !card.CanPlayTargeting(target))
-            return;
-
-        relic.SpendEdgePlay();
-        var (energy, stars) = await card.SpendResources();
-        await card.OnPlayWrapper(new GameActionPlayerChoiceContext(action), target, isAutoPlay: false,
-            new ResourceInfo { EnergySpent = energy, EnergyValue = energy, StarsSpent = stars, StarValue = stars });
+        if (IsMarked(action, card)) Validate(action, card)!.SpendEdgePlay();
+        return card.SpendResources();
     }
 
-    // Draw-pile cards enter the native play container from the pile during manual play.
-    // The hand queue only has holders for cards that are already in hand.
+    [HarmonyPatch(typeof(CardModel), "EnqueueManualPlay")]
+    private static class NativeManualPlay
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var play = AccessTools.Constructor(typeof(PlayCardAction), [typeof(CardModel), typeof(Creature)]);
+            return instructions.Select(instruction =>
+            {
+                if (instruction.opcode != OpCodes.Newobj || !Equals(instruction.operand, play)) return instruction;
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = AccessTools.DeclaredMethod(typeof(DeckEdgeAction), nameof(Create));
+                return instruction;
+            });
+        }
+    }
+
+    [HarmonyPatch]
+    private static class NativeExecution
+    {
+        private static MethodBase TargetMethod()
+            => AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(PlayCardAction), "ExecuteAction"));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var action = AccessTools.Field(__originalMethod.DeclaringType, "<>4__this");
+            var pileType = AccessTools.PropertyGetter(typeof(CardPile), nameof(CardPile.Type));
+            var spend = AccessTools.DeclaredMethod(typeof(CardModel), nameof(CardModel.SpendResources));
+            foreach (var instruction in instructions)
+            {
+                var helper = instruction.Calls(pileType) ? nameof(ResolveActionPile)
+                    : instruction.Calls(spend) ? nameof(SpendResources) : null;
+                if (helper is null)
+                {
+                    yield return instruction;
+                    continue;
+                }
+
+                var loadAction = new CodeInstruction(OpCodes.Ldarg_0);
+                loadAction.labels.AddRange(instruction.labels);
+                loadAction.blocks.AddRange(instruction.blocks);
+                instruction.labels.Clear();
+                instruction.blocks.Clear();
+                yield return loadAction;
+                yield return new CodeInstruction(OpCodes.Ldfld, action);
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = AccessTools.DeclaredMethod(typeof(DeckEdgeAction), helper);
+                yield return instruction;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(NCardPlayQueue), "OnActionEnqueued")]
     private static class SkipHandQueueForEdge
     {
         private static bool Prefix(GameAction action)
-            => action is not PlayCardAction play || !Markers().Contains(play.CardModelId)
-                || play.NetCombatCard.ToCardModelOrNull()?.Id == play.CardModelId;
+            => action is not PlayCardAction play || !IsMarked(play, play.NetCombatCard.ToCardModelOrNull());
     }
 }

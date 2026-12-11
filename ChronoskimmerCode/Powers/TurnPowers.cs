@@ -23,18 +23,31 @@ public abstract class ChronoskimmerBuff : ChronoskimmerPower
 
 [CustomID("CHRONOSKIMMER-CURIOSITY_POWER")]
 public sealed class CuriosityPower : ChronoskimmerBuff;
-[CustomID("CHRONOSKIMMER-MULTIPLE_TIMELINES_POWER")]
-public sealed class MultipleTimelinesPower : ChronoskimmerBuff;
+[CustomID("CHRONOSKIMMER-CROSSING_TIMELINES_POWER")]
+public sealed class CrossingTimelinesPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER")]
 public sealed class InstantGratificationPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-TIME_LOOP_POWER")]
 public sealed class TimeLoopPower : ChronoskimmerBuff;
 
-[CustomID("CHRONOSKIMMER-FLOW_OF_TIME_POWER")]
-public sealed class FlowOfTimePower : ChronoskimmerBuff
+[CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER")]
+public sealed class MomentaryInsightPower : ChronoskimmerBuff, IAfterScryed
 {
-    internal Task AfterDelayedDamage(PlayerChoiceContext context)
-        => Owner.Player is { } player ? CardPileCmd.Draw(context, Amount, player) : Task.CompletedTask;
+    private bool _drew;
+
+    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    {
+        if (player.Creature == Owner) _drew = false;
+        return Task.CompletedTask;
+    }
+
+    public async Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
+        List<CardModel> seen, List<CardModel> discarded)
+    {
+        if (player.Creature != Owner || _drew) return;
+        _drew = true;
+        await CardPileCmd.Draw(context, Amount, player);
+    }
 }
 
 [CustomID("CHRONOSKIMMER-NIRVANA_POWER")]

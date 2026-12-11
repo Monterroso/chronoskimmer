@@ -160,35 +160,6 @@ public sealed class AllInTheirHeadsPower : ChronoskimmerBuff
     }
 }
 
-[CustomID("CHRONOSKIMMER-CHEAT_DEATH_POWER")]
-public sealed class CheatDeathPower : ChronoskimmerBuff
-{
-    private bool _triggered;
-    private bool _expired;
-    private int _turnEndsRemaining;
-
-    public override bool ShouldDie(Creature creature) => creature != Owner || _expired;
-
-    public override Task AfterPreventingDeath(Creature creature)
-    {
-        if (creature != Owner || _triggered) return Task.CompletedTask;
-        _triggered = true;
-        _turnEndsRemaining = Owner.CombatState?.CurrentSide == Owner.Side ? 2 : 1;
-        return CreatureCmd.SetCurrentHp(Owner, 1);
-    }
-
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
-        => target == Owner && _triggered && !_expired ? 0 : amount;
-
-    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (!_triggered || _expired || side != Owner.Side || --_turnEndsRemaining > 0) return;
-        _expired = true;
-        await CreatureCmd.Kill(Owner, force: true);
-    }
-}
-
 [CustomID("CHRONOSKIMMER-REALITY_ENERGY_POWER")]
 public sealed class RealityEnergyPower : ChronoskimmerBuff
 {

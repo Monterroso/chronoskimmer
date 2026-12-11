@@ -3,7 +3,6 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
@@ -23,21 +22,22 @@ internal static partial class ScrySelection
     private static readonly AccessTools.FieldRef<NCardGrid, List<CardModel>> HighlightedCards =
         AccessTools.FieldRefAccess<NCardGrid, List<CardModel>>("_highlightedCards");
 
-    public static async Task<List<int>> Show(IReadOnlyList<CardModel> current, IReadOnlyList<CardModel> known,
+    internal static async Task<List<int>> Show(IReadOnlyList<CardModel> current, IReadOnlyList<CardModel> known,
         IReadOnlyList<CardModel> unknown)
     {
         if (NOverlayStack.Instance is not { } overlays || current.Count == 0) return [];
         var prefs = new CardSelectorPrefs(Text("prompt"), 0, current.Count) { RequireManualConfirmation = true };
-        var screen = NSimpleCardSelectScreen.Create(current, prefs);
         var order = current.Reverse().ToList();
+        var screen = NSimpleCardSelectScreen.Create(order, prefs);
         overlays.Push(screen);
-        AddSections(screen, order, known, unknown);
 
+        var layout = new DeckSections { Screen = screen, Order = order, Known = known, Unknown = unknown };
+        screen.AddChild(layout);
         try
         {
             var discarded = (await screen.CardsSelected()).ToHashSet();
-            var originalPositions = current.Select((card, index) => (card, index)).ToDictionary(p => p.card, p => p.index);
-            return order.AsEnumerable().Reverse().Select(card => originalPositions[card] * 2 + (discarded.Contains(card) ? 1 : 0)).ToList();
+            return order.AsEnumerable().Reverse().Select(card =>
+                IndexOf(current, card) * 2 + (discarded.Contains(card) ? 1 : 0)).ToList();
         }
         catch (OperationCanceledException)
         {
@@ -45,134 +45,188 @@ internal static partial class ScrySelection
         }
     }
 
+    private static int IndexOf(IReadOnlyList<CardModel> cards, CardModel card)
+    {
+        for (int i = 0; i < cards.Count; i++)
+            if (cards[i] == card) return i;
+        return -1;
+    }
+
     private static LocString Text(string key) => new("static_hover_tips", $"CHRONOSKIMMER-SCRY.{key}");
 
-    private static void AddSections(NSimpleCardSelectScreen screen, List<CardModel> order,
-        IReadOnlyList<CardModel> known, IReadOnlyList<CardModel> unknown)
+    private sealed partial class DeckSections : Control
     {
-        var deckView = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("screens/deck_view_screen")).Instantiate<Control>();
-        var bar = deckView.GetNode<Control>("%SortingBg");
-        var gridScene = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("cards/card_grid"));
-        var scry = screen.GetNode<NCardGrid>("%CardGrid");
-        var peek = screen.GetNode<NPeekButton>("%PeekButton");
-        int rows = known.Count > 0 ? 3 : 2;
-        Configure(scry, "order", 0, order);
-        if (known.Count > 0) Configure(gridScene.Instantiate<NCardGrid>(), "known", 1, known);
-        Configure(gridScene.Instantiate<NCardGrid>(), "unknown", rows - 1, unknown);
-        deckView.Free();
-        screen.AddChild(new DragCards { Grid = scry, Order = order });
+        private readonly List<(NCardGrid Grid, IReadOnlyList<CardModel> Cards)> _sections = [];
+        private readonly HashSet<ulong> _wiredHolders = [];
+        private NCardGrid _scry = null!;
+        private ScrollContainer _scroll = null!;
+        private VBoxContainer _sectionsContainer = null!;
+        private NGridCardHolder? _pressed;
+        private Vector2 _pressPosition;
+        private Vector2 _grabOffset;
+        private Vector2[] _slots = [];
+        private NGridCardHolder[] _holders = [];
+        private int _from = -1;
+        private int _destination = -1;
+        private bool _dragging;
 
-        void Configure(NCardGrid grid, string title, int row, IReadOnlyList<CardModel> cards)
+        internal NSimpleCardSelectScreen Screen { get; init; } = null!;
+        internal List<CardModel> Order { get; init; } = [];
+        internal IReadOnlyList<CardModel> Known { get; init; } = [];
+        internal IReadOnlyList<CardModel> Unknown { get; init; } = [];
+
+        public override void _Ready()
         {
-            const float reservedTop = 38;
-            const float reservedBottom = 138;
-            const float headingHeight = 33;
-            float topAnchor = (float)row / rows, bottomAnchor = (float)(row + 1) / rows;
-            float top = Mathf.Lerp(reservedTop, -reservedBottom, topAnchor);
-            float bottom = Mathf.Lerp(reservedTop, -reservedBottom, bottomAnchor);
+            SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            MouseFilter = MouseFilterEnum.Ignore;
+            _scry = Screen.GetNode<NCardGrid>("%CardGrid");
+            _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            AddChild(_scroll);
+            _scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            _scroll.OffsetLeft = 170;
+            _scroll.OffsetRight = -170;
+            _scroll.OffsetTop = 78;
+            _scroll.OffsetBottom = -150;
+            _sectionsContainer = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _scroll.AddChild(_sectionsContainer);
 
-            var slot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-            screen.AddChild(slot);
-            slot.SetAnchorAndOffset(Side.Left, 0, 48);
-            slot.SetAnchorAndOffset(Side.Right, 1, -48);
-            slot.SetAnchorAndOffset(Side.Top, topAnchor, top + headingHeight);
-            slot.SetAnchorAndOffset(Side.Bottom, bottomAnchor, bottom);
-            if (grid != scry) screen.AddChild(grid);
-            const float gridScale = 0.71f;
-            grid.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
-            grid.YOffset = -76;
-            grid.ClipContents = true;
-            grid.Scale = Vector2.One * gridScale;
-            slot.Resized += FitGrid;
-            FitGrid();
-            Callable.From(() => { if (grid.IsInsideTree()) SetCards(grid, cards); }).CallDeferred();
+            var deck = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("screens/deck_view_screen")).Instantiate<Control>();
+            var nativeHeading = deck.GetNode<Control>("%SortingBg");
+            var gridScene = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("cards/card_grid"));
+            AddSection(_scry, "order", Order, nativeHeading);
+            if (Known.Count > 0) AddSection(gridScene.Instantiate<NCardGrid>(), "known", Known, nativeHeading);
+            AddSection(gridScene.Instantiate<NCardGrid>(), "unknown", Unknown, nativeHeading);
+            deck.Free();
+            Screen.GetNode<NPeekButton>("%PeekButton").AddTargets(this);
+            _sectionsContainer.Resized += ResizeSections;
+            Callable.From(ResizeSections).CallDeferred();
+        }
 
-            var heading = (Control)bar.Duplicate();
-            screen.AddChild(heading);
-            heading.SetAnchorAndOffset(Side.Left, 0, 48);
-            heading.SetAnchorAndOffset(Side.Right, 1, -48);
-            heading.SetAnchorAndOffset(Side.Top, topAnchor, top);
-            heading.SetAnchorAndOffset(Side.Bottom, topAnchor, top + headingHeight);
-            heading.Material = order[0].Owner.Character.CardPool.FrameMaterial;
-            heading.MouseFilter = Control.MouseFilterEnum.Ignore;
+        private void AddSection(NCardGrid grid, string title, IReadOnlyList<CardModel> cards, Control nativeHeading)
+        {
+            var heading = (Control)nativeHeading.Duplicate();
+            _sectionsContainer.AddChild(heading);
+            heading.CustomMinimumSize = new Vector2(0, 45);
+            heading.Material = Order[0].Owner.Character.CardPool.FrameMaterial;
+            heading.MouseFilter = MouseFilterEnum.Ignore;
             var label = new MegaLabel { HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+                VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
             heading.AddChild(label);
-            label.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            label.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             label.SetTextAutoSize(Text(title).GetFormattedText());
-            if (grid != scry)
+
+            if (grid == _scry) grid.Reparent(_sectionsContainer, false);
+            else _sectionsContainer.AddChild(grid);
+            grid.YOffset = -72;
+            grid.SetCanScroll(false);
+            grid.MouseFilter = MouseFilterEnum.Pass;
+            _sections.Add((grid, cards));
+            if (grid != _scry)
             {
                 grid.HolderPressed += Inspect;
                 grid.HolderAltPressed += Inspect;
-            }
-            peek.AddTargets(heading);
-            if (grid != scry) peek.AddTargets(grid);
-
-            void FitGrid()
-            {
-                grid.Position = slot.Position;
-                grid.Size = slot.Size / gridScale;
             }
 
             void Inspect(NCardHolder holder)
             {
                 if (holder.CardModel is not { } card || NGame.Instance is not { } game) return;
-                var sorted = grid.SortedCards.ToList();
-                int index = sorted.IndexOf(card);
-                if (index >= 0) game.GetInspectCardScreen().Open(sorted, index, grid.IsShowingUpgrades);
+                int index = IndexOf(grid.SortedCards, card);
+                if (index >= 0) game.GetInspectCardScreen().Open(grid.SortedCards.ToList(), index, grid.IsShowingUpgrades);
             }
         }
-    }
 
-    private static void SetCards(NCardGrid grid, IReadOnlyList<CardModel> cards)
-        => grid.SetCards(cards, PileType.Draw, [SortingOrders.Ascending]);
+        private float _laidOutWidth;
+        private void ResizeSections()
+        {
+            float width = _sectionsContainer.Size.X;
+            if (width < NCard.defaultSize.X || Mathf.IsEqualApprox(width, _laidOutWidth)) return;
+            _laidOutWidth = width;
+            FinishDrag(commit: false);
+            var cardSize = NCard.defaultSize * NCardHolder.smallScale;
+            int columns = Math.Max(1, (int)((width + 40) / (cardSize.X + 40)));
+            foreach (var (grid, cards) in _sections)
+            {
+                int rows = (cards.Count + columns - 1) / columns;
+                grid.CustomMinimumSize = new Vector2(0, rows * (cardSize.Y + 40));
+                grid.Size = new Vector2(width, grid.CustomMinimumSize.Y);
+                SetCards(grid, cards);
+            }
+        }
 
-    private sealed partial class DragCards : Node
-    {
-        private readonly HashSet<ulong> _holders = [];
-        internal NCardGrid Grid { get; init; } = null!;
-        internal List<CardModel> Order { get; init; } = [];
+        private static void SetCards(NCardGrid grid, IReadOnlyList<CardModel> cards)
+            => grid.SetCards(cards, PileType.Draw, [SortingOrders.Ascending]);
 
         public override void _Process(double delta)
         {
-            if (!Grid.IsVisibleInTree()) return;
-            foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
+            if (!IsVisibleInTree()) return;
+            foreach (var holder in _scry.CurrentlyDisplayedCardHolders)
             {
-                if (!_holders.Add(holder.GetInstanceId())) continue;
-                if (HighlightedCards(Grid).Contains(holder.CardModel)) holder.CardNode?.CardHighlight.AnimShow();
-                holder.Hitbox.SetDragForwarding(
-                    Callable.From<Vector2, Variant>(_ => Begin(holder)),
-                    Callable.From<Vector2, Variant, bool>((_, source) => CanDrop(holder, source)),
-                    Callable.From<Vector2, Variant>((_, source) => Drop(holder, source)));
+                if (!_wiredHolders.Add(holder.GetInstanceId())) continue;
+                if (HighlightedCards(_scry).Contains(holder.CardModel)) holder.CardNode?.CardHighlight.AnimShow();
+                holder.Hitbox.MousePressed += input =>
+                {
+                    if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+                    _pressed = holder;
+                    _pressPosition = GetGlobalMousePosition();
+                    _grabOffset = holder.GlobalPosition - _pressPosition;
+                };
+            }
+
+            if (!_dragging || _pressed is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
+            var pointer = GetGlobalMousePosition();
+            dragged.GlobalPosition = pointer + _grabOffset;
+            var gridSpace = _holders[0].GetParent<Control>().GetGlobalTransformWithCanvas().AffineInverse() * pointer;
+            _destination = Enumerable.Range(0, _slots.Length).MinBy(i => _slots[i].DistanceSquaredTo(gridSpace));
+            for (int i = 0; i < _holders.Length; i++)
+            {
+                if (i == _from) continue;
+                int slot = i > _from && i <= _destination ? i - 1 : i < _from && i >= _destination ? i + 1 : i;
+                _holders[i].Position = _holders[i].Position.Lerp(_slots[slot], Math.Min(1, (float)delta * 20));
             }
         }
 
-        private Variant Begin(NGridCardHolder holder)
+        public override void _Input(InputEvent input)
         {
-            if (holder.CardModel is not { } card || CombatCardPreview.Create(card) is not { } visual) return default;
-            var ghost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-            ghost.AddChild(visual);
-            visual.Scale = holder.Scale;
-            visual.Ready += () => visual.UpdateVisuals(PileType.Draw, CardPreviewMode.Normal);
-            holder.Hitbox.SetDragPreview(ghost);
-            return Order.IndexOf(card);
+            if (_pressed is not { } holder || !GodotObject.IsInstanceValid(holder) || !IsVisibleInTree()) return;
+            if (!_dragging && input is InputEventMouseMotion && _pressPosition.DistanceSquaredTo(GetGlobalMousePosition()) >= 100)
+            {
+                _holders = Order.Select(card => _scry.GetCardHolder(card)).OfType<NGridCardHolder>().ToArray();
+                _from = Array.IndexOf(_holders, holder);
+                if (_from < 0 || _holders.Length != Order.Count) return;
+                _slots = _holders.Select(card => card.Position).ToArray();
+                _destination = _from;
+                _dragging = true;
+                holder.Hitbox.SetEnabled(false);
+                holder.ZIndex = 100;
+                GetViewport().SetInputAsHandled();
+            }
+            else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+            {
+                bool handled = _dragging;
+                FinishDrag(_scroll.GetGlobalRect().HasPoint(GetGlobalMousePosition()));
+                if (handled) GetViewport().SetInputAsHandled();
+            }
         }
 
-        private bool CanDrop(NGridCardHolder holder, Variant source)
-            => source.VariantType == Variant.Type.Int && source.AsInt32() >= 0
-                && source.AsInt32() < Order.Count && Order[source.AsInt32()] != holder.CardModel;
-
-        private void Drop(NGridCardHolder holder, Variant source)
+        private void FinishDrag(bool commit)
         {
-            if (holder.CardModel is not { } target || !CanDrop(holder, source)) return;
-            int from = source.AsInt32();
-            int to = Order.IndexOf(target);
-            if (to < 0) return;
-            var card = Order[from];
-            Order.RemoveAt(from);
-            Order.Insert(to, card);
-            SetCards(Grid, Order);
-            Grid.SetScrollPosition(0);
+            _pressed = null;
+            if (!_dragging) return;
+            _dragging = false;
+
+            for (int i = 0; i < _holders.Length; i++)
+                if (GodotObject.IsInstanceValid(_holders[i])) _holders[i].Position = _slots[i];
+            if (GodotObject.IsInstanceValid(_holders[_from]))
+            {
+                _holders[_from].ZIndex = 0;
+                _holders[_from].Hitbox.SetEnabled(true);
+            }
+
+            if (!commit || _destination == _from) return;
+            var moved = Order[_from];
+            Order.RemoveAt(_from);
+            Order.Insert(_destination, moved);
+            SetCards(_scry, Order);
         }
     }
 }

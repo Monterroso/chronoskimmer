@@ -136,7 +136,7 @@ internal static class CombatReadouts
                 view.Rows.AddChild(row);
                 view.Attacks.Add(entry, row);
                 AttackRows.AddOrUpdate(entry, row);
-                row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, HoverTipFactory.FromCard(entry.Source), HoverTipAlignment.Right);
+                row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, entry.Source is { } source ? HoverTipFactory.FromCard(source) : HoverTipFactory.FromPotion(entry.Potion!), HoverTipAlignment.Right);
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
             string key = string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
@@ -159,7 +159,7 @@ internal static class CombatReadouts
                     last.Add(hit);
                 else groups.Add([hit]);
             }
-            var color = entry.Source.Owner.Character.MapDrawingColor;
+            var color = entry.Owner.Character.MapDrawingColor;
             var shared = groups.Count > 1 && groups[0][0].Modifiers.Count > 0
                 ? groups[0][0].Modifiers.Where(m => groups.All(g => g[0].Modifiers.Any(x => ModifierKey(x) == ModifierKey(m)))).ToArray()
                 : [];
