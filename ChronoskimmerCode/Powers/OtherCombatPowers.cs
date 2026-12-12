@@ -1,3 +1,7 @@
+using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Chronoskimmer.ChronoskimmerCode.Cards;
 using BaseLib.Utils.Attributes;
 using BaseLib.Hooks;
@@ -109,10 +113,48 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-CONTINGENCY_PLAN_POWER")]
 public sealed class ContingencyPlanPower : ChronoskimmerBuff
 {
-    internal int StartingHp { get; set; }
+    private int _startingHp;
+    private int CurrentRecovery => Math.Clamp(_startingHp - Owner.CurrentHp, 0, Amount);
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Recovery", 0)];
+
+    internal void SetStartingHp(int value)
+    {
+        _startingHp = value;
+        UpdateRecovery();
+    }
+
+    private void UpdateRecovery()
+    {
+        DynamicVars["Recovery"].BaseValue = CurrentRecovery;
+        InvokeDisplayAmountChanged();
+    }
+
+    public override Task AfterCurrentHpChanged(Creature creature, decimal delta)
+    {
+        if (creature == Owner) UpdateRecovery();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+    {
+        if (power == this) UpdateRecovery();
+        return Task.CompletedTask;
+    }
+
+    [HarmonyPatch(typeof(NPower), "RefreshAmount")]
+    private static class ShowRecovery
+    {
+        private static void Postfix(NPower __instance)
+        {
+            if (__instance.Model is ContingencyPlanPower plan
+                && __instance.GetNodeOrNull<MegaLabel>("%AmountLabel") is { } label)
+                label.SetTextAutoSize($"{plan.CurrentRecovery}/{plan.Amount}");
+        }
+    }
 
     public override Task AfterCombatVictory(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
-        => CreatureCmd.Heal(Owner, Math.Clamp(StartingHp - Owner.CurrentHp, 0, Amount));
+        => CurrentRecovery > 0 ? CreatureCmd.Heal(Owner, CurrentRecovery) : Task.CompletedTask;
 }
 
 [CustomID("CHRONOSKIMMER-DEJAVU_POWER")]
