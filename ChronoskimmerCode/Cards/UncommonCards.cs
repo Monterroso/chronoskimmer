@@ -121,11 +121,12 @@ public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Skill, Car
 [CustomID("CHRONOSKIMMER-STOLEN_FUTURE")]
 public sealed class StolenFuture() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override int[] RealityValueIndices => [1];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 5)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Draw(context, Scale(4, 5));
+        await Draw(context, Value(1));
         await Apply<FewerCardsNextTurnPower>(context, Owner.Creature, 1);
     }
 }
@@ -156,7 +157,9 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => DiscoverySelection.Glimpse(context, Owner);
+        => DiscoverySelection.Glimpse(context, this);
+
+    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 }
 
 [CustomID("CHRONOSKIMMER-PREMONITION")]
@@ -226,11 +229,12 @@ public sealed class PerfectionTakes() : ChronoskimmerCard(2, CardType.Attack, Ca
 [CustomID("CHRONOSKIMMER-CHEAT_TIME")]
 public sealed class CheatTime() : ChronoskimmerCard(0, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override int[] RealityValueIndices => [1];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Draw(context, Scale(2, 3));
+        await Draw(context, Value(1));
         await Apply<CheatTimePower>(context, Owner.Creature, 1);
     }
 }
@@ -261,7 +265,7 @@ public sealed class EchoingStrike() : ChronoskimmerCard(2, CardType.Attack, Card
         if (play.Target is null) return;
         var target = play.Target;
         var attack = await DamageCmd.Attack(Scale(9, 12)).FromCardCompatibility(this, play).Targeting(target).Execute(context);
-        int dealt = attack.Results.SelectMany(hits => hits).Sum(hit => hit.UnblockedDamage);
+        int dealt = attack.Results.SelectMany(hits => hits).Where(hit => hit.Receiver == target).Sum(hit => hit.UnblockedDamage);
         if (!target.IsAlive || dealt <= 0) return;
         var power = await PowerCmd.Apply<EchoingDamagePower>(context, target, dealt, Owner.Creature, this);
         power?.Record(this, dealt);
@@ -287,12 +291,13 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
 [CustomID("CHRONOSKIMMER-FORESIGHT")]
 public sealed class Foresight() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override int[] RealityValueIndices => [1];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<ForesightPower>(context, Owner.Creature, Scale(3, 4));
+        await Apply<ForesightPower>(context, Owner.Creature, Value(1));
     }
 }
 
@@ -314,6 +319,7 @@ public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, 
 [CustomID("CHRONOSKIMMER-PERFECT_TIMING")]
 public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    protected override int[] RealityValueIndices => [2];
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 13), (1, 2)];
 
@@ -325,7 +331,7 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
         await Attack(context, play, Scale(10, 13));
         if (alive && !target.IsAlive)
         {
-            await PlayerCmd.GainEnergy(Scale(1, 2), Owner);
+            await PlayerCmd.GainEnergy(Value(2), Owner);
             await Draw(context, 2);
         }
     }

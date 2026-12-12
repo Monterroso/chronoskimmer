@@ -17,23 +17,14 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             shader_type canvas_item;
             uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
             uniform sampler2D glow_mask : repeat_disable, filter_linear;
-            float luminance(vec2 point) {
-                return dot(texture(screen_texture, point).rgb, vec3(0.299, 0.587, 0.114));
-            }
-            float emission(vec2 point) {
-                float mask = texture(glow_mask, point).r;
-                return smoothstep(0.36, 0.80, luminance(point)) * mask;
-            }
             void fragment() {
-                float gray = luminance(SCREEN_UV);
-                vec2 blur = SCREEN_PIXEL_SIZE * 4.0;
-                float halo = emission(SCREEN_UV) * 0.22;
-                halo += (emission(SCREEN_UV + vec2(blur.x, 0.0)) + emission(SCREEN_UV - vec2(blur.x, 0.0))
-                      + emission(SCREEN_UV + vec2(0.0, blur.y)) + emission(SCREEN_UV - vec2(0.0, blur.y))) * 0.12;
-                halo += (emission(SCREEN_UV + blur) + emission(SCREEN_UV - blur)
-                      + emission(SCREEN_UV + vec2(blur.x, -blur.y)) + emission(SCREEN_UV + vec2(-blur.x, blur.y))) * 0.075;
-                float bloom = halo * 0.86 + emission(SCREEN_UV) * 0.33;
-                COLOR = vec4(vec3(gray * 0.57) + vec3(0.48, 0.94, 1.0) * bloom, 1.0);
+                vec3 original = texture(screen_texture, SCREEN_UV).rgb;
+                float gray = dot(original, vec3(0.299, 0.587, 0.114));
+                vec2 mask = texture(glow_mask, SCREEN_UV).rg;
+                vec3 backdrop = vec3(gray * 0.57) + vec3(0.37, 0.81, 1.0) * mask.r;
+                // Sample the original glyph at its drawn coordinates, over the halo.
+                float ink = smoothstep(0.42, 0.90, max(original.r, max(original.g, original.b))) * mask.g;
+                COLOR = vec4(mix(backdrop, vec3(0.56, 0.94, 1.0), ink), 1.0);
             }
             """
     };
@@ -42,11 +33,12 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     private List<int> _result = [];
     private Rect2[] _bounds = [];
     private Rect2I[] _maskRects = [];
-    private int[] _glowStrengths = [];
+    private Vector2 _glowPointer = new(float.NaN, float.NaN);
     private Image? _mask;
     private byte[] _maskPixels = [];
     private ImageTexture? _maskTexture;
     private ShaderMaterial _material = null!;
+    private GlyphCopy _glyphCopy = null!;
     private NBackButton? _back;
     private NPeekButton? _peek;
     private NCombatPilesContainer? _peekPiles;
@@ -73,21 +65,22 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         var shade = new ColorRect { MouseFilter = MouseFilterEnum.Ignore, Material = _material, ZIndex = 191 };
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _glyphCopy = new GlyphCopy { ZIndex = 192, Targets = Targets, Bounds = () => _bounds };
+        AddChild(_glyphCopy);
         _bounds = new Rect2[Targets.Count];
         _maskRects = new Rect2I[Targets.Count];
-        _glowStrengths = new int[Targets.Count];
         _back = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("ui/back_button")).Instantiate<NBackButton>();
         AddChild(_back);
-        _back.ZIndex = 192;
+        _back.ZIndex = 193;
         _back.Released += _ => Finish();
         _peek = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("combat/peek_button")).Instantiate<NPeekButton>();
         AddChild(_peek);
-        _peek.ZIndex = 192;
+        _peek.ZIndex = 193;
         _peek.SetAnchorAndOffset(Side.Left, 0, 100);
         _peek.SetAnchorAndOffset(Side.Right, 0, 228);
         _peek.SetAnchorAndOffset(Side.Top, 0.5f, -64);
         _peek.SetAnchorAndOffset(Side.Bottom, 0.5f, 64);
-        _peek.AddTargets(shade, _back);
+        _peek.AddTargets(shade, _back, _glyphCopy);
         _peekPiles = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("combat/combat_piles_container"))
             .Instantiate<NCombatPilesContainer>();
         AddChild(_peekPiles);
@@ -136,13 +129,15 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         if (changed)
         {
             _mask?.Dispose();
-            _maskPixels = new byte[dimensions.X * dimensions.Y];
-            _mask = Image.CreateEmpty(dimensions.X, dimensions.Y, false, Image.Format.L8);
+            _maskPixels = new byte[dimensions.X * dimensions.Y * 2];
+            _mask = Image.CreateEmpty(dimensions.X, dimensions.Y, false, Image.Format.Rg8);
             _maskTexture = ImageTexture.CreateFromImage(_mask);
             _material.SetShaderParameter("glow_mask", _maskTexture);
         }
 
         var pointer = GetLocalMousePosition();
+        changed |= pointer != _glowPointer;
+        _glowPointer = pointer;
         for (int index = 0; index < Targets.Count; index++)
         {
             var target = Targets[index];
@@ -154,18 +149,15 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                     ?? (anchor is not null && GodotObject.IsInstanceValid(anchor) && anchor.IsVisibleInTree()
                         ? TextBounds(anchor) : (Rect2?)null);
                 if (global is { } globalRect && globalRect.HasArea())
-                    bounds = new Rect2(globalRect.Position - GlobalPosition, globalRect.Size).Grow(3);
+                    bounds = new Rect2(globalRect.Position - GlobalPosition, globalRect.Size);
             }
 
+            changed |= bounds != _bounds[index];
             _bounds[index] = bounds;
-            var glow = bounds.HasArea() ? bounds.Grow(11) : default;
-            var rect = new Rect2I((Vector2I)(glow.Position / 4), (Vector2I)(glow.Size / 4))
+            float radius = Radius(bounds);
+            var glow = bounds.HasArea() ? new Rect2(bounds.GetCenter() - Vector2.One * radius, Vector2.One * radius * 2) : default;
+            _maskRects[index] = new Rect2I((Vector2I)(glow.Position / 4), (Vector2I)(glow.Size / 4) + Vector2I.One)
                 .Intersection(new Rect2I(Vector2I.Zero, dimensions));
-            float distance = pointer.DistanceTo(pointer.Clamp(bounds.Position, bounds.End));
-            int strength = bounds.HasArea() ? 5 + Mathf.RoundToInt(4 * (1 - Math.Clamp(distance / 135f, 0, 1))) : 0;
-            changed |= rect != _maskRects[index] || strength != _glowStrengths[index];
-            _maskRects[index] = rect;
-            _glowStrengths[index] = strength;
         }
 
         if (changed)
@@ -176,22 +168,28 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                 var region = _maskRects[index];
                 if (!region.HasArea()) continue;
                 var core = _bounds[index];
+                var center = core.GetCenter();
+                float radius = Radius(core);
                 for (int y = region.Position.Y; y < region.End.Y; y++)
                 for (int x = region.Position.X; x < region.End.X; x++)
                 {
                     var point = new Vector2(x * 4 + 2, y * 4 + 2);
-                    float distance = point.DistanceTo(point.Clamp(core.Position, core.End));
-                    float falloff = 1 - Mathf.SmoothStep(0, 11, distance);
-                    int pixel = y * dimensions.X + x;
+                    float halo = 1 - Mathf.SmoothStep(0, radius, point.DistanceTo(center));
+                    float cursor = 1 - Mathf.SmoothStep(0, 42, point.DistanceTo(pointer));
+                    int pixel = (y * dimensions.X + x) * 2;
                     _maskPixels[pixel] = Math.Max(_maskPixels[pixel],
-                        (byte)Mathf.RoundToInt(255 * (_glowStrengths[index] / 9f) * falloff));
+                        (byte)Mathf.RoundToInt(255 * halo * (0.22f + 0.56f * cursor)));
+                    if (Targets[index].Variable is null && core.Grow(1).HasPoint(point)) _maskPixels[pixel + 1] = 255;
                 }
             }
-            _mask!.SetData(dimensions.X, dimensions.Y, false, Image.Format.L8, _maskPixels);
+            _mask!.SetData(dimensions.X, dimensions.Y, false, Image.Format.Rg8, _maskPixels);
             _maskTexture!.Update(_mask);
         }
+        _glyphCopy.QueueRedraw();
         PositionArrows();
     }
+
+    private static float Radius(Rect2 bounds) => Math.Max(bounds.Size.X, bounds.Size.Y) * 1.5f;
 
     private static Rect2 TextBounds(Control control)
     {
@@ -268,8 +266,8 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             using var arrows = new NativeArrows();
             _increase = arrows.Add(this, forward: true, "Increase by 1", () => Finish(_selected * 2 + 1));
             _decrease = arrows.Add(this, forward: false, "Decrease by 1", () => Finish(_selected * 2));
-            _increase.ZIndex = 192;
-            _decrease.ZIndex = 192;
+            _increase.ZIndex = 193;
+            _decrease.ZIndex = 193;
             MakePointerTransparent(_increase);
             MakePointerTransparent(_decrease);
         }
@@ -303,9 +301,11 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
         var bounds = _bounds[_selected];
         var mouse = GetLocalMousePosition();
-        float x = bounds.GetCenter().X - 14;
-        _increase.Position = new Vector2(x, Math.Max(0, bounds.Position.Y - 31));
-        _decrease.Position = new Vector2(x, Math.Min(Size.Y - 26, bounds.End.Y + 5));
+        float margin = bounds.Size.Y * 0.15f;
+        _increase.Position = new Vector2(bounds.GetCenter().X - _increase.Size.X / 2,
+            Math.Max(0, bounds.Position.Y - _increase.Size.Y - margin));
+        _decrease.Position = new Vector2(bounds.GetCenter().X - _decrease.Size.X / 2,
+            Math.Min(Size.Y - _decrease.Size.Y, bounds.End.Y + margin));
         bool near = Targets[_selected].Card is not null || bounds.Grow(52).HasPoint(mouse) || _pressedArrow >= 0;
         _increase.Visible = near && Targets[_selected].CanIncrease;
         _decrease.Visible = near && Targets[_selected].CanDecrease;
@@ -342,6 +342,30 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         RestoreBackstop();
         _completion.TrySetResult(_result);
         _mask?.Dispose();
+    }
+
+    private sealed partial class GlyphCopy : Control
+    {
+        internal required IReadOnlyList<RealitySelection.Target> Targets { get; init; }
+        internal required Func<Rect2[]> Bounds { get; init; }
+
+        public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
+
+        public override void _Draw()
+        {
+            var bounds = Bounds();
+            var server = TextServerManager.GetPrimaryInterface();
+            var toLocal = GetGlobalTransformWithCanvas().AffineInverse();
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                if (!bounds[i].HasArea() || Targets[i] is not { Card: { } card, Variable: { } variable }) continue;
+                var (transform, glyphs) = RealityCardNumbers.GetGlyphs(card, variable);
+                DrawSetTransformMatrix(toLocal * transform);
+                foreach (var glyph in glyphs)
+                    server.FontDrawGlyph(glyph.Font, GetCanvasItem(), glyph.Size, glyph.Baseline, glyph.Index,
+                        new Color(0.56f, 0.94f, 1.0f));
+            }
+        }
     }
 
     private void Finish(int? index = null)

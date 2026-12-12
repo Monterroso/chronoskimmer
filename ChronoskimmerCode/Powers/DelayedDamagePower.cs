@@ -25,7 +25,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
@@ -52,10 +52,20 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     internal static IReadOnlyList<DelayedAttack> AreaEntries(ICombatState combat)
         => Area.TryGetValue(combat, out var queue) ? queue.ToArray() : [];
 
-    internal static void ClearArea(ICombatState? combat)
+    internal static void ClearArea(ICombatState? combat, Player? owner = null)
     {
-        if (combat is not null) Area.Remove(combat);
+        if (combat is null) return;
+        if (owner is null) Area.Remove(combat);
+        else if (Area.TryGetValue(combat, out var entries)) entries.RemoveAll(entry => entry.Owner == owner);
     }
+
+    internal static void ClearResolvedArea(ICombatState combat)
+    {
+        if (Area.TryGetValue(combat, out var entries)) entries.RemoveAll(entry => !IsDeferred(entry));
+    }
+
+    internal static bool IsDeferred(DelayedAttack attack) =>
+        attack.ReadyRound > (attack.Dealer.CombatState?.RoundNumber ?? 0);
 
     internal static bool MatchingDamage(Creature? target, CardModel? source, CardPlay? play)
         => Active.Value is { } active && active.Target == target && active.Entry.Source == source
@@ -202,6 +212,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (source.Owner.Creature.CombatState is not { } combat || damage <= 0 || hits <= 0) return;
         source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
         var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true);
+        if (IsResolving) entry = entry with { ReadyRound = combat.RoundNumber + 1 };
         if (source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() <= 0)
             Area.GetOrCreateValue(combat).Add(entry);
         foreach (var enemy in combat.HittableEnemies.ToArray())
@@ -226,6 +237,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             return;
         }
 
+        if (IsResolving && target.CombatState is { } combat)
+            entry = entry with { ReadyRound = Math.Max(entry.ReadyRound, combat.RoundNumber + 1) };
         var queue = Pending.GetOrCreateValue(target);
         queue.Add(entry);
         var applied = await PowerCmd.Apply<DelayedDamagePower>(context, target, entry.Total, entry.Dealer, entry.Source);
@@ -247,10 +260,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         await PowerCmd.ModifyAmount(context, power, replacement.Total - attack.Total, attack.Dealer, attack.Source);
     }
 
-    public static async Task Resolve(PlayerChoiceContext context, Creature target, bool consume)
+    public static async Task Resolve(PlayerChoiceContext context, Creature target, bool consume, Player? owner = null)
     {
         var entries = Entries(target);
-        foreach (var entry in entries)
+        int nextRound = (target.CombatState?.RoundNumber ?? 0) + 1;
+        foreach (var entry in entries.Where(entry => (owner is null || entry.Owner == owner) && !IsDeferred(entry)))
         {
             if (!target.IsHittable) break;
             if (consume && Pending.TryGetValue(target, out var queue)) queue.Remove(entry);
@@ -260,9 +274,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 : await DealAndNotify(context, target, entry);
             if (!consume || !target.IsHittable) continue;
             if (!instant && tookDamage && target.GetPower<DejaVuStrikePower>() is not null)
-                await AddSnapshot(context, target, entry with { IsArea = false });
+                await AddSnapshot(context, target, entry with { IsArea = false, ReadyRound = nextRound });
             if (!instant && LoopEntry(entry) is { } repeat)
-                await AddSnapshot(context, target, repeat);
+                await AddSnapshot(context, target, repeat with { ReadyRound = nextRound });
         }
         if (consume) await SyncAmount(context, target);
     }
@@ -421,9 +435,15 @@ internal static class DelayedAreaTurnEnd
         if (side == CombatSide.Enemy) __result = Clear(__result, combatState);
     }
 
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatEnd))]
+    private static class ClearAfterCombat
+    {
+        private static void Postfix(ICombatState? combatState) => DelayedDamagePower.ClearArea(combatState);
+    }
+
     private static async Task Clear(Task turnEnd, ICombatState combat)
     {
         await turnEnd;
-        DelayedDamagePower.ClearArea(combat);
+        DelayedDamagePower.ClearResolvedArea(combat);
     }
 }

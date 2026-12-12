@@ -31,11 +31,12 @@ public sealed class ShapeReality() : ChronoskimmerCard(3, CardType.Skill, CardRa
 public sealed class EventHorizon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Ancient, TargetType.AllEnemies)
 {
     protected override int DelayedDamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 25)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 25), (2, 2)];
+    protected override int[] RealityValueIndices => [2];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayAll(context, play, Scale(20, 25), 2);
+        await DelayAll(context, play, Scale(20, 25), Value(2));
     }
 }

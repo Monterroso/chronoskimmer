@@ -29,6 +29,9 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     public override bool GainsBlock => gainsBlock;
 
     protected int Scale(int basic, int upgraded) => IsUpgraded ? upgraded : basic;
+    protected int Value(int index) => DynamicVars[DisplayVariableName(index)].IntValue;
+    protected override HashSet<CardTag> CanonicalTags => GetType().Name.EndsWith("Strike", StringComparison.Ordinal)
+        ? [CardTag.Strike] : [];
     protected virtual (int Basic, int Upgraded)[] DisplayValues => [];
     protected virtual int DamageDisplayValue => 0;
     protected virtual int DelayedDamageDisplayValue => 0;
@@ -54,6 +57,9 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         if (number == DelayedBlockDisplayValue) return "DelayedBlock";
         return $"Value{number}";
     }
+
+    protected virtual int[] RealityValueIndices => [];
+    internal bool IsRealityValue(string variable) => RealityValueIndices.Any(index => DisplayVariableName(index) == variable);
 
     protected virtual int CostUpgrade => 0;
     protected virtual CardKeyword[] AddOnUpgrade => [];
@@ -101,20 +107,20 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
 
-    protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true)
+    protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true, bool ownerOnly = false)
     {
         if (CombatState is not { } combat) return;
         var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
             .Append(Owner.Creature).Distinct().ToArray();
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
         {
-            await DelayedDamagePower.Resolve(context, creature, consume);
-            if (creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
+            await DelayedDamagePower.Resolve(context, creature, consume, ownerOnly ? Owner : null);
+            if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
                 await borrowed.Resolve(consume);
         }
-        if (consume) DelayedDamagePower.ClearArea(combat);
+        if (consume) DelayedDamagePower.ClearArea(combat, ownerOnly ? Owner : null);
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
-            if (creature.GetPower<BlockNextTurnPower>() is { } power)
+            if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<BlockNextTurnPower>() is { } power)
                 await DelayedBlock.Resolve(context, power, consume);
     }
 
@@ -131,6 +137,6 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         => CombatCardSelection.Choose(context, this, pile, minimum, maximum);
 
     protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0, bool anyColor = false)
-        => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor);
+        => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor, source: this);
 
 }

@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using System.Runtime.CompilerServices;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
@@ -62,7 +63,8 @@ internal static class DrawPileCardPlay
         holder.HolderUnfocused += _ => ResetHover(holder);
         holder.HolderMouseClicked += _ =>
         {
-            if (hand.CurrentMode == NPlayerHand.Mode.Play && holder.CardModel is { } card && relic.CanPlayEdge(card, bottom))
+            if (NOverlayStack.Instance?.Peek() is null && hand.CurrentMode == NPlayerHand.Mode.Play
+                && holder.CardModel is { } card && relic.CanPlayEdge(card, bottom))
                 OnHolderPressed(hand, holder);
         };
     }

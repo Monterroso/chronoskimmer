@@ -1,4 +1,5 @@
 using Godot;
+using Chronoskimmer.ChronoskimmerCode.Cards;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
@@ -23,6 +24,7 @@ internal static partial class ScrySelection
         var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-SCRY.prompt");
         var upper = NCombatPileCardSelectScreen.Create(pile,
             new CardSelectorPrefs(prompt, 0, current.Count) { RequireManualConfirmation = true }, current.Contains);
+        upper.SetMeta("chronoskimmer_scry", true);
         overlays.Push(upper);
         var interaction = new ScryControls { Grid = upper.GetNode<NCardGrid>("%CardGrid"),
             Order = current.ToList(), HighlightEdges = highlightEdges };
@@ -42,14 +44,14 @@ internal static partial class ScrySelection
             lowerGrid.SetAnchorAndOffset(Side.Top, 0.50f, 0);
             lowerGrid.SetAnchorAndOffset(Side.Bottom, 1, 0);
             interaction.Grid.SetAnchorAndOffset(Side.Bottom, 0.50f, 0);
-            ScryLayout.FadeAtSeam(interaction.Grid, upper: true);
-            ScryLayout.FadeAtSeam(lowerGrid, upper: false);
-            interaction.ResetGrid();
+            ScryLayout.ClipAtSeam(interaction.Grid, upper: true);
+            ScryLayout.ClipAtSeam(lowerGrid, upper: false);
+            interaction.LowerGrid = lowerGrid;
             lowerGrid.SetCards(unknown, PileType.Draw, [SortingOrders.Ascending]);
             upper.GetNode<NPeekButton>("%PeekButton").AddTargets(lower);
         }
 
-        ScryLayout.MoveScrollbarLeft(interaction.Grid);
+        ScryLayout.InsetScrollbar(interaction.Grid);
         var confirm = upper.GetNode<Control>("%Confirm");
         var peek = upper.GetNode<NPeekButton>("%PeekButton");
         confirm.ZIndex = 120;
@@ -64,13 +66,25 @@ internal static partial class ScrySelection
             return interaction.Order.Select(card => indices[card] * 2 + (discarded.Contains(card) ? 1 : 0)).ToList();
         }
         catch (OperationCanceledException) { return []; }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(interaction.Grid)) interaction.ClearDecorations();
+        }
+    }
+
+    [HarmonyPatch(typeof(NCombatPileCardSelectScreen), "OnCardClicked")]
+    private static class KeepImpendingDoom
+    {
+        private static bool Prefix(NCombatPileCardSelectScreen __instance, CardModel card)
+            => card is not ImpendingDoom || !__instance.HasMeta("chronoskimmer_scry");
     }
 
     private sealed partial class ScryControls : Node
     {
         private static readonly AccessTools.FieldRef<NCardGrid, List<CardModel>> Selected =
             AccessTools.FieldRefAccess<NCardGrid, List<CardModel>>("_highlightedCards");
-        private readonly Dictionary<NCardHighlight, Color> _edgeHighlights = [];
+        private readonly Texture2D _top = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/top.png");
+        private readonly Texture2D _bottom = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/bottom.png");
         private CardModel? _pressed;
         private Vector2 _pressPosition;
         private Vector2 _grabOffset;
@@ -80,29 +94,55 @@ internal static partial class ScrySelection
         private int _to;
 
         internal NCardGrid Grid { get; init; } = null!;
+        internal NCardGrid? LowerGrid { get; set; }
         internal List<CardModel> Order { get; init; } = [];
         internal bool HighlightEdges { get; init; }
 
-        internal void ResetGrid() => Grid.SetCards(Order, PileType.Draw, [SortingOrders.Ascending]);
+        internal void ResetGrid()
+        {
+            ClearDecorations();
+            Grid.SetCards(Order, PileType.Draw, [SortingOrders.Ascending]);
+        }
+
+        internal void ClearDecorations()
+        {
+            foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
+            {
+                holder.Modulate = Colors.White;
+                if (holder.CardNode is not { } card) continue;
+                card.RotationDegrees = 0;
+                if (card.GetNodeOrNull<TextureRect>("ChronoskimmerEdge") is { } badge) badge.Hide();
+            }
+        }
 
         private void RefreshHighlights()
         {
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
-                if (holder.CardModel is not { } card || holder.CardNode?.CardHighlight is not { } glow) continue;
-                Color? color = Selected(Grid).Contains(card) ? NCardHighlight.playableColor
-                    : HighlightEdges && card == Order[0] ? Colors.Gold
-                    : HighlightEdges && card == Order[^1] ? new Color("a0692e") : null;
-                if (color is { } tint)
+                if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
+                visual.PivotOffset = visual.Size / 2;
+                visual.RotationDegrees = Selected(Grid).Contains(card) ? 15 : 0;
+                if (!HighlightEdges) continue;
+                var badge = visual.GetNodeOrNull<TextureRect>("ChronoskimmerEdge");
+                if (badge is null)
                 {
-                    if (!_edgeHighlights.TryGetValue(glow, out var previous) || previous != tint)
+                    badge = new TextureRect
                     {
-                        glow.AnimShow();
-                        _edgeHighlights[glow] = tint;
-                    }
-                    glow.Modulate = new Color(tint.R, tint.G, tint.B, glow.Modulate.A);
+                        Name = "ChronoskimmerEdge",
+                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        RotationDegrees = 30, ZIndex = 3,
+                        PivotOffset = new Vector2(39, 39)
+                    };
+                    visual.AddChild(badge);
+                    badge.SetAnchorAndOffset(Side.Left, 1, -90);
+                    badge.SetAnchorAndOffset(Side.Right, 1, -12);
+                    badge.SetAnchorAndOffset(Side.Top, 0, 8);
+                    badge.SetAnchorAndOffset(Side.Bottom, 0, 86);
                 }
-                else if (_edgeHighlights.Remove(glow)) glow.AnimHide();
+                badge.Texture = card == Order[0] ? _top : card == Order[^1] ? _bottom : null;
+                badge.Visible = badge.Texture is not null;
             }
         }
 
@@ -163,6 +203,11 @@ internal static partial class ScrySelection
         {
             if (!Grid.IsVisibleInTree()) return;
             RefreshHighlights();
+            if (LowerGrid is { } lower)
+            {
+                ScryLayout.FadeCards(Grid, upper: true);
+                ScryLayout.FadeCards(lower, upper: false);
+            }
 
             if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
             var pointer = Grid.GetGlobalMousePosition();
@@ -196,7 +241,6 @@ internal static partial class ScrySelection
             var card = Order[_from];
             Order.RemoveAt(_from);
             Order.Insert(_to, card);
-            _edgeHighlights.Clear();
             ResetGrid();
         }
     }

@@ -62,10 +62,10 @@ internal static class DiscoverySelection
             Math.Min(count, pool.Length), player.RunState.Rng.CombatCardGeneration).ToList();
 
     public static async Task Run(PlayerChoiceContext context, Player player, Func<CardModel, bool> filter, int discount,
-        bool randomOnly = false, int count = 1, bool anyColor = false, bool exhaust = false)
+        bool randomOnly = false, int count = 1, bool anyColor = false, bool exhaust = false, CardModel? source = null)
     {
         if (player.Creature.CombatState is null) return;
-        var pool = GetPool(player, filter, anyColor);
+        var pool = GetPool(player, c => c.Id != source?.Id && filter(c), anyColor);
         var cards = Roll(player, pool, randomOnly ? count : 3 + ExtraOptions(player));
         if (randomOnly)
         {
@@ -76,8 +76,9 @@ internal static class DiscoverySelection
         await Choose(context, player, cards, discount, exhaust);
     }
 
-    public static async Task BranchingPaths(PlayerChoiceContext context, Player player, bool discounted)
+    public static async Task BranchingPaths(PlayerChoiceContext context, CardModel source, bool discounted)
     {
+        var player = source.Owner;
         if (player.Creature.CombatState is null) return;
         var cards = new List<CardModel>();
         var types = new[] { CardType.Attack, CardType.Skill, CardType.Power };
@@ -91,16 +92,14 @@ internal static class DiscoverySelection
         await Choose(context, player, cards, discounted ? 1 : 0);
     }
 
-    public static async Task Glimpse(PlayerChoiceContext context, Player player)
+    public static async Task Glimpse(PlayerChoiceContext context, CardModel source)
     {
+        var player = source.Owner;
         if (player.Creature.CombatState is not { } combat) return;
         var top = PileType.Draw.GetPile(player).Cards.FirstOrDefault();
-        var constraint = player.RunState.CardMultiplayerConstraint;
-        var candidates = top is not null
-            ? ModelDb.AllCardPools.SelectMany(pool => pool.GetUnlockedCards(player.UnlockState, constraint)).Where(card => card.Type == top.Type)
-            : ModelDb.AllCardPools.SelectMany(pool => pool.GetUnlockedCards(player.UnlockState, constraint));
-        var options = candidates.Distinct().TakeRandom(3 + ExtraOptions(player), player.RunState.Rng.CombatCardGeneration)
-            .Select(card => combat.CreateCard(card, player)).ToList();
+        var pool = GetPool(player, card => card.Id != source.Id, anyColor: true);
+        var matching = top is null ? [] : pool.Where(card => card.Type == top.Type).ToArray();
+        var options = Roll(player, matching.Length > 0 ? matching : pool, 3 + ExtraOptions(player));
         await Choose(context, player, options, int.MaxValue);
     }
 

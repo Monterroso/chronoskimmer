@@ -194,8 +194,10 @@ public sealed class NextCardDiscountPower : ChronoskimmerBuff
 {
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
+        modifiedCost = originalCost;
+        if (card.Owner.Creature != Owner || card.EnergyCost.CostsX) return false;
         modifiedCost = Math.Max(0, originalCost - Amount);
-        return card.Owner.Creature == Owner && !card.EnergyCost.CostsX && modifiedCost != originalCost;
+        return modifiedCost != originalCost;
     }
 
     internal CardModel? Source { get; set; }

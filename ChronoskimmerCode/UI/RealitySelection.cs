@@ -9,7 +9,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class RealitySelection
 {
-    internal sealed record Target(bool CanDecrease, bool CanIncrease, Control? Anchor, Func<Rect2?>? Bounds, CardModel? Card);
+    internal sealed record Target(bool CanDecrease, bool CanIncrease, Control? Anchor, Func<Rect2?>? Bounds, CardModel? Card, string? Variable);
 
     internal static async Task<int> Choose(PlayerChoiceContext context, Player player, IReadOnlyList<Target> options)
     {

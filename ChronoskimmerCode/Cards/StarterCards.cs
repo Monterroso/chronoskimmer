@@ -32,6 +32,7 @@ public sealed class FutureStrike() : ChronoskimmerCard(1, CardType.Attack, CardR
 [CustomID("CHRONOSKIMMER-THIRD_EYE")]
 public sealed class ThirdEye() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Basic, TargetType.Self, gainsBlock: true)
 {
+    protected override int[] RealityValueIndices => [2];
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
@@ -39,7 +40,7 @@ public sealed class ThirdEye() : ChronoskimmerCard(1, CardType.Skill, CardRarity
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Block(play, Scale(7, 10));
-        await Scry(context, Scale(2, 3));
+        await Scry(context, Value(2));
     }
 }
 
