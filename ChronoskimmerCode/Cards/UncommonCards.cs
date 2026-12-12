@@ -240,7 +240,7 @@ public sealed class CheatTime() : ChronoskimmerCard(0, CardType.Power, CardRarit
 }
 
 [CustomID("CHRONOSKIMMER-DOPPLEGANGER")]
-public sealed class Doppleganger() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Doppleganger() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Token, TargetType.Self)
 {
     protected override bool HasEnergyCostX => true;
 
@@ -269,6 +269,7 @@ public sealed class EchoingStrike() : ChronoskimmerCard(2, CardType.Attack, Card
         if (!target.IsAlive || dealt <= 0) return;
         var power = await PowerCmd.Apply<EchoingDamagePower>(context, target, dealt, Owner.Creature, this);
         power?.Record(this, dealt);
+        await DelayedDamagePower.Enqueue(context, target, this, dealt, 1, alreadyModified: true, nonAttack: true);
     }
 }
 
@@ -341,7 +342,7 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
 public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 12)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     public override bool CanBeGeneratedInCombat => false;
@@ -350,8 +351,8 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await DelayBlock(context, play, Scale(7, 10));
-        var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Scale(9, 12), Owner.Creature, this);
-        if (applied is not null) applied.StartingHp = TimeRelic?.StartingHp ?? Owner.Creature.CurrentHp;
+        var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Value(2), Owner.Creature, this);
+        if (applied is not null) applied.SetStartingHp(TimeRelic?.StartingHp ?? Owner.Creature.CurrentHp);
     }
 }
 
@@ -403,7 +404,7 @@ public sealed class ForeseeCalamity() : ChronoskimmerCard(1, CardType.Power, Car
 }
 
 [CustomID("CHRONOSKIMMER-ALL_IN_THEIR_HEADS")]
-public sealed class AllInTheirHeads() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(25, 50)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
@@ -453,5 +454,23 @@ public sealed class SelfImprovement() : ChronoskimmerCard(0, CardType.Power, Car
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<SelfImprovementPower>(context, Owner.Creature, 1);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-TIME_TO_END_THIS")]
+public sealed class TimeToEndThis() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+{
+    protected override bool HasEnergyCostX => true;
+    protected override int DamageDisplayValue => 1;
+    protected override int DelayedDamageDisplayValue => 2;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 5), (5, 5)];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        int hits = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
+        if (hits <= 0 || play.Target is not { } target) return;
+        await Attack(context, play, Value(1), hits);
+        if (target.IsHittable) await Delay(context, play, target, Value(2), hits);
     }
 }

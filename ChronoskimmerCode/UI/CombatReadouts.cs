@@ -96,7 +96,10 @@ internal static class CombatReadouts
                     displays.Remove(dead);
                 }
 
-                float top = float.MaxValue;
+                bool targeting = NRun.Instance?.GlobalUi.TargetManager.IsInSelection == true;
+                var mouse = layer.GetGlobalMousePosition();
+                layer.Modulate = targeting ? new Color(1, 1, 1, 0.2f) : Colors.White;
+                SetHover(area, targeting);
                 foreach (var target in targets)
                 {
                     if (NCombatRoom.Instance?.GetCreatureNode(target) is not { } node) continue;
@@ -111,7 +114,6 @@ internal static class CombatReadouts
                         hasIntentFont = true;
                     }
                     var bounds = node.Hitbox.GetGlobalRect();
-                    if (target.IsEnemy) top = Math.Min(top, bounds.Position.Y);
                     var pending = DelayedDamagePower.Entries(target);
                     int borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>()?.PendingDamage ?? 0;
                     if (!displays.TryGetValue(target, out var view))
@@ -134,9 +136,10 @@ internal static class CombatReadouts
                     }
 
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
-                    view.Phase = FloatReadout(view.Panel, anchor, layer.GetGlobalMousePosition(), view.Phase);
+                    view.Phase = FloatReadout(view.Panel, anchor, mouse, view.Phase, targeting);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
                         Refresh(layer, target, view, pending, borrowed, attribution, areaIcon);
+                    foreach (var row in view.Attacks.Values) SetHover(row, targeting);
                 }
 
                 var areaEntries = DelayedDamagePower.AreaEntries(combat);
@@ -146,10 +149,12 @@ internal static class CombatReadouts
                 {
                     string text = $"[color=orange]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
                     if (areaText.Text != text) areaText.Text = text;
-                    float relicBottom = NRun.Instance?.GlobalUi.RelicInventory.GetGlobalRect().End.Y ?? 0;
-                    float y = Math.Max(relicBottom + 12, Math.Min(top - 48, ui.GetViewportRect().Size.Y * 0.24f));
-                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, y),
-                        layer.GetGlobalMousePosition(), areaPhase);
+                    var inventory = NRun.Instance?.GlobalUi.RelicInventory;
+                    var bar = inventory?.GetGlobalRect() ?? default;
+                    float relicBottom = inventory?.RelicNodes.Where(relic => relic.IsVisibleInTree())
+                        .Select(relic => relic.GetGlobalRect().End.Y).DefaultIfEmpty(bar.Position.Y + 48).Max() ?? 64;
+                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, relicBottom + 14),
+                        mouse, areaPhase, targeting);
                 }
                 tick++;
             };
@@ -167,15 +172,23 @@ internal static class CombatReadouts
         });
     }
 
-    private static double FloatReadout(Control readout, Vector2 anchor, Vector2 pointer, double phase)
+    private static void SetHover(Control control, bool targeting)
     {
-        bool near = readout.GetGlobalRect().Grow(26).HasPoint(pointer);
+        var filter = targeting ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        if (control.MouseFilter == filter) return;
+        if (targeting) NHoverTipSet.Remove(control);
+        control.MouseFilter = filter;
+    }
+
+    private static double FloatReadout(Control readout, Vector2 anchor, Vector2 pointer, double phase, bool targeting)
+    {
+        bool near = !targeting && readout.GetGlobalRect().Grow(26).HasPoint(pointer);
         phase += near ? 0.045 : 0.13;
         var viewport = readout.GetViewportRect().Size;
         var size = readout.Size.Max(readout.GetCombinedMinimumSize()) * 1.12f;
         if (anchor.X + size.X > viewport.X - 8) anchor.X = Math.Max(8, viewport.X - size.X - 8);
         readout.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(phase + anchor.X / 160));
-        readout.Scale = readout.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
+        readout.Scale = targeting ? Vector2.One : readout.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
         return phase;
     }
 
@@ -231,9 +244,7 @@ internal static class CombatReadouts
                 row.RemoveChild(child);
                 child.QueueFree();
             }
-            if (entry.IsArea) AddIcon(row, areaIcon);
-            else if (entry.IsAttack) AddIcon(row, attackIcon);
-            else row.AddChild(LabelOf("♨", Colors.Orange));
+            AddIcon(row, entry.IsArea ? areaIcon : entry.IsAttack ? attackIcon : null, source: true);
 
             var groups = new List<List<DelayedDamagePower.ProjectedHit>>();
             foreach (var hit in item.Hits)
@@ -334,14 +345,28 @@ internal static class CombatReadouts
         return label;
     }
 
-    private static void AddIcon(HBoxContainer row, Texture2D? icon)
+    private static readonly Vector2 SourceIconSize = new(32, 32);
+
+    private static void AddIcon(HBoxContainer row, Texture2D? icon, bool source = false)
     {
-        if (icon is null) return;
+        if (icon is null)
+        {
+            if (source)
+            {
+                var symbol = LabelOf("♨", Colors.Orange);
+                symbol.HorizontalAlignment = HorizontalAlignment.Center;
+                symbol.VerticalAlignment = VerticalAlignment.Center;
+                symbol.AddThemeFontSizeOverride("font_size", 26);
+                symbol.CustomMinimumSize = SourceIconSize;
+                row.AddChild(symbol);
+            }
+            return;
+        }
         row.AddChild(new TextureRect
         {
             Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(32, 32), MouseFilter = Control.MouseFilterEnum.Ignore
+            CustomMinimumSize = SourceIconSize, MouseFilter = Control.MouseFilterEnum.Ignore
         });
     }
 }

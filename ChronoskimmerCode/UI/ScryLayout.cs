@@ -27,7 +27,18 @@ internal static class ScryLayout
     internal static void ClipAtSeam(NCardGrid grid, bool upper)
     {
         grid.ClipContents = true;
-        InsetScrollbar(grid);
+        var scrollbar = grid.GetNode<Control>("Scrollbar");
+        if (upper)
+        {
+            scrollbar.OffsetTop = 14;
+            scrollbar.OffsetBottom = -14;
+        }
+        else
+        {
+            // CardGrid updates this from its content size. Wheel input belongs to the grid.
+            scrollbar.VisibilityChanged += () => { if (scrollbar.Visible) scrollbar.Hide(); };
+            scrollbar.Hide();
+        }
         var border = grid.GetNode<TextureRect>("BorderGradient");
         var shadow = new ShaderMaterial { Shader = OuterShadow };
         shadow.SetShaderParameter("upper", upper);

@@ -5,6 +5,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
@@ -130,11 +131,16 @@ internal static class RealityEditor
             edits.Add(new Edit(delta => delta > 0
                 ? CreatureCmd.GainBlock(creature, 1, ValueProp.Unpowered, null)
                 : CreatureCmd.LoseBlock(context, creature, 1, player.Creature), creature.Block > 0, Anchor: block));
-            foreach (var power in creature.Powers.Where(p => p.Amount != 0 && p is not DelayedDamagePower))
+            foreach (var power in creature.Powers.Where(p => p.DisplayAmount != 0 && p.StackType == PowerStackType.Counter && p is not DelayedDamagePower))
             {
                 var icon = icons.FirstOrDefault(control => control.Model == power);
-                edits.Add(new Edit(delta => PowerCmd.ModifyAmount(context, power, delta, player.Creature, source),
-                    power.Amount > 0, Anchor: icon?.GetNodeOrNull<Control>("%AmountLabel")));
+                var amountLabel = icon?.GetNodeOrNull<Control>("%AmountLabel");
+                if (power is EscapeArtistPower escape)
+                    edits.Add(new Edit(delta => RealityMonsterEdits.ChangeEscape(context, escape, delta, source),
+                        power.Amount > 1, Anchor: amountLabel));
+                else
+                    edits.Add(new Edit(delta => PowerCmd.ModifyAmount(context, power, delta, player.Creature, source),
+                        power.Amount > 0, Anchor: amountLabel));
             }
 
             if (creature.Monster is { } monster)
@@ -149,7 +155,15 @@ internal static class RealityEditor
                     {
                         await PowerCmd.Apply<StrengthPower>(context, creature, delta, player.Creature, source);
                         if (node is not null) await node.RefreshIntents();
-                    }, Anchor: attackNumber));
+                    }, Bounds: () => RealityMonsterEdits.IntentNumberBounds(attackNumber, repeats: false)));
+                    if (intents[i] is MultiAttackIntent multi)
+                    {
+                        edits.Add(new Edit(async delta =>
+                        {
+                            RealityMonsterEdits.ChangeRepeats(multi, delta);
+                            if (node is not null) await node.RefreshIntents();
+                        }, multi.Repeats > 1, Bounds: () => RealityMonsterEdits.IntentNumberBounds(attackNumber, repeats: true)));
+                    }
                 }
             }
 

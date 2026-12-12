@@ -19,6 +19,7 @@ internal static class DrawPileCardPlay
     private sealed record Edge(Control Preview, DrawPileRelic Relic, bool Bottom)
     {
         public int Count { get; set; } = 1;
+        public Rect2 ReturnZone { get; set; }
         public Vector2 Position => Bottom ? new Vector2(-59, -34) : Vector2.Zero;
         public float Angle => Count < 2 ? 0 : HandPosHelper.GetAngle(2, Bottom ? 0 : 1);
     }
@@ -155,6 +156,15 @@ internal static class DrawPileCardPlay
     [HarmonyPatch(typeof(NPlayerHand), "StartCardPlay")]
     private static class NativeDrag
     {
+        private static void Prefix(NHandCardHolder holder)
+        {
+            if (!Edges.TryGetValue(holder, out var edge)) return;
+            var rect = holder.Hitbox.GetGlobalRect();
+            edge.ReturnZone = rect.Grow(20);
+            foreach (var sibling in edge.Preview.GetChildren().OfType<NHandCardHolder>())
+                if (sibling != holder) edge.ReturnZone = edge.ReturnZone.Merge(sibling.Hitbox.GetGlobalRect().Grow(20));
+        }
+
         private static void Postfix(NPlayerHand __instance, NHandCardHolder holder)
         {
             if (!Edges.TryGetValue(holder, out var edge) || HandPlay(__instance) is not { } play) return;
@@ -165,6 +175,16 @@ internal static class DrawPileCardPlay
                 Restore(holder, edge);
             };
             holder.SetIndexLabel(0);
+        }
+    }
+
+    [HarmonyPatch(typeof(NMouseCardPlay), "IsCardInPlayZone")]
+    private static class PreviewReturnZone
+    {
+        private static void Postfix(NMouseCardPlay __instance, ref bool __result)
+        {
+            if (__result && __instance.Holder is { } holder && Edges.TryGetValue(holder, out var edge))
+                __result = !edge.ReturnZone.HasPoint(edge.Preview.GetGlobalMousePosition());
         }
     }
 
@@ -188,7 +208,8 @@ internal static class DrawPileCardPlay
         {
             // An edge starts higher than a hand card. Use the hand's play zone
             // so aiming down at a valid enemy does not cancel the play.
-            if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _))
+            if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _)
+                && holder.CardModel?.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly)
                 __result = __instance.GetViewport().GetVisibleRect().Size.Y * 0.95f;
         }
     }

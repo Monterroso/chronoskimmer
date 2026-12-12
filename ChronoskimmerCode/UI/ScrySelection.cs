@@ -121,7 +121,7 @@ internal static partial class ScrySelection
             {
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
                 visual.PivotOffset = visual.Size / 2;
-                visual.RotationDegrees = Selected(Grid).Contains(card) ? 15 : 0;
+                visual.RotationDegrees = Selected(Grid).Contains(card) ? 5 : 0;
                 if (!HighlightEdges) continue;
                 var badge = visual.GetNodeOrNull<TextureRect>("ChronoskimmerEdge");
                 if (badge is null)

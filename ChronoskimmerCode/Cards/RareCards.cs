@@ -1,3 +1,5 @@
+using Godot;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Combat.History.Entries;
@@ -250,15 +252,21 @@ public sealed class Keepsake() : ChronoskimmerCard(-1, CardType.Skill, CardRarit
 [CustomID("CHRONOSKIMMER-REWIND")]
 public sealed class Rewind() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override int DamageDisplayValue => 1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 8)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
-    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Target?.Monster is { } monster && CombatManager.Instance.History.Entries
+        await Attack(context, play, Value(1));
+        if (play.Target is { IsAlive: true, Monster: { } monster } && CombatManager.Instance.History.Entries
             .OfType<MonsterPerformedMoveEntry>().LastOrDefault(entry => entry.Monster == monster) is { } previous)
             monster.SetMoveImmediate(previous.Move, forceTransition: true);
-        return Task.CompletedTask;
+        if (!CombatManager.Instance.IsInProgress) return;
+        var hand = PileType.Hand.GetPile(Owner);
+        foreach (var card in hand.Cards.Reverse().ToArray())
+            await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top, this);
     }
 }
 
@@ -327,6 +335,31 @@ public sealed class ImpendingDoom() : ChronoskimmerCard(1, CardType.Skill, CardR
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player == Owner && Pile?.Type == PileType.Draw ? count + 1 : count;
 
+    [HarmonyPatch]
+    private static class GroupKeywords
+    {
+        private static readonly Func<CardKeyword, string> CardText =
+            AccessTools.MethodDelegate<Func<CardKeyword, string>>(
+                AccessTools.Method("MegaCrit.Sts2.Core.Entities.Cards.CardKeywordExtensions:GetCardText"));
+
+        private static System.Reflection.MethodBase TargetMethod()
+            => AccessTools.GetDeclaredMethods(typeof(CardModel)).Single(method =>
+                method.Name == nameof(CardModel.GetDescriptionForPile) && method.GetParameters().Length == 3);
+
+        private static void Postfix(CardModel __instance, ref string __result)
+        {
+            if (__instance is not ImpendingDoom) return;
+            string buried = CardText(ChronoskimmerKeywords.Buried);
+            string retain = CardText(CardKeyword.Retain);
+            var lines = __result.Split('\n').ToList();
+            int a = lines.IndexOf(buried), b = lines.IndexOf(retain);
+            if (a < 0 || b < 0) return;
+            lines[Math.Min(a, b)] = $"{buried} {retain}";
+            lines.RemoveAt(Math.Max(a, b));
+            __result = string.Join('\n', lines);
+        }
+    }
+
     [HarmonyPatch(typeof(CardCmd), nameof(CardCmd.DiscardAndDraw))]
     private static class KeepFromDiscard
     {
@@ -339,7 +372,7 @@ public sealed class ImpendingDoom() : ChronoskimmerCard(1, CardType.Skill, CardR
 }
 
 [CustomID("CHRONOSKIMMER-PROPHECY_FULFILLED")]
-public sealed class ProphecyFulfilled() : ChronoskimmerCard(5, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+public sealed class ProphecyFulfilled() : ChronoskimmerCard(6, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
     private int _scriesOnLastPlay;
 
@@ -373,13 +406,34 @@ public sealed class LessonsOfThePast() : ChronoskimmerCard(-1, CardType.Skill, C
             .OfType<LessonsOfThePast>().Sum(card => card.Value(1));
     }
 
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardChangedPiles))]
+    private static class RefreshAffectedHand
+    {
+        private static void Postfix(CardModel card, PileType oldPile, ref Task __result)
+        {
+            if (card is LessonsOfThePast && oldPile != card.Pile?.Type
+                && (oldPile is PileType.Hand or PileType.Discard || card.Pile?.Type is PileType.Hand or PileType.Discard))
+                __result = Refresh(__result, card);
+        }
+
+        private static async Task Refresh(Task original, CardModel card)
+        {
+            await original;
+            if (NPlayerHand.Instance is not { } hand) return;
+            foreach (var holder in hand.ActiveHolders)
+                if (holder.CardModel?.Owner == card.Owner) holder.UpdateCard();
+        }
+    }
+
     [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyDamage))]
     private static class AddStrength
     {
-        private static void Prefix(Creature? dealer, ValueProp props, ModifyDamageHookType modifyDamageHookType, ref decimal damage)
+        private static void Prefix(Creature? dealer, Creature? target, CardModel? cardSource, CardPlay? cardPlay,
+            ValueProp props, ModifyDamageHookType modifyDamageHookType, ref decimal damage)
         {
+            if (DelayedDamagePower.IsFixed && DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return;
             if (props.IsPoweredAttack() && modifyDamageHookType.HasFlag(ModifyDamageHookType.Additive))
-                damage += Bonus(dealer);
+                damage += Bonus(dealer ?? cardSource?.Owner.Creature);
         }
     }
 
