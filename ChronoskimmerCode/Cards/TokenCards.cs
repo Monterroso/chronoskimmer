@@ -22,6 +22,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-PHASER")]
 public sealed class Phaser() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
+    protected override int[] RealityValueIndices => [2];
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15), (-1, -1)];
     internal int Hits
@@ -31,7 +32,7 @@ public sealed class Phaser() : ChronoskimmerCard(1, CardType.Attack, CardRarity.
     }
 
     protected override void AddExtraArgsToDescription(LocString description)
-        => description.Add("Hits", Hits < 0 ? "X" : Hits.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        => description.Add("Hits", Hits < 0 ? "X" : Chronoskimmer.ChronoskimmerCode.UI.RealityCardNumbers.Mark(this, "Value2", Hits.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

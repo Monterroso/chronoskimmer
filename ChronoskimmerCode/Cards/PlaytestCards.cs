@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.HoverTips;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Mechanics;
@@ -34,7 +35,7 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
 }
 
 [CustomID("CHRONOSKIMMER-WRATH")]
-public sealed class Wrath() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -57,12 +58,13 @@ public sealed class Calm() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Unc
 [CustomID("CHRONOSKIMMER-CONTEMPLATE")]
 public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override int[] RealityValueIndices => [1];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Scry(context, Scale(3, 5));
+        await Scry(context, Value(1));
         await Draw(context, 1);
     }
 }
@@ -70,7 +72,7 @@ public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRar
 [CustomID("CHRONOSKIMMER-SLOW_DOWN")]
 public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>(), HoverTipFactory.FromPower<SlowPower>()]);
 
     protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
@@ -87,12 +89,13 @@ public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity
 [CustomID("CHRONOSKIMMER-REMEMBER")]
 public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
+    protected override int[] RealityValueIndices => [1];
     protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4), (1, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Scry(context, Scale(3, 4));
+        await Scry(context, Value(1));
         foreach (var card in await Select(context, PileType.Discard, Scale(1, 2), Scale(1, 2)))
         {
             if (!card.Keywords.Contains(CardKeyword.Retain)) CardCmd.ApplyKeyword(card, CardKeyword.Retain);

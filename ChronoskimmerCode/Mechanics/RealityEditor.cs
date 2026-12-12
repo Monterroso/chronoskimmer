@@ -22,7 +22,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 internal static class RealityEditor
 {
     private sealed record Edit(Func<int, Task> Change, bool CanDecrease = true, bool CanIncrease = true,
-        Control? Anchor = null, Func<Rect2?>? Bounds = null, CardModel? Card = null);
+        Control? Anchor = null, Func<Rect2?>? Bounds = null, CardModel? Card = null, string? Variable = null);
 
     public static async Task Run(PlayerChoiceContext context, CardModel source)
     {
@@ -82,14 +82,17 @@ internal static class RealityEditor
                 }, Anchor: visual?.GetNodeOrNull<Control>("%StarLabel"), Card: card));
             }
 
-            foreach (var variable in card.DynamicVars.Values.Where(variable => variable is DamageVar or BlockVar))
+            foreach (var variable in card.DynamicVars.Values.Where(variable => RealityCardNumbers.CanEdit(card, variable)))
             {
                 edits.Add(new Edit(delta =>
                 {
-                    RealityValues.ChangeCard(card, variable is DamageVar, delta);
+                    if (variable is DamageVar or BlockVar)
+                        RealityValues.ChangeCard(card, variable is DamageVar, delta);
+                    else
+                        variable.BaseValue += delta;
                     if (GodotObject.IsInstanceValid(visual)) visual!.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
                     return Task.CompletedTask;
-                }, variable.BaseValue > 0, Bounds: () => RealityCardNumbers.Bounds(card, variable.Name), Card: card));
+                }, variable.BaseValue > 0, Bounds: () => RealityCardNumbers.Bounds(card, variable.Name), Card: card, Variable: variable.Name));
             }
         }
 
@@ -103,7 +106,7 @@ internal static class RealityEditor
         }
 
         var targets = edits.Select(edit => new RealitySelection.Target(edit.CanDecrease, edit.CanIncrease,
-            edit.Anchor, edit.Bounds, edit.Card)).ToArray();
+            edit.Anchor, edit.Bounds, edit.Card, edit.Variable)).ToArray();
         int index = await RealitySelection.Choose(context, player, targets);
         if (index >= 0 && index / 2 < edits.Count)
         {

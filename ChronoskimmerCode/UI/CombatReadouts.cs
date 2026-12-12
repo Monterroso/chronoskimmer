@@ -4,6 +4,14 @@ using Chronoskimmer.ChronoskimmerCode.Powers;
 using Chronoskimmer.ChronoskimmerCode.Character;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Platform;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -39,8 +47,19 @@ internal static class CombatReadouts
             ui.AddChild(layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
-            var area = LabelOf("", Colors.Orange);
-            area.MouseFilter = Control.MouseFilterEnum.Stop;
+            var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
+            const string combustIcon = "res://images/atlases/power_atlas.sprites/combust_power.tres";
+            var areaIcon = ResourceLoader.Exists(combustIcon)
+                ? GD.Load<Texture2D>(combustIcon) : ModelDb.Power<FlameBarrierPower>().Icon;
+            AddIcon(area, areaIcon);
+            var areaText = new RichTextLabel
+            {
+                BbcodeEnabled = true, FitContent = true, ScrollActive = false,
+                AutowrapMode = TextServer.AutowrapMode.Off, MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            areaText.AddThemeConstantOverride("outline_size", 5);
+            areaText.AddThemeColorOverride("font_outline_color", Colors.Black);
+            area.AddChild(areaText);
             layer.AddChild(area);
             area.MouseEntered += () =>
             {
@@ -49,6 +68,11 @@ internal static class CombatReadouts
             };
             area.MouseExited += () => NHoverTipSet.Remove(area);
             double areaPhase = 0;
+            var players = combat.Players.ToArray();
+            var names = players.Length > 1
+                ? Abbreviations(players.Select(p => PlatformUtil.GetPlayerName(RunManager.Instance.NetService.Platform, p.NetId)).ToArray())
+                : [];
+            var attribution = players.Take(names.Length).Zip(names).ToDictionary(pair => pair.First, pair => pair.Second);
             bool hasIntentFont = false;
             var displays = new Dictionary<Creature, EnemyDisplay>();
             var timer = new Godot.Timer { WaitTime = 0.05 };
@@ -58,6 +82,13 @@ internal static class CombatReadouts
 
             timer.Timeout += () =>
             {
+                if (!CombatManager.Instance.IsInProgress)
+                {
+                    if (layer.Visible && area.Visible) NHoverTipSet.Remove(area);
+                    layer.Hide();
+                    return;
+                }
+                layer.Show();
                 var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
                 foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {
@@ -65,7 +96,7 @@ internal static class CombatReadouts
                     displays.Remove(dead);
                 }
 
-                float lowest = 0;
+                float top = float.MaxValue;
                 foreach (var target in targets)
                 {
                     if (NCombatRoom.Instance?.GetCreatureNode(target) is not { } node) continue;
@@ -75,10 +106,12 @@ internal static class CombatReadouts
                     {
                         numbersTheme.SetFont("font", "Label", intentValue.GetThemeFont("normal_font"));
                         numbersTheme.SetFontSize("font_size", "Label", intentValue.GetThemeFontSize("normal_font_size"));
+                        areaText.AddThemeFontOverride("normal_font", intentValue.GetThemeFont("normal_font"));
+                        areaText.AddThemeFontSizeOverride("normal_font_size", intentValue.GetThemeFontSize("normal_font_size"));
                         hasIntentFont = true;
                     }
                     var bounds = node.Hitbox.GetGlobalRect();
-                    if (target.IsEnemy) lowest = Math.Max(lowest, bounds.End.Y);
+                    if (target.IsEnemy) top = Math.Min(top, bounds.Position.Y);
                     var pending = DelayedDamagePower.Entries(target);
                     int borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>()?.PendingDamage ?? 0;
                     if (!displays.TryGetValue(target, out var view))
@@ -103,7 +136,7 @@ internal static class CombatReadouts
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
                     view.Phase = FloatReadout(view.Panel, anchor, layer.GetGlobalMousePosition(), view.Phase);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
-                        Refresh(layer, target, view, pending, borrowed);
+                        Refresh(layer, target, view, pending, borrowed, attribution, areaIcon);
                 }
 
                 var areaEntries = DelayedDamagePower.AreaEntries(combat);
@@ -111,14 +144,26 @@ internal static class CombatReadouts
                 area.Visible = areaEntries.Count > 0;
                 if (area.Visible)
                 {
-                    area.Text = $"✹  Area · {string.Join(" + ", areaEntries.Select(entry => entry.Hits == 1
-                        ? $"{entry.DamagePerHit}" : $"{entry.DamagePerHit}×{entry.Hits}"))}";
-                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, lowest + 60),
+                    string text = $"[color=orange]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
+                    if (areaText.Text != text) areaText.Text = text;
+                    float relicBottom = NRun.Instance?.GlobalUi.RelicInventory.GetGlobalRect().End.Y ?? 0;
+                    float y = Math.Max(relicBottom + 12, Math.Min(top - 48, ui.GetViewportRect().Size.Y * 0.24f));
+                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, y),
                         layer.GetGlobalMousePosition(), areaPhase);
                 }
                 tick++;
             };
             timer.Start();
+
+            string AreaNumber(DelayedAttack entry)
+            {
+                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "orange";
+                string owner = attribution.GetValueOrDefault(entry.Owner) ?? "";
+                // RichTextLabel treats an opening bracket as markup.
+                owner = owner.Replace("[", "[lb]", StringComparison.Ordinal);
+                string hits = entry.Hits == 1 ? "" : $"×{entry.Hits}";
+                return $"[color={color}]{($"{owner} {entry.DamagePerHit}{hits}").TrimStart()}[/color]";
+            }
         });
     }
 
@@ -126,6 +171,9 @@ internal static class CombatReadouts
     {
         bool near = readout.GetGlobalRect().Grow(26).HasPoint(pointer);
         phase += near ? 0.045 : 0.13;
+        var viewport = readout.GetViewportRect().Size;
+        var size = readout.Size.Max(readout.GetCombinedMinimumSize()) * 1.12f;
+        if (anchor.X + size.X > viewport.X - 8) anchor.X = Math.Max(8, viewport.X - size.X - 8);
         readout.GlobalPosition = anchor + new Vector2(0, 4 * (float)Math.Sin(phase + anchor.X / 160));
         readout.Scale = readout.Scale.Lerp(Vector2.One * (near ? 1.12f : 1f), 0.24f);
         return phase;
@@ -134,10 +182,11 @@ internal static class CombatReadouts
     private static IHoverTip EntryTip(DelayedAttack attack)
         => attack.Source is { } card ? HoverTipFactory.FromCard(card) : HoverTipFactory.FromPotion(attack.Potion!);
 
-    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed)
+    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed, IReadOnlyDictionary<Player, string> attribution, Texture2D? areaIcon)
     {
         var projection = DelayedDamagePower.Project(target, pending);
-        var forecast = projection.Total;
+        var due = pending.Where(entry => !DelayedDamagePower.IsDeferred(entry)).ToArray();
+        var forecast = due.Length == pending.Count ? projection.Total : DelayedDamagePower.Project(target, due).Total;
         view.Borrowed.Visible = borrowed > 0;
         view.Borrowed.Text = $"♨  {borrowed} Borrowed Time";
         view.Total.Text = borrowed > 0 ? (forecast.HpLoss + borrowed).ToString() : forecast.Blocked + forecast.Capped > 0
@@ -173,7 +222,8 @@ internal static class CombatReadouts
                 row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, EntryTip(entry), HoverTipAlignment.Right);
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
-            string key = string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
+            bool deferred = DelayedDamagePower.IsDeferred(entry);
+            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
             if (row.HasMeta("chronoskimmer_queue") && row.GetMeta("chronoskimmer_queue").AsString() == key) continue;
             row.SetMeta("chronoskimmer_queue", key);
             foreach (var child in row.GetChildren())
@@ -181,7 +231,7 @@ internal static class CombatReadouts
                 row.RemoveChild(child);
                 child.QueueFree();
             }
-            if (entry.IsArea) row.AddChild(LabelOf("✹", Colors.Orange));
+            if (entry.IsArea) AddIcon(row, areaIcon);
             else if (entry.IsAttack) AddIcon(row, attackIcon);
             else row.AddChild(LabelOf("♨", Colors.Orange));
 
@@ -194,6 +244,7 @@ internal static class CombatReadouts
                 else groups.Add([hit]);
             }
             var color = entry.Owner.Character.MapDrawingColor;
+            if (attribution.TryGetValue(entry.Owner, out var name)) row.AddChild(LabelOf(name, color));
             var shared = groups.Count > 1 && groups[0][0].Modifiers.Count > 0
                 ? groups[0][0].Modifiers.Where(m => groups.All(g => g[0].Modifiers.Any(x => ModifierKey(x) == ModifierKey(m)))).ToArray()
                 : [];
@@ -216,8 +267,52 @@ internal static class CombatReadouts
             }
             if (groups.Count > 1) row.AddChild(LabelOf(")", color));
             foreach (var m in shared) AddMultiplier(row, m);
+            if (deferred)
+                foreach (var label in row.GetChildren().OfType<Label>())
+                    label.AddThemeColorOverride("font_color", Colors.Gray);
         }
         view.Panel.Visible = pending.Count > 0 || borrowed > 0;
+    }
+
+    internal static string[] Abbreviations(string[] names)
+    {
+        var letters = names.Select(name => string.Concat(name.Where(char.IsLetter))).ToArray();
+        var labels = new string[names.Length];
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < letters.Length; i++)
+        {
+            string name = letters[i];
+            for (int n = 1; n <= Math.Min(name.Length, 4); n++)
+            {
+                string prefix = name[..n];
+                if (letters.Where((_, index) => index != i).Any(other =>
+                    other.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) continue;
+                labels[i] = prefix;
+                used.Add(prefix);
+                break;
+            }
+        }
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels[i] is not null) continue;
+            string name = letters[i].Length > 0 ? letters[i] : names[i];
+            string prefix = name.Length > 0 ? name[..Math.Min(name.Length, 4)] : "?";
+            if (!used.Add(prefix))
+            {
+                int suffix = i + 1;
+                prefix = prefix[..Math.Min(3, prefix.Length)];
+                while (!used.Add($"{prefix}{suffix}")) suffix++;
+                prefix += suffix;
+            }
+            labels[i] = prefix;
+        }
+        return labels;
+    }
+
+    [HarmonyPatch(typeof(NHandCardHolder), nameof(NHandCardHolder.BeginDrag))]
+    private static class RaiseDraggedCard
+    {
+        private static void Postfix(NHandCardHolder __instance) => __instance.ZIndex = 60;
     }
 
     private static string ModifierKey(DelayedMultiplier m) => $"{m.Name}:{m.Factor}:{m.Additive}";
@@ -246,7 +341,7 @@ internal static class CombatReadouts
         {
             Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(18, 18), MouseFilter = Control.MouseFilterEnum.Ignore
+            CustomMinimumSize = new Vector2(32, 32), MouseFilter = Control.MouseFilterEnum.Ignore
         });
     }
 }

@@ -1,4 +1,5 @@
 using BaseLib.Extensions;
+using Chronoskimmer.ChronoskimmerCode.Cards;
 using BaseLib.Hooks;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Chronoskimmer.ChronoskimmerCode.UI;
@@ -35,7 +36,7 @@ internal static class OrderedScry
             && choice.Select(i => i / 2).Distinct().Count() == seen.Count;
         var codes = complete ? choice : Enumerable.Range(0, seen.Count).Select(i => i * 2).ToList();
         var discarded = codes.Where(i => (i & 1) != 0).Select(i => seen[i / 2])
-            .Where(c => c.Pile == draw).ToList();
+            .Where(c => c.Pile == draw && c is not ImpendingDoom).ToList();
         var discard = PileType.Discard.GetPile(player);
         foreach (var card in discarded)
         {
@@ -45,7 +46,7 @@ internal static class OrderedScry
         }
 
         var remaining = seen.Except(discarded).Where(c => c.Pile == draw).ToList();
-        var order = codes.Where(i => (i & 1) == 0).Select(i => seen[i / 2]).Where(c => c.Pile == draw).ToList();
+        var order = codes.Select(i => seen[i / 2]).Where(c => c.Pile == draw && !discarded.Contains(c)).ToList();
         if (!remaining.SequenceEqual(order) && remaining.All(c => c.Pile == draw))
         {
             var slots = draw.Cards.Select((card, i) => (card, i))

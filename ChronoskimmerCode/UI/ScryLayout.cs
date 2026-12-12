@@ -5,23 +5,6 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class ScryLayout
 {
-    private static readonly Shader CardFade = new()
-    {
-        Code = """
-            shader_type canvas_item;
-            render_mode unshaded;
-            uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
-            uniform bool upper;
-            void fragment() {
-                vec4 cards = textureLod(screen_texture, SCREEN_UV, 0.0);
-                if (cards.a > 0.0001) cards.rgb /= cards.a;
-                float side = upper ? 0.5 - SCREEN_UV.y : SCREEN_UV.y - 0.5;
-                cards.a *= smoothstep(0.0, 0.043, side);
-                COLOR *= cards;
-            }
-            """
-    };
-
     private static readonly Shader OuterShadow = new()
     {
         Code = """
@@ -34,40 +17,36 @@ internal static class ScryLayout
             """
     };
 
-    internal static void MoveScrollbarLeft(NCardGrid grid)
+    internal static void InsetScrollbar(NCardGrid grid)
     {
         var scrollbar = grid.GetNode<Control>("Scrollbar");
-        scrollbar.SetAnchorAndOffset(Side.Left, 0, 30);
-        scrollbar.SetAnchorAndOffset(Side.Right, 0, 80);
+        scrollbar.SetAnchorAndOffset(Side.Left, 1, -255);
+        scrollbar.SetAnchorAndOffset(Side.Right, 1, -205);
     }
 
-    internal static void FadeAtSeam(NCardGrid grid, bool upper)
+    internal static void ClipAtSeam(NCardGrid grid, bool upper)
     {
         grid.ClipContents = true;
-        MoveScrollbarLeft(grid);
-
+        InsetScrollbar(grid);
         var border = grid.GetNode<TextureRect>("BorderGradient");
-        var shadowMaterial = new ShaderMaterial { Shader = OuterShadow };
-        shadowMaterial.SetShaderParameter("upper", upper);
-        border.Material = shadowMaterial;
+        var shadow = new ShaderMaterial { Shader = OuterShadow };
+        shadow.SetShaderParameter("upper", upper);
+        border.Material = shadow;
         border.MouseFilter = Control.MouseFilterEnum.Ignore;
+    }
 
-        var content = grid.GetNode<Control>("%ScrollContainer");
-        var groupMaterial = new ShaderMaterial { Shader = CardFade };
-        groupMaterial.SetShaderParameter("upper", upper);
-        var group = new CanvasGroup { Material = groupMaterial };
-        var bounds = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        grid.AddChild(group);
-        grid.MoveChild(group, 0);
-        group.AddChild(bounds);
-        var offsets = new Vector4(content.OffsetLeft, content.OffsetTop, content.OffsetRight, content.OffsetBottom);
-        content.Reparent(bounds, false);
-        content.OffsetLeft = offsets.X;
-        content.OffsetTop = offsets.Y;
-        content.OffsetRight = offsets.Z;
-        content.OffsetBottom = offsets.W;
-        grid.Resized += Fit;
-        Fit();
-        void Fit() => bounds.Size = grid.Size;
+    internal static void FadeCards(NCardGrid grid, bool upper)
+    {
+        var area = grid.GetGlobalRect();
+        float edge = upper ? area.End.Y : area.Position.Y;
+        foreach (var holder in grid.CurrentlyDisplayedCardHolders)
+        {
+            if (holder.CardNode is not { } visual) continue;
+            var bounds = visual.GetGlobalRect();
+            float distance = upper ? edge - bounds.GetCenter().Y : bounds.GetCenter().Y - edge;
+            var color = holder.Modulate;
+            color.A = Mathf.SmoothStep(-bounds.Size.Y / 2, bounds.Size.Y / 2 + 28, distance);
+            holder.Modulate = color;
+        }
     }
 }

@@ -8,7 +8,6 @@ using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
-using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Nodes.Screens.ScreenContext;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
@@ -20,7 +19,7 @@ internal static class DrawPileReadout
         if (player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic) return;
         var pile = PileType.Draw.GetPile(player);
         var preview = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        ui.Hand.AddChild(preview);
+        ui.AddChild(preview);
         NHandCardHolder? top = null;
         NHandCardHolder? bottom = null;
 
@@ -42,13 +41,12 @@ internal static class DrawPileReadout
         UpdateVisibility();
         ScheduleRefresh();
 
-        void Place() => preview.GlobalPosition = ui.EnergyCounterContainer.GlobalPosition + new Vector2(76, -420);
+        void Place() => preview.GlobalPosition = ui.EnergyCounterContainer.GlobalPosition + new Vector2(76, -485);
 
         void UpdateVisibility()
         {
-            var overlay = NOverlayStack.Instance?.Peek();
             preview.Visible = NCapstoneContainer.Instance?.CurrentCapstoneScreen is null
-                && NMapScreen.Instance?.IsOpen != true && overlay is null or RealityOverlay;
+                && NMapScreen.Instance?.IsOpen != true;
         }
 
         void ScheduleRefresh() => Callable.From(Refresh).CallDeferred();
