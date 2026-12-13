@@ -1,3 +1,4 @@
+using BaseLib.Extensions;
 using BaseLib.Abstracts;
 using BaseLib.Utils;
 using Chronoskimmer.ChronoskimmerCode.Character;
@@ -9,7 +10,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Potions;
 public abstract class ChronoskimmerPotion : CustomPotionModel
 {
 	public override string? CustomPackedImagePath =>
-		"potion.png".PotionImagePath();
+		$"{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".PotionImagePath();
 	public override string? CustomPackedOutlinePath =>
-		"potion.png".PotionOutlineImagePath();
+		$"{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".PotionOutlineImagePath();
 }

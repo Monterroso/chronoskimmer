@@ -25,11 +25,11 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
-    public Player Owner => Source?.Owner ?? Potion!.Owner;
+    public Player Owner => Source?.Owner ?? Potion?.Owner ?? DebugOwner!;
     public Creature Dealer => Owner.Creature;
 }
 
@@ -90,6 +90,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     {
         if (target.CombatState is not { } combat) return new(default, []);
         int flutter = target.GetPowerAmount<FlutterPower>();
+        int slippery = target.GetPowerAmount<SlipperyPower>();
+        int initialSlippery = slippery;
         int block = target.Block;
         if (combat.CurrentSide != target.Side && Hook.ShouldClearBlock(combat, target, out _))
             block = 0;
@@ -139,8 +141,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                     if (shrink != 1m) mods.Add(new("Incoming Shrink", shrink, ModelDb.Power<ShrinkPower>().Icon));
                     if (entry.Slow != 1m) mods.Add(new("Slowed", entry.Slow, entry.SlowIcon));
                     int adjusted = Math.Max(0, (int)damage);
-                    hits.Add(new(adjusted, mods));
                     int unblocked = DelayedForecast.ApplyBlock(ref remainingBlock, adjusted);
+                    if (unblocked > 0 && slippery > 0)
+                    {
+                        slippery--;
+                        mods.Add(new("Slippery", 1m, ModelDb.Power<SlipperyPower>().Icon, 1 - unblocked));
+                    }
+                    hits.Add(new(adjusted, mods));
                     if (flutter > 0 && unblocked > 0 && sources.OfType<FlutterPower>().Any())
                         flutter--;
                 }
@@ -150,7 +157,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         }
 
         var totals = DelayedForecast.Calculate(block, target.GetPowerAmount<HardToKillPower>(),
-            rows.SelectMany(row => row.Hits).Select(hit => (hit.Damage, 1)));
+            rows.SelectMany(row => row.Hits).Select(hit => (hit.Damage, 1)), initialSlippery);
         return new(totals, rows);
     }
 
@@ -171,8 +178,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
-        => HealthBarForecasts.Single(Project(context.Creature, Entries(context.Creature)).Total.HpLoss,
-            new Color("b559df"), HealthBarForecastDirection.FromRight,
+        => HealthBarForecasts.Single(Project(context.Creature, Entries(context.Creature).Where(entry => !IsDeferred(entry)).ToArray()).Total.HpLoss,
+            new Color("00ffc6"), HealthBarForecastDirection.FromRight,
             HealthBarForecastOrder.ForSideTurnEnd(context.Creature, context.Creature.Side));
 
     private static DelayedAttack MakeEntry(CardModel source, int damage, int hits, CardPlay? play,
@@ -348,7 +355,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 
     public override Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-        => side == CombatSide.Enemy && Owner.IsEnemy ? Resolve(context, Owner, consume: true) : Task.CompletedTask;
+        => side == CombatSide.Enemy ? Resolve(context, Owner, consume: true) : Task.CompletedTask;
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength)

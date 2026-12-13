@@ -23,7 +23,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                 vec2 mask = texture(glow_mask, SCREEN_UV).rg;
                 vec3 backdrop = vec3(gray * 0.57) + vec3(0.37, 0.81, 1.0) * mask.r;
                 // Sample the original glyph at its drawn coordinates, over the halo.
-                float ink = smoothstep(0.42, 0.90, max(original.r, max(original.g, original.b))) * mask.g;
+                float ink = smoothstep(0.76, 0.98, max(original.r, max(original.g, original.b))) * mask.g;
                 COLOR = vec4(mix(backdrop, vec3(0.56, 0.94, 1.0), ink), 1.0);
             }
             """
@@ -175,11 +175,16 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
                 {
                     var point = new Vector2(x * 4 + 2, y * 4 + 2);
                     float halo = 1 - Mathf.SmoothStep(0, radius, point.DistanceTo(center));
-                    float cursor = 1 - Mathf.SmoothStep(0, 42, point.DistanceTo(pointer));
+                    float cursor = 1 - Mathf.SmoothStep(0, 76, point.DistanceTo(pointer));
                     int pixel = (y * dimensions.X + x) * 2;
                     _maskPixels[pixel] = Math.Max(_maskPixels[pixel],
-                        (byte)Mathf.RoundToInt(255 * halo * (0.22f + 0.56f * cursor)));
-                    if (Targets[index].Variable is null && core.Grow(1).HasPoint(point)) _maskPixels[pixel + 1] = 255;
+                        (byte)Mathf.RoundToInt(255 * halo * (0.19f + 0.38f * cursor)));
+                    if (Targets[index].Variable is null)
+                    {
+                        var relative = (point - center) / (core.Size * 0.72f + Vector2.One * 3);
+                        byte textMask = (byte)Mathf.RoundToInt(255 * (1 - Mathf.SmoothStep(0.7f, 1.2f, relative.Length())));
+                        _maskPixels[pixel + 1] = Math.Max(_maskPixels[pixel + 1], textMask);
+                    }
                 }
             }
             _mask!.SetData(dimensions.X, dimensions.Y, false, Image.Format.Rg8, _maskPixels);
@@ -189,7 +194,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         PositionArrows();
     }
 
-    private static float Radius(Rect2 bounds) => Math.Max(bounds.Size.X, bounds.Size.Y) * 1.5f;
+    private static float Radius(Rect2 bounds) => bounds.HasArea() ? 7f * Mathf.Sqrt(Math.Max(bounds.Size.X, bounds.Size.Y)) : 0;
 
     private static Rect2 TextBounds(Control control)
     {

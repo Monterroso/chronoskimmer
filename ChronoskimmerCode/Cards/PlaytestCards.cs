@@ -30,8 +30,9 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
+    protected override bool ShouldGlowGoldInternal => Owner.Creature.GetPowerAmount<BlockNextTurnPower>() > 0;
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Attack(context, play, Scale(9, 11) * (Owner.Creature.GetPowerAmount<BlockNextTurnPower>() > 0 ? 2 : 1));
+        => Attack(context, play, Scale(9, 11) * (ShouldGlowGoldInternal ? 2 : 1));
 }
 
 [CustomID("CHRONOSKIMMER-WRATH")]
@@ -43,14 +44,14 @@ public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRari
 }
 
 [CustomID("CHRONOSKIMMER-CALM")]
-public sealed class Calm() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
+public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayBlock(context, play, Scale(7, 10));
+        await DelayBlock(context, play, Scale(8, 11));
         await Apply<NextTurnEnergyPower>(context, Owner.Creature, 2);
     }
 }
@@ -105,7 +106,7 @@ public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity
 }
 
 [CustomID("CHRONOSKIMMER-END_OF_TIME")]
-public sealed class EndOfTime() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class NowOrNever() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];

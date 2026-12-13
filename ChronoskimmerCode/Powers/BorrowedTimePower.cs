@@ -39,12 +39,6 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             ? Settle((int)amount)
             : Task.CompletedTask;
 
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
-        Creature? applier, CardModel? cardSource)
-        => amount > 0 && power is BlockNextTurnPower nextTurn && nextTurn.Owner == Owner
-            ? DelayedBlock.SettleApplied(nextTurn, (int)amount)
-            : Task.CompletedTask;
-
     internal Task Settle(int amount)
     {
         foreach (int turn in _dueByTurn.Keys.ToArray())
@@ -63,7 +57,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         => target == Owner && !DelayedBlock.IsCalculating ? 0 : 1;
 
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
-        => HealthBarForecasts.Single(PendingDamage, new Color("b559df"), HealthBarForecastDirection.FromRight,
+        => HealthBarForecasts.Single(PendingDamage, new Color("00ffc6"), HealthBarForecastDirection.FromRight,
             HealthBarForecastOrder.ForSideTurnEnd(context.Creature, CombatSide.Player));
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)

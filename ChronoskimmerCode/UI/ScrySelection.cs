@@ -73,10 +73,10 @@ internal static partial class ScrySelection
     }
 
     [HarmonyPatch(typeof(NCombatPileCardSelectScreen), "OnCardClicked")]
-    private static class KeepImpendingDoom
+    private static class KeepOnATimer
     {
         private static bool Prefix(NCombatPileCardSelectScreen __instance, CardModel card)
-            => card is not ImpendingDoom || !__instance.HasMeta("chronoskimmer_scry");
+            => card is not OnATimer || !__instance.HasMeta("chronoskimmer_scry");
     }
 
     private sealed partial class ScryControls : Node
@@ -106,6 +106,8 @@ internal static partial class ScrySelection
 
         internal void ClearDecorations()
         {
+            if (LowerGrid is { } lower && GodotObject.IsInstanceValid(lower))
+                foreach (var holder in lower.CurrentlyDisplayedCardHolders) holder.Modulate = Colors.White;
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 holder.Modulate = Colors.White;

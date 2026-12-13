@@ -4,7 +4,7 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
 {
     public int HpLoss => Total - Blocked - Capped;
 
-    internal static DelayedForecast Calculate(int block, int cap, IEnumerable<(int PerHit, int Hits)> attacks)
+    internal static DelayedForecast Calculate(int block, int cap, IEnumerable<(int PerHit, int Hits)> attacks, int slippery = 0)
     {
         int total = 0, blocked = 0, capped = 0;
         foreach (var attack in attacks)
@@ -13,7 +13,12 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
                 int unblocked = ApplyBlock(ref block, attack.PerHit);
                 total += attack.PerHit;
                 blocked += attack.PerHit - unblocked;
-                if (cap > 0) capped += Math.Max(0, unblocked - cap);
+                if (unblocked > 0 && slippery > 0)
+                {
+                    capped += Math.Max(0, unblocked - 1);
+                    slippery--;
+                }
+                else if (cap > 0) capped += Math.Max(0, unblocked - cap);
             }
         return new(total, blocked, capped);
     }
