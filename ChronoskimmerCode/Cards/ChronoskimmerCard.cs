@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Combat;
 using BaseLib.Abstracts;
 using BaseLib.Commands;
 using BaseLib.Extensions;
@@ -22,11 +23,20 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rarity, TargetType target,
     bool gainsBlock = false) : CustomCardModel(cost, type, rarity, target, showInCardLibrary: rarity != CardRarity.Token)
 {
-    // Replace these bundled template placeholders when original art is ready.
-    public override string CustomPortraitPath => "res://Chronoskimmer/images/card_portraits/big/card.png";
-    public override string PortraitPath => "res://Chronoskimmer/images/card_portraits/card.png";
+    private string GetPortrait(string directory)
+    {
+        string folder = $"{MainFile.ResPath}/images/card_portraits/{directory}";
+        string path = $"{folder}{Id.Entry.RemovePrefix().ToLowerInvariant()}.png";
+        return Godot.ResourceLoader.Exists(path) ? path : $"{folder}card.png";
+    }
+
+    public override string CustomPortraitPath => GetPortrait("big/");
+    public override string PortraitPath => GetPortrait("");
     public override string BetaPortraitPath => PortraitPath;
     public override bool GainsBlock => gainsBlock;
+
+    protected bool IsFirstPlayOfTurn => CombatState is { } combat &&
+        !CombatManager.Instance.History.CardPlaysFinished.Any(entry => entry.Actor == Owner.Creature && entry.HappenedThisTurn(combat));
 
     protected int Scale(int basic, int upgraded) => IsUpgraded ? upgraded : basic;
     protected int Value(int index) => DynamicVars[DisplayVariableName(index)].IntValue;

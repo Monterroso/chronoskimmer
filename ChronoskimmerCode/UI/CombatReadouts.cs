@@ -16,6 +16,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -24,6 +25,10 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static class CombatReadouts
 {
+    private static readonly Color DamageColor = new("00ffc6");
+    private static readonly Func<NTargetManager, Node?> GetHoveredTarget =
+        AccessTools.MethodDelegate<Func<NTargetManager, Node?>>(AccessTools.PropertyGetter(typeof(NTargetManager), "HoveredNode"));
+
     private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows, Label Borrowed,
         Dictionary<DelayedAttack, HBoxContainer> Attacks)
     {
@@ -48,9 +53,10 @@ internal static class CombatReadouts
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
             var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
-            const string combustIcon = "res://images/atlases/power_atlas.sprites/combust_power.tres";
-            var areaIcon = ResourceLoader.Exists(combustIcon)
-                ? GD.Load<Texture2D>(combustIcon) : ModelDb.Power<FlameBarrierPower>().Icon;
+            var areaIcon = LoadIcon("delayed-area");
+            var attackIcon = LoadIcon("delayed-attack");
+            var areaAttackIcon = LoadIcon("delayed-attack-area");
+            var effectIcon = LoadIcon("delayed-effect");
             AddIcon(area, areaIcon);
             var areaText = new RichTextLabel
             {
@@ -78,7 +84,7 @@ internal static class CombatReadouts
             var timer = new Godot.Timer { WaitTime = 0.05 };
             layer.AddChild(timer);
             int tick = 0;
-            var delayedIcon = GD.Load<Texture2D>("res://Chronoskimmer/images/powers/power.png");
+            var delayedIcon = LoadIcon("delayed-generic");
 
             timer.Timeout += () =>
             {
@@ -96,9 +102,10 @@ internal static class CombatReadouts
                     displays.Remove(dead);
                 }
 
-                bool targeting = NRun.Instance?.GlobalUi.TargetManager.IsInSelection == true;
+                var targetManager = NRun.Instance?.GlobalUi.TargetManager;
+                bool targeting = targetManager?.IsInSelection == true;
+                var hovered = targeting ? GetHoveredTarget(targetManager!) : null;
                 var mouse = layer.GetGlobalMousePosition();
-                layer.Modulate = targeting ? new Color(1, 1, 1, 0.2f) : Colors.White;
                 SetHover(area, targeting);
                 foreach (var target in targets)
                 {
@@ -122,23 +129,24 @@ internal static class CombatReadouts
                         var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         var summary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         AddIcon(summary, delayedIcon);
-                        var total = LabelOf("", Colors.White);
+                        var total = LabelOf("", DamageColor);
                         summary.AddChild(total);
                         panel.AddChild(summary);
                         panel.AddChild(new HSeparator());
                         var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         panel.AddChild(rows);
                         layer.AddChild(panel);
-                        var borrowedRow = LabelOf("", Colors.MediumPurple);
+                        var borrowedRow = LabelOf("", DamageColor);
                         panel.AddChild(borrowedRow);
                         view = new(panel, total, rows, borrowedRow, new(ReferenceEqualityComparer.Instance));
                         displays[target] = view;
                     }
 
+                    view.Panel.Modulate = node == hovered ? new Color(1, 1, 1, 0.3f) : Colors.White;
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
                     view.Phase = FloatReadout(view.Panel, anchor, mouse, view.Phase, targeting);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
-                        Refresh(layer, target, view, pending, borrowed, attribution, areaIcon);
+                        Refresh(layer, target, view, pending, borrowed, attribution, attackIcon, areaAttackIcon, effectIcon, areaIcon);
                     foreach (var row in view.Attacks.Values) SetHover(row, targeting);
                 }
 
@@ -147,7 +155,7 @@ internal static class CombatReadouts
                 area.Visible = areaEntries.Count > 0;
                 if (area.Visible)
                 {
-                    string text = $"[color=orange]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
+                    string text = $"[color=#00ffc6]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
                     if (areaText.Text != text) areaText.Text = text;
                     var inventory = NRun.Instance?.GlobalUi.RelicInventory;
                     var bar = inventory?.GetGlobalRect() ?? default;
@@ -162,7 +170,7 @@ internal static class CombatReadouts
 
             string AreaNumber(DelayedAttack entry)
             {
-                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "orange";
+                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "#00ffc6";
                 string owner = attribution.GetValueOrDefault(entry.Owner) ?? "";
                 // RichTextLabel treats an opening bracket as markup.
                 owner = owner.Replace("[", "[lb]", StringComparison.Ordinal);
@@ -192,10 +200,17 @@ internal static class CombatReadouts
         return phase;
     }
 
-    private static IHoverTip EntryTip(DelayedAttack attack)
-        => attack.Source is { } card ? HoverTipFactory.FromCard(card) : HoverTipFactory.FromPotion(attack.Potion!);
+    private static Texture2D LoadIcon(string name) =>
+        GD.Load<Texture2D>($"res://Chronoskimmer/images/combat/{name}.png");
 
-    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed, IReadOnlyDictionary<Player, string> attribution, Texture2D? areaIcon)
+    private static IHoverTip EntryTip(DelayedAttack attack)
+        => attack.Source is { } card ? HoverTipFactory.FromCard(card)
+            : attack.Potion is { } potion ? HoverTipFactory.FromPotion(potion)
+            : new HoverTip(new LocString("powers", "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.title"),
+                new LocString("powers", "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.description"));
+
+    private static void Refresh(Control layer, Creature target, EnemyDisplay view, IReadOnlyList<DelayedAttack> pending, int borrowed, IReadOnlyDictionary<Player, string> attribution,
+        Texture2D attackIcon, Texture2D areaAttackIcon, Texture2D effectIcon, Texture2D areaIcon)
     {
         var projection = DelayedDamagePower.Project(target, pending);
         var due = pending.Where(entry => !DelayedDamagePower.IsDeferred(entry)).ToArray();
@@ -222,7 +237,6 @@ internal static class CombatReadouts
             tween.Chain().TweenCallback(Callable.From(row.QueueFree));
         }
 
-        var attackIcon = pending.Any(x => x.IsAttack) ? new SingleAttackIntent(1).GetTexture([target], target) : null;
         foreach (var item in projection.Entries)
         {
             var entry = item.Attack;
@@ -244,7 +258,8 @@ internal static class CombatReadouts
                 row.RemoveChild(child);
                 child.QueueFree();
             }
-            AddIcon(row, entry.IsArea ? areaIcon : entry.IsAttack ? attackIcon : null, source: true);
+            AddIcon(row, entry.IsArea ? (entry.IsAttack ? areaAttackIcon : areaIcon)
+                : (entry.IsAttack ? attackIcon : effectIcon));
 
             var groups = new List<List<DelayedDamagePower.ProjectedHit>>();
             foreach (var hit in item.Hits)
@@ -264,12 +279,12 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                var damageNumber = LabelOf(entry.DamagePerHit.ToString(), color);
+                var damageNumber = LabelOf(entry.DamagePerHit.ToString(), DamageColor);
                 damageNumber.SetMeta("shape_reality_damage", true);
                 row.AddChild(damageNumber);
                 if (group.Count > 1)
                 {
-                    var hitNumber = LabelOf($"×{group.Count}", color);
+                    var hitNumber = LabelOf($"×{group.Count}", DamageColor);
                     hitNumber.SetMeta("shape_reality_count", true);
                     row.AddChild(hitNumber);
                 }
@@ -347,21 +362,9 @@ internal static class CombatReadouts
 
     private static readonly Vector2 SourceIconSize = new(32, 32);
 
-    private static void AddIcon(HBoxContainer row, Texture2D? icon, bool source = false)
+    private static void AddIcon(HBoxContainer row, Texture2D? icon)
     {
-        if (icon is null)
-        {
-            if (source)
-            {
-                var symbol = LabelOf("♨", Colors.Orange);
-                symbol.HorizontalAlignment = HorizontalAlignment.Center;
-                symbol.VerticalAlignment = VerticalAlignment.Center;
-                symbol.AddThemeFontSizeOverride("font_size", 26);
-                symbol.CustomMinimumSize = SourceIconSize;
-                row.AddChild(symbol);
-            }
-            return;
-        }
+        if (icon is null) return;
         row.AddChild(new TextureRect
         {
             Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,

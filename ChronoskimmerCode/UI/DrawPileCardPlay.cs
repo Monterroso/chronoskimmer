@@ -201,6 +201,18 @@ internal static class DrawPileCardPlay
         }
     }
 
+    [HarmonyPatch(typeof(NPlayerHand), "RefreshLayout")]
+    private static class KeepHandNumbers
+    {
+        private static void Postfix(NPlayerHand __instance)
+        {
+            if (HandPlay(__instance)?.Holder is not { } holder || !Edges.TryGetValue(holder, out _)) return;
+            var active = __instance.ActiveHolders;
+            for (int i = 0; i < active.Count; i++) active[i].SetIndexLabel(i + 1);
+            holder.SetIndexLabel(0);
+        }
+    }
+
     [HarmonyPatch(typeof(NMouseCardPlay), "get_PlayZoneThreshold")]
     private static class EdgePlayZone
     {
@@ -208,8 +220,7 @@ internal static class DrawPileCardPlay
         {
             // An edge starts higher than a hand card. Use the hand's play zone
             // so aiming down at a valid enemy does not cancel the play.
-            if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _)
-                && holder.CardModel?.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly)
+            if (__instance.Holder is { } holder && Edges.TryGetValue(holder, out _))
                 __result = __instance.GetViewport().GetVisibleRect().Size.Y * 0.95f;
         }
     }

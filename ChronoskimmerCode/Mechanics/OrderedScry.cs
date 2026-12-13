@@ -40,7 +40,7 @@ internal static class OrderedScry
             && choice.Select(i => i / 2).Distinct().Count() == seen.Count;
         var codes = complete ? choice : Enumerable.Range(0, seen.Count).Select(i => i * 2).ToList();
         var discarded = codes.Where(i => (i & 1) != 0).Select(i => seen[i / 2])
-            .Where(c => c.Pile == draw && c is not ImpendingDoom).ToList();
+            .Where(c => c.Pile == draw && c is not OnATimer).ToList();
         var discard = PileType.Discard.GetPile(player);
         foreach (var card in discarded)
         {

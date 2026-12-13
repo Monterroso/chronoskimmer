@@ -20,6 +20,11 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
         => props.HasFlag(ValueProp.Move) && (target == Owner || dealer == Owner) ? 1.5m : 1m;
 
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+        => power is MegaCrit.Sts2.Core.Models.Powers.BlockNextTurnPower && power.Owner == Owner && amount > 0
+            ? PowerCmd.Remove(this) : Task.CompletedTask;
+
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
         => side == Owner.Side ? PowerCmd.Remove(this) : Task.CompletedTask;
 }
