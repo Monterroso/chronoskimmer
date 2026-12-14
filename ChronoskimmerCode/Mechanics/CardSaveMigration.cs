@@ -1,5 +1,6 @@
 using Chronoskimmer.ChronoskimmerCode.Cards;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.DevConsole.ConsoleCommands;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
@@ -27,7 +28,38 @@ internal static class CardSaveMigration
             "CHRONOSKIMMER-CROSSING_TIMELINES" => ModelDb.Card<ParallelTimeline>().Id,
             "CHRONOSKIMMER-END_OF_TIMES" => ModelDb.Card<NowOrNever>().Id,
             "CHRONOSKIMMER-EXPUNGER" => ModelDb.Card<Phaser>().Id,
+            "CHRONOSKIMMER-FUTURE_CLEAVE" => ModelDb.Card<RippleInTime>().Id,
+            "CHRONOSKIMMER-FORESEE_LIFE" => ModelDb.Card<RepeatDefend>().Id,
+            "CHRONOSKIMMER-FORESEE_DEATH" => ModelDb.Card<RepeatStrike>().Id,
+            "CHRONOSKIMMER-PROMISED_DEATH" => ModelDb.Card<ChaptersEnd>().Id,
+            "CHRONOSKIMMER-SLOW_TIME" => ModelDb.Card<SpeedLimit>().Id,
+            "CHRONOSKIMMER-CHEAT_TIME" => ModelDb.Card<CarpeDiem>().Id,
+            "CHRONOSKIMMER-DOPPLEGANGER" => ModelDb.Card<Doppleganger>().Id,
+            "CHRONOSKIMMER-WRATH" => ModelDb.Card<Accelerate>().Id,
+            "CHRONOSKIMMER-CALM" => ModelDb.Card<BetterTomorrow>().Id,
+            "CHRONOSKIMMER-TRIGGER_POINTS" => ModelDb.Card<TempusFugit>().Id,
+            "CHRONOSKIMMER-FORESEE_CALAMITY" => ModelDb.Card<UnleashPsyche>().Id,
+            "CHRONOSKIMMER-ALL_IN_THEIR_HEADS" => ModelDb.Card<Reverberations>().Id,
+            "CHRONOSKIMMER-INVESTMENT" => ModelDb.Card<TimeInvestment>().Id,
+            "CHRONOSKIMMER-FAST_FORWARD" => ModelDb.Card<StuckOnReplay>().Id,
+            "CHRONOSKIMMER-DEJAVU" => ModelDb.Card<DejaVuStrike>().Id,
+            "CHRONOSKIMMER-IMPENDING_DOOM" => ModelDb.Card<OnATimer>().Id,
+            "CHRONOSKIMMER-VIVID-VISIONS" => ModelDb.Card<VividVisions>().Id,
+            "CHRONOSKIMMER-MOMENTARY_INSIGHT" => ModelDb.Card<Manifesting>().Id,
+            "CHRONOSKIMMER-TIMELINE_CROSSOVER" => ModelDb.Card<ParallelTimeline>().Id,
+            "CHRONOSKIMMER-END_OF_TIME" => ModelDb.Card<NowOrNever>().Id,
             _ => save.Id
         };
+    }
+    // Old saves used EPIPHANY for the card now called Inspiration.
+    [HarmonyPatch(typeof(CardConsoleCmd), nameof(CardConsoleCmd.Process))]
+    private static class ResolveEpiphanyConsoleName
+    {
+        private static void Prefix(ref string[] args)
+        {
+            if (args.Length == 0 || !args[0].Equals("CHRONOSKIMMER-EPIPHANY", StringComparison.OrdinalIgnoreCase)) return;
+            args = (string[])args.Clone();
+            args[0] = "CHRONOSKIMMER-EPIPHANY_SKILL";
+        }
     }
 }

@@ -93,6 +93,15 @@ internal static partial class ScrySelection
         private int _from;
         private int _to;
 
+        private readonly ScrySeamFade _upperFade = new(upper: true);
+        private readonly ScrySeamFade _lowerFade = new(upper: false);
+
+        public override void _ExitTree()
+        {
+            _upperFade.Clear();
+            _lowerFade.Clear();
+        }
+
         internal NCardGrid Grid { get; init; } = null!;
         internal NCardGrid? LowerGrid { get; set; }
         internal List<CardModel> Order { get; init; } = [];
@@ -106,8 +115,8 @@ internal static partial class ScrySelection
 
         internal void ClearDecorations()
         {
-            if (LowerGrid is { } lower && GodotObject.IsInstanceValid(lower))
-                foreach (var holder in lower.CurrentlyDisplayedCardHolders) holder.Modulate = Colors.White;
+            _upperFade.Clear();
+            _lowerFade.Clear();
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 holder.Modulate = Colors.White;
@@ -207,8 +216,9 @@ internal static partial class ScrySelection
             RefreshHighlights();
             if (LowerGrid is { } lower)
             {
-                ScryLayout.FadeCards(Grid, upper: true);
-                ScryLayout.FadeCards(lower, upper: false);
+                ScryLayout.InsetScrollbar(Grid);
+                _upperFade.Refresh(Grid);
+                _lowerFade.Refresh(lower);
             }
 
             if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;

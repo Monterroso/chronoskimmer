@@ -63,7 +63,7 @@ public sealed class FuturePummel() : ChronoskimmerCard(1, CardType.Attack, CardR
     }
 }
 
-[CustomID("CHRONOSKIMMER-FUTURE_CLEAVE")]
+[CustomID("CHRONOSKIMMER-RIPPLE_IN_TIME")]
 public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
@@ -78,7 +78,7 @@ public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardR
     }
 }
 
-[CustomID("CHRONOSKIMMER-FORESEE_LIFE")]
+[CustomID("CHRONOSKIMMER-REPEAT_DEFEND")]
 public sealed class RepeatDefend() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
     protected override int[] RealityValueIndices => [3];
@@ -95,7 +95,7 @@ public sealed class RepeatDefend() : ChronoskimmerCard(2, CardType.Skill, CardRa
     }
 }
 
-[CustomID("CHRONOSKIMMER-FORESEE_DEATH")]
+[CustomID("CHRONOSKIMMER-REPEAT_STRIKE")]
 public sealed class RepeatStrike() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int[] RealityValueIndices => [3];
@@ -131,7 +131,7 @@ public sealed class RecurringDisaster() : ChronoskimmerCard(1, CardType.Attack, 
     }
 }
 
-[CustomID("CHRONOSKIMMER-VIVID-VISIONS")]
+[CustomID("CHRONOSKIMMER-VIVID_VISIONS")]
 public sealed class VividVisions() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
@@ -197,7 +197,7 @@ public sealed class Realization() : ChronoskimmerCard(1, CardType.Skill, CardRar
     }
 }
 
-[CustomID("CHRONOSKIMMER-PROMISED_DEATH")]
+[CustomID("CHRONOSKIMMER-CHAPTERS_END")]
 public sealed class ChaptersEnd() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
@@ -242,7 +242,7 @@ public sealed class Confidence() : ChronoskimmerCard(1, CardType.Skill, CardRari
     }
 }
 
-[CustomID("CHRONOSKIMMER-TRIGGER_POINTS")]
+[CustomID("CHRONOSKIMMER-TEMPUS_FUGIT")]
 public sealed class TempusFugit() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
@@ -272,7 +272,7 @@ public sealed class ExpectPain() : ChronoskimmerCard(1, CardType.Skill, CardRari
     }
 }
 
-[CustomID("CHRONOSKIMMER-SLOW_TIME")]
+[CustomID("CHRONOSKIMMER-SPEED_LIMIT")]
 public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
