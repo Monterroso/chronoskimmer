@@ -1,0 +1,177 @@
+name: Codex playtest issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: codex-playtest-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    # The numeric account ID stays the same if the reporter changes their login.
+    if: github.repository == 'Monterroso/chronoskimmer' && github.event.issue.user.id == 357551306 && github.event.sender.id == 357551306
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      base: ${{ steps.base.outputs.branch }}
+      commit: ${{ steps.base.outputs.commit }}
+      changed: ${{ steps.patch.outputs.changed }}
+      missing: ${{ steps.issue.outputs.missing }}
+    steps:
+      - name: Check out workflow scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: control
+          persist-credentials: false
+      - name: Check out current playtest source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ vars.CHRONOSKIMMER_PLAYTEST_BASE || 'review/chronoskimmer-playtest-13' }}
+          path: source
+          persist-credentials: false
+      - name: Record the build base
+        id: base
+        working-directory: source
+        env:
+          BASE_BRANCH: ${{ vars.CHRONOSKIMMER_PLAYTEST_BASE || 'review/chronoskimmer-playtest-13' }}
+        run: |
+          git check-ref-format "refs/heads/$BASE_BRANCH"
+          test "$(git branch --show-current)" = "$BASE_BRANCH"
+          test -f Chronoskimmer.csproj
+          printf 'branch=%s\ncommit=%s\n' "$BASE_BRANCH" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 9.0.x
+      - name: Restore project dependencies for Codex
+        working-directory: source
+        run: dotnet restore Chronoskimmer.sln -p:UseSts2ReferencePackage=true
+      - name: Prepare issue and screenshots
+        id: issue
+        run: python3 control/.github/chronoskimmer/prepare-issue.py
+      - name: Implement the playtest request
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          codex-version: '0.174.0'
+          allow-users: ${{ github.event.issue.user.login }}
+          working-directory: ${{ github.workspace }}/source
+          permission-profile: ':workspace'
+          prompt-file: ${{ steps.issue.outputs.prompt }}
+          codex-args: ${{ steps.issue.outputs.args }}
+      - name: Capture source changes
+        id: patch
+        working-directory: source
+        run: |
+          git add -A
+          python3 ../control/.github/chronoskimmer/check-patch.py
+          if git diff --cached --quiet; then
+            echo 'Codex produced no source changes.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --check
+            git diff --cached --binary --full-index > "$RUNNER_TEMP/changes.patch"
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.patch.outputs.changed == 'true'
+        with:
+          name: source-patch
+          path: ${{ runner.temp }}/changes.patch
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  build:
+    needs: implement
+    if: needs.implement.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.implement.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-patch
+          path: ${{ runner.temp }}/input
+      - name: Apply the review patch
+        working-directory: source
+        run: |
+          git apply --index "$RUNNER_TEMP/input/changes.patch"
+          python3 ../control/.github/chronoskimmer/check-patch.py
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 9.0.x
+      - name: Install Godot 4.5.1 .NET
+        id: godot
+        run: bash control/.github/chronoskimmer/install-godot.sh
+      - name: Build and verify the playtest ZIP
+        working-directory: source
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: bash ../control/.github/chronoskimmer/build.sh "$GODOT" "$RUNNER_TEMP/Chronoskimmer.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playtest-zip
+          path: ${{ runner.temp }}/Chronoskimmer.zip
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  publish:
+    needs: [implement, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.implement.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-patch
+          path: ${{ runner.temp }}/input
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: playtest-zip
+          path: ${{ runner.temp }}/dist
+      - name: Stage the review patch
+        working-directory: source
+        run: |
+          git apply --index "$RUNNER_TEMP/input/changes.patch"
+          python3 ../control/.github/chronoskimmer/check-patch.py
+          git diff --cached --check
+      - name: Open draft PR and publish prerelease
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          BASE_BRANCH: ${{ needs.implement.outputs.base }}
+          MISSING_ATTACHMENTS: ${{ needs.implement.outputs.missing }}
+        run: |
+          archive="$RUNNER_TEMP/dist/Chronoskimmer-issue-$ISSUE.zip"
+          mv "$RUNNER_TEMP/dist/Chronoskimmer.zip" "$archive"
+          bash ../control/.github/chronoskimmer/publish.sh "$archive"
