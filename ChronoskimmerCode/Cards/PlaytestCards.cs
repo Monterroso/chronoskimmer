@@ -35,7 +35,7 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
         => Attack(context, play, Scale(9, 11) * (ShouldGlowGoldInternal ? 2 : 1));
 }
 
-[CustomID("CHRONOSKIMMER-WRATH")]
+[CustomID("CHRONOSKIMMER-ACCELERATE")]
 public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
@@ -43,7 +43,7 @@ public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRari
         => Apply<ChronoskimmerWrathPower>(context, Owner.Creature, 1);
 }
 
-[CustomID("CHRONOSKIMMER-CALM")]
+[CustomID("CHRONOSKIMMER-BETTER_TOMORROW")]
 public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
@@ -52,7 +52,7 @@ public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, Card
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await DelayBlock(context, play, Scale(8, 11));
-        await Apply<NextTurnEnergyPower>(context, Owner.Creature, 2);
+        await Apply<EnergyNextTurnPower>(context, Owner.Creature, 2);
     }
 }
 
@@ -105,7 +105,7 @@ public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity
     }
 }
 
-[CustomID("CHRONOSKIMMER-END_OF_TIME")]
+[CustomID("CHRONOSKIMMER-NOW_OR_NEVER")]
 public sealed class NowOrNever() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];

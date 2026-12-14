@@ -25,7 +25,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
@@ -39,7 +39,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     private static readonly ConditionalWeakTable<Creature, List<DelayedAttack>> Pending = new();
     private static readonly ConditionalWeakTable<ICombatState, List<DelayedAttack>> Area = new();
     private sealed record Evaluation(Creature Target, DelayedAttack Entry, bool SkipFlutter = false,
-        decimal FutureMultiplier = 1m);
+        decimal FutureMultiplier = 1m, bool ForecastingQueue = false);
     private static readonly AsyncLocal<Evaluation?> Active = new();
     public static bool IsResolving => Active.Value is not null;
 
@@ -80,6 +80,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
     internal static decimal ResolveMultiplier => Active.Value is { } active
         ? active.Entry.Slow * active.FutureMultiplier : 1m;
+    internal static decimal? QueuePenNibFactor(Creature? target, CardModel? source, CardPlay? play)
+        => Active.Value is { ForecastingQueue: true } && MatchingDamage(target, source, play)
+            ? Active.Value.Entry.PenNibFactor : null;
+
     internal static bool IsFixed => Active.Value?.Entry.FixedAmount == true;
 
     internal sealed record ProjectedHit(int Damage, IReadOnlyList<DelayedMultiplier> Modifiers);
@@ -91,7 +95,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (target.CombatState is not { } combat) return new(default, []);
         int flutter = target.GetPowerAmount<FlutterPower>();
         int slippery = target.GetPowerAmount<SlipperyPower>();
-        int initialSlippery = slippery;
+        var shell = target.GetPower<HardenedShellPower>();
+        int? shellRemaining = shell is null ? null
+            : combat.CurrentSide == CombatSide.Enemy ? shell.DisplayAmount : shell.Amount;
+        int perHitCap = target.GetPowerAmount<HardToKillPower>();
+        int totalDamage = 0, blockedDamage = 0, cappedDamage = 0;
         int block = target.Block;
         if (combat.CurrentSide != target.Side && Hook.ShouldClearBlock(combat, target, out _))
             block = 0;
@@ -113,7 +121,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             for (int i = 0; i < entry.Hits; i++)
             {
                 var previous = Active.Value;
-                Active.Value = new Evaluation(target, entry, SkipFlutter: flutter <= 0, FutureMultiplier: weak * shrink);
+                Active.Value = new Evaluation(target, entry, SkipFlutter: flutter <= 0, FutureMultiplier: weak * shrink, ForecastingQueue: true);
                 try
                 {
                     decimal raw = entry.DamagePerHit + entry.VigorousBonus - expected.StrengthLoss;
@@ -142,13 +150,19 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                     if (entry.Slow != 1m) mods.Add(new("Slowed", entry.Slow, entry.SlowIcon));
                     int adjusted = Math.Max(0, (int)damage);
                     int unblocked = DelayedForecast.ApplyBlock(ref remainingBlock, adjusted);
-                    if (unblocked > 0 && slippery > 0)
-                    {
-                        slippery--;
-                        mods.Add(new("Slippery", 1m, ModelDb.Power<SlipperyPower>().Icon, 1 - unblocked));
-                    }
+                    int previousSlippery = slippery;
+                    int? previousShell = shellRemaining;
+                    int hpLoss = DelayedForecast.LimitHpLoss(unblocked, perHitCap, ref slippery, ref shellRemaining);
+                    totalDamage += adjusted;
+                    blockedDamage += adjusted - unblocked;
+                    cappedDamage += unblocked - hpLoss;
+                    if (previousShell is int shellCap && unblocked > shellCap)
+                        mods.Add(new("Hardened Shell", 1m, shell!.Icon, shellCap - unblocked));
+                    if (previousSlippery != slippery)
+                        mods.Add(new("Slippery", 1m, ModelDb.Power<SlipperyPower>().Icon,
+                            1 - Math.Min(unblocked, previousShell ?? unblocked)));
                     hits.Add(new(adjusted, mods));
-                    if (flutter > 0 && unblocked > 0 && sources.OfType<FlutterPower>().Any())
+                    if (flutter > 0 && hpLoss > 0 && sources.OfType<FlutterPower>().Any())
                         flutter--;
                 }
                 finally { Active.Value = previous; }
@@ -156,9 +170,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             rows.Add(new(entry, hits));
         }
 
-        var totals = DelayedForecast.Calculate(block, target.GetPowerAmount<HardToKillPower>(),
-            rows.SelectMany(row => row.Hits).Select(hit => (hit.Damage, 1)), initialSlippery);
-        return new(totals, rows);
+        return new(new DelayedForecast(totalDamage, blockedDamage, cappedDamage), rows);
     }
 
     internal static decimal PreviewHit(CardModel card, Creature target, ICombatState combat, int damage)
@@ -189,7 +201,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         bool instant = source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() > 0;
         decimal vigor = !instant && !alreadyModified && isAttack && play is not null && source.Enchantment?.GetType().Name == "Vigorous"
             ? source.Enchantment.EnchantDamageAdditive(damage, ValueProp.Move) : 0m;
-        return new(source, damage, hits, play, isAttack, IsArea: isArea, VigorousBonus: vigor, FixedAmount: alreadyModified);
+        decimal nib = !alreadyModified && isAttack && play is not null && source.Pile?.Type == PileType.Play
+            && source.Owner.Relics.OfType<MegaCrit.Sts2.Core.Models.Relics.PenNib>().FirstOrDefault() is { } penNib
+                ? penNib.ModifyDamageMultiplicative(null, damage, ValueProp.Move, source.Owner.Creature, source, play) : 1m;
+        return new(source, damage, hits, play, isAttack, IsArea: isArea, VigorousBonus: vigor,
+            FixedAmount: alreadyModified, PenNibFactor: nib);
     }
 
     private static DelayedAttack ForTarget(DelayedAttack entry, Creature target)
@@ -408,6 +424,18 @@ internal static class DelayedSlow
         if (!DelayedDamagePower.SuppressSlow(target, cardSource)) return true;
         __result = 1m;
         return false;
+    }
+}
+
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Models.Relics.PenNib), nameof(MegaCrit.Sts2.Core.Models.Relics.PenNib.ModifyDamageMultiplicative))]
+internal static class PreviewQueuedPenNib
+{
+    private static void Postfix(MegaCrit.Sts2.Core.Models.Relics.PenNib __instance, Creature? target,
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay, ref decimal __result)
+    {
+        if (dealer is not null && dealer == __instance.Owner.Creature
+            && DelayedDamagePower.QueuePenNibFactor(target, cardSource, cardPlay) is decimal factor)
+            __result = factor;
     }
 }
 

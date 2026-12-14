@@ -29,9 +29,9 @@ internal static class DiscoverySelection
     private static readonly HashSet<string> NextTurnCards = new(StringComparer.Ordinal)
     {
         "DODGE_AND_ROLL", "OUTMANEUVER",
-        "CHRONOSKIMMER-NOT_NOW", "CHRONOSKIMMER-FORESEE_LIFE",
+        "CHRONOSKIMMER-NOT_NOW", "CHRONOSKIMMER-REPEAT_DEFEND",
         "CHRONOSKIMMER-EXPECT_PAIN", "CHRONOSKIMMER-ADAPTIVE_RIPOSTE",
-        "CHRONOSKIMMER-STOLEN_FUTURE", "CHRONOSKIMMER-DOPPLEGANGER",
+        "CHRONOSKIMMER-STOLEN_FUTURE", "CHRONOSKIMMER-DOPPELGANGER",
         "CHRONOSKIMMER-DOUBLE_TIME"
     };
 
@@ -95,11 +95,12 @@ internal static class DiscoverySelection
     public static async Task Glimpse(PlayerChoiceContext context, CardModel source)
     {
         var player = source.Owner;
-        if (player.Creature.CombatState is not { } combat) return;
+        if (player.Creature.CombatState is null) return;
         var top = PileType.Draw.GetPile(player).Cards.FirstOrDefault();
-        var pool = GetPool(player, card => card.Id != source.Id, anyColor: true);
-        var matching = top is null ? [] : pool.Where(card => card.Type == top.Type).ToArray();
-        var options = Roll(player, matching.Length > 0 ? matching : pool, 3 + ExtraOptions(player));
+        bool IsOther(CardModel card) => card.Id != source.Id;
+        var matching = top is null ? [] : GetPool(player, card => IsOther(card) && card.Type == top.Type);
+        var pool = matching.Length > 0 ? matching : GetPool(player, IsOther, anyColor: true);
+        var options = Roll(player, pool, 3 + ExtraOptions(player));
         await Choose(context, player, options, int.MaxValue);
     }
 

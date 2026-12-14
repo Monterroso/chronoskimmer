@@ -229,7 +229,7 @@ public sealed class PerfectionTakes() : ChronoskimmerCard(2, CardType.Attack, Ca
     }
 }
 
-[CustomID("CHRONOSKIMMER-CHEAT_TIME")]
+[CustomID("CHRONOSKIMMER-CARPE_DIEM")]
 public sealed class CarpeDiem() : ChronoskimmerCard(0, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
@@ -242,7 +242,7 @@ public sealed class CarpeDiem() : ChronoskimmerCard(0, CardType.Power, CardRarit
     }
 }
 
-[CustomID("CHRONOSKIMMER-DOPPLEGANGER")]
+[CustomID("CHRONOSKIMMER-DOPPELGANGER")]
 public sealed class Doppleganger() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Token, TargetType.Self)
 {
     protected override bool HasEnergyCostX => true;
@@ -382,7 +382,7 @@ public sealed class PremeditatedMurder() : ChronoskimmerCard(2, CardType.Attack,
     }
 }
 
-[CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT")]
+[CustomID("CHRONOSKIMMER-MANIFESTING")]
 public sealed class Manifesting() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -392,7 +392,7 @@ public sealed class Manifesting() : ChronoskimmerCard(2, CardType.Power, CardRar
     }
 }
 
-[CustomID("CHRONOSKIMMER-FORESEE_CALAMITY")]
+[CustomID("CHRONOSKIMMER-UNLEASH_PSYCHE")]
 public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int DelayedDamageDisplayValue => 1;
@@ -406,7 +406,7 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
     }
 }
 
-[CustomID("CHRONOSKIMMER-ALL_IN_THEIR_HEADS")]
+[CustomID("CHRONOSKIMMER-REVERBERATIONS")]
 public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(25, 50)];

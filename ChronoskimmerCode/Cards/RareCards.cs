@@ -217,7 +217,7 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
     }
 }
 
-[CustomID("CHRONOSKIMMER-INVESTMENT")]
+[CustomID("CHRONOSKIMMER-TIME_INVESTMENT")]
 public sealed class TimeInvestment() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
@@ -228,7 +228,7 @@ public sealed class TimeInvestment() : ChronoskimmerCard(2, CardType.Power, Card
     }
 }
 
-[CustomID("CHRONOSKIMMER-TIMELINE_CROSSOVER")]
+[CustomID("CHRONOSKIMMER-PARALLEL_TIMELINE")]
 public sealed class ParallelTimeline() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
@@ -281,7 +281,7 @@ public sealed class Wanderlust() : ChronoskimmerCard(2, CardType.Power, CardRari
     }
 }
 
-[CustomID("CHRONOSKIMMER-FAST_FORWARD")]
+[CustomID("CHRONOSKIMMER-STUCK_ON_REPLAY")]
 public sealed class StuckOnReplay() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage, ChronoskimmerKeywords.DelayedBlock];
@@ -305,7 +305,7 @@ public sealed class DoubleTime() : ChronoskimmerCard(1, CardType.Skill, CardRari
     }
 }
 
-[CustomID("CHRONOSKIMMER-DEJAVU")]
+[CustomID("CHRONOSKIMMER-DEJA_VU_STRIKE")]
 public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
     protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
@@ -322,7 +322,7 @@ public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardR
     }
 }
 
-[CustomID("CHRONOSKIMMER-IMPENDING_DOOM")]
+[CustomID("CHRONOSKIMMER-ON_A_TIMER")]
 public sealed class OnATimer() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];

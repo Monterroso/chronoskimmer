@@ -1,4 +1,6 @@
+using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
+using MegaCrit.Sts2.addons.mega_text;
 using System.Runtime.CompilerServices;
 using Chronoskimmer.ChronoskimmerCode.Relics;
 using Godot;
@@ -148,7 +150,7 @@ internal static class DrawPileCardPlay
         holder.ZIndex = edge.Bottom ? 0 : 1;
         holder.SetAngleInstantly(edge.Angle);
         holder.SetScaleInstantly(RestScale);
-        holder.SetIndexLabel(0);
+        SetIndexIfAlive(holder, 0);
         holder.Hitbox.MouseFilter = Control.MouseFilterEnum.Stop;
         holder.Hitbox.SetEnabled(true);
     }
@@ -170,11 +172,11 @@ internal static class DrawPileCardPlay
             if (!Edges.TryGetValue(holder, out var edge) || HandPlay(__instance) is not { } play) return;
             play.Finished += success =>
             {
-                if (!success) return; // Native cancellation calls ReturnHolderToHand.
+                if (!success || !IsLive(holder) || !IsLive(edge.Preview)) return;
                 AwaitingQueue(__instance).Remove(holder);
                 Restore(holder, edge);
             };
-            holder.SetIndexLabel(0);
+            SetIndexIfAlive(holder, 0);
         }
     }
 
@@ -206,10 +208,26 @@ internal static class DrawPileCardPlay
     {
         private static void Postfix(NPlayerHand __instance)
         {
-            if (HandPlay(__instance)?.Holder is not { } holder || !Edges.TryGetValue(holder, out _)) return;
+            if (HandPlay(__instance) is not { } play || !GodotObject.IsInstanceValid(play) || play.IsQueuedForDeletion()
+                || play.Holder is not { } holder || !IsLive(holder) || !Edges.TryGetValue(holder, out _)) return;
             var active = __instance.ActiveHolders;
-            for (int i = 0; i < active.Count; i++) active[i].SetIndexLabel(i + 1);
-            holder.SetIndexLabel(0);
+            int index = 0;
+            foreach (var activeHolder in active)
+                if (activeHolder != holder && IsLive(activeHolder)) SetIndexIfAlive(activeHolder, ++index);
+            SetIndexIfAlive(holder, 0);
+        }
+    }
+
+    private static bool IsLive(Node node) => GodotObject.IsInstanceValid(node)
+        && node.IsInsideTree() && !node.IsQueuedForDeletion();
+
+    private static void SetIndexIfAlive(NHandCardHolder holder, int index)
+    {
+        if (IsLive(holder) && holder.IsNodeReady()
+            && holder.GetNodeOrNull<MegaLabel>("%HandIndex") is { } label && IsLive(label))
+        {
+            label.SetTextAutoSize(index.ToString());
+            label.Visible = index > 0 && SaveManager.Instance.PrefsSave.ShowCardIndices;
         }
     }
 

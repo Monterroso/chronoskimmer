@@ -47,19 +47,4 @@ internal static class ScryLayout
         border.MouseFilter = Control.MouseFilterEnum.Ignore;
     }
 
-    internal static void FadeCards(NCardGrid grid, bool upper)
-    {
-        if (upper) InsetScrollbar(grid);
-        var area = grid.GetGlobalRect();
-        float edge = upper ? area.End.Y : area.Position.Y;
-        foreach (var holder in grid.CurrentlyDisplayedCardHolders)
-        {
-            if (holder.CardNode is not { } visual) continue;
-            var bounds = visual.GetGlobalRect();
-            float distance = upper ? edge - bounds.End.Y : bounds.Position.Y - edge;
-            var color = holder.Modulate;
-            color.A = Mathf.SmoothStep(-bounds.Size.Y * 0.55f, 35, distance);
-            holder.Modulate = color;
-        }
-    }
 }
