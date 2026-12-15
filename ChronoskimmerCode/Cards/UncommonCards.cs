@@ -161,8 +161,6 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
         => DiscoverySelection.Glimpse(context, this);
-
-    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 }
 
 [CustomID("CHRONOSKIMMER-PREMONITION")]
@@ -324,20 +322,21 @@ public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, 
 [CustomID("CHRONOSKIMMER-PERFECT_TIMING")]
 public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
     protected override int[] RealityValueIndices => [2];
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 13), (1, 2)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 14), (1, 2)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
         var target = play.Target!;
         bool alive = target.IsAlive;
-        await Attack(context, play, Scale(10, 13));
+        await Attack(context, play, Value(1));
         if (alive && !target.IsAlive)
         {
             await PlayerCmd.GainEnergy(Value(2), Owner);
-            await Draw(context, 2);
+            await Discover(context, _ => true);
         }
     }
 }

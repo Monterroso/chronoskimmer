@@ -30,7 +30,7 @@ Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, appl
 Adaptive Riposte,Uncommon,Skill,2,"Gain 14 (18) block. If you take no damage this turn, deal 7 (9) Delayed damage to all enemies. Otherwise, Delayed block 7 (9).",
 Stolen Future,Uncommon,Skill,1,"Draw 3 (4) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",
 Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <6> damage\),
-Glimpse Chaos,Uncommon,Skill,1,"Discover a card of the same type as the top of your deck. If there are none, discover ANY card. It's free until played. ",Exhaust
+Glimpse Chaos,Uncommon,Skill,1,"Discover a card of the same type as the top of your deck. If there are none, discover ANY card. It's free until played. ",Exhaust (Exhaust)
 Premonition,Uncommon,Skill,1,Discover a card with Retain or next turn effects from any color. It's free until played.,Exhaust (Exhaust)
 The Long Game,Uncommon,Attack,2,Deal 40 (50) Delayed damage.,Buried
 Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block.",
@@ -46,7 +46,7 @@ Accelerate,Uncommon,Skill,1,You deal and take 50% extra damage this turn until y
 Better Tomorrow ,Uncommon,Skill,1,Gain 8 (11) Delayed block. Gain 2 energy next turn.,
 Tempus Fugit ,Uncommon,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain)
 Contemplate,Uncommon,Skill,0,Scry 3 (5). Draw 1 card.,Exhaust.
-Perfect Timing,Uncommon,Attack,1,"Deal 10 (13) damage. If Fatal, gain 1 (2) energy and draw 2 cards. ",
+Perfect Timing,Uncommon,Attack,1,"Deal 11 (14) damage. If Fatal, gain 1 (2) energy and Discover a card. ",
 Slow Down!,Uncommon,Skill,2,Apply Slow and 2 Weak to the enemy. Gain 2 (1) weak.,Exhaust.
 Contingency Plan,Uncommon,Power,1,"Gain 7 (10) Delayed block. At the end of combat, regain up to 9 (11) hp lost this combat.",
 Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain
@@ -58,7 +58,7 @@ Inspiration,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any colo
 Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 10 (13) block. Otherwise, Delayed block 12 (15).",
 Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate)
 Time Walk,Rare,Skill,4 (3),Take an extra turn after this one.,
-Instant Gratification,Rare,Power,2,Your Delayed damage and block are applied immediately.,(Innate)
+Instant Gratification,Rare,Power,2,All of your Delayed damage and block are applied immediately.,(Innate)
 Chaos Form,Rare,Power,3,"Gain 2 Strength and Dexterity. Each turn, gain 1 star, summon 1, channel a random orb, and add a random card of any color to your hand.",Ethereal (None)
 Future Me's Problem,Rare,Power,3 (2),"Damage you take is Delayed. Instead of gaining block, subtract from Delayed damage you've taken.",
 One with Everything,Rare,Attack,1,"Deal 1 damage (and Delayed damage), gain 1 block (and Delayed block), gain 1 energy, gain 1 gold, heal 1 hp, scry 1, draw 1 card.",Exhaust
@@ -74,7 +74,7 @@ Time Investment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 u
 Parallel Timeline,Rare,Power,2,"Whenever you Discover, you may choose an extra card.",(Innate)
 Keepsake,Rare,Skill,-,"If this is in your hand at the start of the turn, gain 1 energy.","Buried, Unplayable, Retain (Buried)"
 Rewind,Rare,Attack,2,Deal 8 damage. Set the enemy's intent to the previous turn's. Put your hand on top of your deck.,Exhaust. (Retain)
-Wanderlust,Rare,Power,2,"At the start of your turn, Discover a card.",(Innate)
+Wanderlust,Rare,Power,2,"At the start of your turn, Discover a card. (It costs 1 less until played.)",
 Stuck on Replay,Rare,Skill,1,Trigger ALL Delayed damage and block without consuming them.,Exhaust (Exhaust)
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
 On a Timer,Rare,Skill,2,"Can't be discarded. Take 10 (5) damage when drawn. While in your deck, draw an extra card at the start of your turn. ",Buried. Retain.

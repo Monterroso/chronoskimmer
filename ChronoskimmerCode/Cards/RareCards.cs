@@ -274,11 +274,10 @@ public sealed class Wanderlust() : ChronoskimmerCard(2, CardType.Power, CardRari
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
-
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<WanderlustPower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<WanderlustPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (IsUpgraded) power?.AddDiscountedStack();
     }
 }
 
