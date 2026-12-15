@@ -158,11 +158,24 @@ public sealed class InvestmentPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-WANDERLUST_POWER")]
 public sealed class WanderlustPower : ChronoskimmerBuff
 {
+    private int _discountedStacks;
+
+    internal void AddDiscountedStack() => _discountedStacks = Math.Min(Amount, _discountedStacks + 1);
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+    {
+        if (power == this && amount < 0) _discountedStacks = Math.Min(Amount, _discountedStacks);
+        return Task.CompletedTask;
+    }
+
     public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
     {
         if (player.Creature != Owner) return;
-        for (int i = 0; i < Amount; i++)
-            await Mechanics.DiscoverySelection.Run(context, player, _ => true, 0);
+        int discountedStacks = _discountedStacks;
+        int stacks = Amount;
+        for (int i = 0; i < stacks; i++)
+            await DiscoverySelection.Run(context, player, _ => true, i < discountedStacks ? 1 : 0);
     }
 }
 
