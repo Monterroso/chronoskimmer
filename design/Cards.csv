@@ -30,7 +30,7 @@ Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, appl
 Adaptive Riposte,Uncommon,Skill,2,"Gain 14 (18) block. If you take no damage this turn, deal 7 (9) Delayed damage to all enemies. Otherwise, Delayed block 7 (9).",
 Stolen Future,Uncommon,Skill,1,"Draw 3 (4) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",
 Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <6> damage\),
-Glimpse Chaos,Uncommon,Skill,1,"Discover a card of the same type as the top of your deck. If there are none, discover ANY card. It's free until played. ",Exhaust (Exhaust)
+Glimpse Chaos,Uncommon,Skill,1,"Discover a card of the same type as your topdeck. If there are none, Discover ANY card. It's free until played. ",Exhaust (None)
 Premonition,Uncommon,Skill,1,Discover a card with Retain or next turn effects from any color. It's free until played.,Exhaust (Exhaust)
 The Long Game,Uncommon,Attack,2,Deal 40 (50) Delayed damage.,Buried
 Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block.",

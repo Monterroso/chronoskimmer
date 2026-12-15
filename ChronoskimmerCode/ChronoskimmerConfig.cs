@@ -33,6 +33,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     public static bool DraggableOrbs { get; set; } = true;
 
+    [ConfigSlider(0, 100, 1)]
+    public static float OrbTrailOpacity { get; set; } = 100f;
+
     [ConfigSlider(20, 500, 5)]
     public static float OrbAcceleration { get; set; } = 160f;
 
