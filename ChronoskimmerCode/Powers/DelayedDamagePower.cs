@@ -299,13 +299,12 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         foreach (var entry in entries.Where(entry => (owner is null || entry.Owner == owner) && !IsDeferred(entry)))
         {
             if (!target.IsHittable) break;
-            if (animate) await UI.DelayedOrbFx.Strike(target, entry);
-            if (!target.IsHittable) break;
+            var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry) : null;
             if (consume && Pending.TryGetValue(target, out var queue)) queue.Remove(entry);
             bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
             bool tookDamage = instant && consume
-                ? await DealImmediately(context, target, entry)
-                : await DealAndNotify(context, target, entry);
+                ? await DealImmediately(context, target, entry, beforeHit)
+                : await DealAndNotify(context, target, entry, beforeHit);
             if (!consume)
             {
                 if (animate && !entry.IsArea && target.IsHittable) UI.DelayedOrbFx.Queued(target, entry);
@@ -331,13 +330,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return entry with { DamagePerHit = damage, VigorousBonus = vigor, IsArea = false };
     }
 
-    private static async Task<bool> DealImmediately(PlayerChoiceContext context, Creature target, DelayedAttack entry)
+    private static async Task<bool> DealImmediately(PlayerChoiceContext context, Creature target, DelayedAttack entry,
+        Func<Task>? beforeHit = null)
     {
         bool tookDamage = false;
         DelayedAttack? strike = entry;
         while (strike is not null && target.IsHittable)
         {
-            tookDamage |= await DealAndNotify(context, target, strike);
+            tookDamage |= await DealAndNotify(context, target, strike, beforeHit);
+            beforeHit = null;
             strike = LoopEntry(strike, immediate: true);
         }
         return tookDamage;
@@ -358,7 +359,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             await PowerCmd.ModifyAmount(context, power, change, remaining[0].Dealer, remaining[0].Source);
     }
 
-    private static async Task<bool> DealAndNotify(PlayerChoiceContext context, Creature target, DelayedAttack entry)
+    private static async Task<bool> DealAndNotify(PlayerChoiceContext context, Creature target, DelayedAttack entry,
+        Func<Task>? beforeHit = null)
     {
         var previous = Active.Value;
         Active.Value = new Evaluation(target, entry, ResolvingEntry: true);
@@ -370,6 +372,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             {
                 var attack = DamageCmd.Attack(amount).FromCardCompatibility(source, entry.Play)
                     .Targeting(target).WithHitCount(entry.Hits).WithNoAttackerAnim().WithWaitBeforeHit(0, 0);
+                if (beforeHit is not null) attack.BeforeDamage(beforeHit);
                 bool canTriggerFatal = entry.Source is Chronology && Chronology.CanTriggerFatal(target);
                 await attack.Execute(context);
                 results.AddRange(attack.Results.SelectMany(hits => hits));
@@ -377,9 +380,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                     research.Improve();
             }
             else
+            {
                 for (int i = 0; i < entry.Hits && target.IsHittable; i++)
+                {
+                    if (beforeHit is not null) await beforeHit();
+                    if (!target.IsHittable) break;
                     results.AddRange(await CreatureCmd.Damage(context, target, amount, entry.Props,
                         entry.Dealer, entry.Source, entry.Play));
+                }
+            }
         }
         finally { Active.Value = previous; }
         return results.Any(hit => hit.UnblockedDamage > 0);

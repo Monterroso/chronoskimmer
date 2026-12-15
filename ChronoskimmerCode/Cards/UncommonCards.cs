@@ -161,6 +161,8 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
         => DiscoverySelection.Glimpse(context, this);
+
+    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 }
 
 [CustomID("CHRONOSKIMMER-PREMONITION")]

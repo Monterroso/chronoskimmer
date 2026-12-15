@@ -2,7 +2,11 @@ using BaseLib.Abstracts;
 using BaseLib.Utils.NodeFactories;
 using Chronoskimmer.ChronoskimmerCode.Extensions;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Characters;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using Chronoskimmer.ChronoskimmerCode.Cards;
@@ -20,7 +24,7 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
 
     public override Color NameColor => Color;
     public override Color MapDrawingColor => Color;
-    public override Color EnergyLabelOutlineColor => new("130114");
+    public override Color EnergyLabelOutlineColor => new("00804a");
     public override CharacterGender Gender => CharacterGender.Neutral;
     public override int StartingHp => 75;
     public override int StartingGold => 99;
@@ -67,4 +71,14 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
     public override string CustomCharacterSelectIconPath => "chronoskimmer-icon.png".CharacterUiPath();
     public override string CustomCharacterSelectLockedIconPath => "char_select_char_name_locked.png".CharacterUiPath();
     public override string CustomMapMarkerPath => "map_marker_char_name.png".CharacterUiPath();
+
+    [HarmonyPatch(typeof(NEnergyCounter), "RefreshLabel")]
+    private static class KeepEnergyOutline
+    {
+        private static void Postfix(Player ____player, MegaLabel ____label)
+        {
+            if (____player.Character is ChronoskimmerCharacter character && ____player.PlayerCombatState is { Energy: 0 })
+                ____label.AddThemeColorOverride("font_outline_color", character.EnergyLabelOutlineColor);
+        }
+    }
 }
