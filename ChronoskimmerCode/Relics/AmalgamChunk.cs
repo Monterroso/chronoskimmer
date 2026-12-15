@@ -1,6 +1,8 @@
 using MegaCrit.Sts2.Core.Models.Powers;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Powers;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -12,6 +14,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Relics;
 [CustomID("CHRONOSKIMMER-AMALGAM_CHUNK")]
 public sealed class AmalgamChunk : ChronoskimmerRelic
 {
+    protected override string ArtName => "temporite";
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
 
@@ -30,6 +33,31 @@ public sealed class AmalgamChunk : ChronoskimmerRelic
         _used = true;
         Flash();
         Status = RelicStatus.Disabled;
-        await DelayedBlock.Resolve(context, power, consume: true);
+        int block = power.Amount;
+        await PowerCmd.Remove(power);
+        int before = target.Block;
+        await CreatureCmd.GainBlock(target, block, ValueProp.Unpowered, null);
+        if (target.Block > before)
+            await PowerCmd.Apply<TemporiteGuard>(context, target, target.Block - before, target, source, silent: true);
+    }
+}
+
+[CustomID("CHRONOSKIMMER-TEMPORITE_GUARD")]
+public sealed class TemporiteGuard : ChronoskimmerBuff
+{
+    protected override bool IsVisibleInternal => false;
+
+    public override async Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target != Owner || result.BlockedDamage <= 0) return;
+        await PowerCmd.ModifyAmount(context, this, -Math.Min(Amount, result.BlockedDamage), Owner, null, silent: true);
+    }
+
+    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        int remaining = Math.Min(Amount, Owner.Block);
+        if (remaining > 0) await CreatureCmd.LoseBlock(context, Owner, remaining, Owner);
+        await PowerCmd.Remove(this);
     }
 }

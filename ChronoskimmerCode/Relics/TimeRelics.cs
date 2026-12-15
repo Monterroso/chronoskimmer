@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models.Powers;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using System.Runtime.CompilerServices;
 using BaseLib.Commands;
@@ -17,6 +18,8 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Relics;
+
+using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace Chronoskimmer.ChronoskimmerCode.Relics;
 
@@ -211,6 +214,7 @@ public sealed class RunicSphere : ChronoskimmerRelic
 [CustomID("CHRONOSKIMMER-DECREPIT_MAP")]
 public sealed class DecrepitMap : ChronoskimmerRelic
 {
+    protected override string ArtName => "treasure_map";
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Rare;
 
@@ -232,59 +236,66 @@ public sealed class DecrepitMap : ChronoskimmerRelic
 }
 
 [CustomID("CHRONOSKIMMER-LIGHTCONE")]
-public sealed class Lightcone : ChronoskimmerRelic
+public sealed class Moondial : ChronoskimmerRelic
 {
-    private bool _opening;
+    private int _shuffles;
+    protected override string ArtName => "moondial";
     public override RelicRarity Rarity => RelicRarity.Rare;
+    public override bool ShowCounter => true;
+    public override int DisplayAmount => _shuffles;
 
     public override Task BeforeCombatStart()
     {
-        _opening = true;
+        _shuffles = 1; // The opening deck shuffle precedes the first turn.
+        InvokeDisplayAmountChanged();
         return Task.CompletedTask;
     }
 
-    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    public override async Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
     {
-        if (player != Owner || !_opening) return Task.CompletedTask;
-        _opening = false;
-        return Trigger(context);
-    }
-
-    public override Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
-        => shuffler == Owner && !_opening ? Trigger(context) : Task.CompletedTask;
-
-    private Task Trigger(PlayerChoiceContext context)
-    {
-        Flash();
-        return OrderedScry.Execute(context, Owner, 3);
+        if (shuffler != Owner) return;
+        _shuffles = (_shuffles + 1) % 2;
+        InvokeDisplayAmountChanged();
+        if (_shuffles != 0) return;
+        var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card is not OnATimer).ToList();
+        int count = Math.Min(candidates.Count, Owner.RunState.CurrentActIndex + 1);
+        var selected = new List<CardModel>(count);
+        while (selected.Count < count)
+        {
+            int index = Owner.RunState.Rng.CombatCardSelection.NextInt(candidates.Count);
+            selected.Add(candidates[index]);
+            candidates.RemoveAt(index);
+        }
+        if (selected.Count > 0)
+        {
+            Flash();
+            await CardCmd.Discard(context, selected);
+        }
     }
 }
 
 [CustomID("CHRONOSKIMMER-SNAIL_SHELL")]
 public sealed class SnailShell : ChronoskimmerRelic
 {
-    private bool _opening;
+    [SavedProperty]
+    public int CardsPlayed { get; set; }
     public override RelicRarity Rarity => RelicRarity.Shop;
+    public override bool ShowCounter => true;
+    public override int DisplayAmount => CardsPlayed;
 
-    public override Task BeforeCombatStart()
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        _opening = true;
-        return Task.CompletedTask;
-    }
+        if (play.Card.Owner != Owner || Owner.Creature.CombatState is not { } combat) return;
+        CardsPlayed = (CardsPlayed + 1) % 12;
+        InvokeDisplayAmountChanged();
+        if (CardsPlayed != 0) return;
 
-    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
-    {
-        if (player != Owner) return;
-        if (_opening && Owner.Creature.CombatState is { } combat)
-        {
-            _opening = false;
-            for (int i = 0; i < 3; i++)
-                await CardPileCmd.AddGeneratedCardToCombat(
-                    combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
-                    PileType.Draw, creator: null, position: CardPilePosition.Random);
-        }
         Flash();
-        await CardPileCmd.Draw(context, 1, Owner);
+        await PowerCmd.Apply<StrengthPower>(context, Owner.Creature, 2, Owner.Creature, null);
+        if (!CombatManager.Instance.IsInProgress) return;
+        for (int i = 0; i < 2; i++)
+            await CardPileCmd.AddGeneratedCardToCombat(combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
+                PileType.Draw, creator: Owner, position: CardPilePosition.Random);
     }
 }
 

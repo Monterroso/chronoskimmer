@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.ValueProps;
+using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
@@ -23,12 +23,26 @@ public sealed class OnATimerPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER")]
 public sealed class LessonsOfThePastPower : ChronoskimmerBuff
 {
-    public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
-        => (dealer ?? cardSource?.Owner.Creature) == Owner && props.IsPoweredAttack() ? Amount : 0;
+    private int _granted;
 
-    public override decimal ModifyBlockAdditive(Creature target, decimal block, ValueProp props, CardModel? source, CardPlay? play)
-        => (source?.Owner.Creature ?? target) == Owner && props.IsPoweredCardOrMonsterMoveBlock() ? Amount : 0;
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+        => Reconcile(Owner, Amount, new ThrowingPlayerChoiceContext());
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+        => power == this ? Reconcile(Owner, Amount, context) : Task.CompletedTask;
+
+    public override Task AfterRemoved(Creature oldOwner)
+        => Reconcile(oldOwner, 0, new ThrowingPlayerChoiceContext());
+
+    private async Task Reconcile(Creature owner, int desired, PlayerChoiceContext context)
+    {
+        int change = desired - _granted;
+        if (change == 0 || owner.CombatState is null || !owner.IsAlive) return;
+        _granted = desired;
+        await PowerCmd.Apply<StrengthPower>(context, owner, change, owner, null, silent: true);
+        await PowerCmd.Apply<DexterityPower>(context, owner, change, owner, null, silent: true);
+    }
 }
 
 internal static class PilePassives
