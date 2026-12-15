@@ -169,6 +169,7 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
 public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromKeyword(CardKeyword.Retain)];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

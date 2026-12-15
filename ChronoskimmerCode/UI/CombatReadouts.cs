@@ -20,6 +20,9 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -48,8 +51,8 @@ internal static class CombatReadouts
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
             if (!combat.Players.Any(p => p.Character is ChronoskimmerCharacter || p.Relics.OfType<DrawPileRelic>().Any())) return;
-            var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 50 };
-            ui.AddChild(layer);
+            var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            ui.Hand.AddChild(layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
             var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
@@ -88,7 +91,7 @@ internal static class CombatReadouts
 
             timer.Timeout += () =>
             {
-                if (!CombatManager.Instance.IsInProgress)
+                if (!CanShow())
                 {
                     if (layer.Visible && area.Visible) NHoverTipSet.Remove(area);
                     layer.Hide();
@@ -157,11 +160,7 @@ internal static class CombatReadouts
                 {
                     string text = $"[color=#00ffc6]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
                     if (areaText.Text != text) areaText.Text = text;
-                    var inventory = NRun.Instance?.GlobalUi.RelicInventory;
-                    var bar = inventory?.GetGlobalRect() ?? default;
-                    float relicBottom = inventory?.RelicNodes.Where(relic => relic.IsVisibleInTree())
-                        .Select(relic => relic.GetGlobalRect().End.Y).DefaultIfEmpty(bar.Position.Y + 48).Max() ?? 64;
-                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, relicBottom + 14),
+                    areaPhase = FloatReadout(area, AreaAnchor(ui.GetViewportRect().Size),
                         mouse, areaPhase, targeting);
                 }
                 tick++;
@@ -178,6 +177,20 @@ internal static class CombatReadouts
                 return $"[color={color}]{($"{owner} {entry.DamagePerHit}{hits}").TrimStart()}[/color]";
             }
         });
+    }
+
+    internal static bool CanShow() => CombatManager.Instance.IsInProgress
+        && NCapstoneContainer.Instance?.CurrentCapstoneScreen is null
+        && NMapScreen.Instance?.IsOpen != true
+        && NOverlayStack.Instance?.Peek() is null or RealityOverlay;
+
+    internal static Vector2 AreaAnchor(Vector2 viewportSize)
+    {
+        var inventory = NRun.Instance?.GlobalUi.RelicInventory;
+        var bar = inventory?.GetGlobalRect() ?? default;
+        float bottom = inventory?.RelicNodes.Where(relic => relic.IsVisibleInTree())
+            .Select(relic => relic.GetGlobalRect().End.Y).DefaultIfEmpty(bar.Position.Y + 48).Max() ?? 64;
+        return new Vector2(viewportSize.X * 0.57f, bottom + 14);
     }
 
     private static void SetHover(Control control, bool targeting)

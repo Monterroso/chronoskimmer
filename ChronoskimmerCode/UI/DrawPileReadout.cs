@@ -18,10 +18,12 @@ internal static class DrawPileReadout
     {
         if (player.Relics.OfType<DrawPileRelic>().FirstOrDefault() is not { } relic) return;
         var pile = PileType.Draw.GetPile(player);
-        var preview = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = -4 };
+        var preview = new DeckEdgeShortcuts { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = -4 };
         ui.Hand.AddChild(preview);
         NHandCardHolder? top = null;
         NHandCardHolder? bottom = null;
+        preview.GetTop = () => top;
+        preview.GetBottom = () => bottom;
 
         var tracker = CombatManager.Instance.StateTracker;
         tracker.CombatStateChanged += UpdateVisuals;

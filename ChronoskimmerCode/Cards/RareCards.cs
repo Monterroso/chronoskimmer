@@ -52,7 +52,8 @@ public sealed class InstantGratification() : ChronoskimmerCard(2, CardType.Power
 [CustomID("CHRONOSKIMMER-CHAOS_FORM")]
 public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, ChronoskimmerKeywords.Discover];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
+    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Ethereal];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -348,9 +349,15 @@ public sealed class OnATimer() : ChronoskimmerCard(2, CardType.Skill, CardRarity
 
         private static void Postfix(CardModel __instance, ref string __result)
         {
-            if (__instance is not OnATimer) return;
+            CardKeyword otherKeyword = __instance switch
+            {
+                OnATimer => CardKeyword.Retain,
+                LessonsOfThePast => CardKeyword.Unplayable,
+                _ => CardKeyword.None
+            };
+            if (otherKeyword == CardKeyword.None) return;
             string buried = CardText(ChronoskimmerKeywords.Buried);
-            string retain = CardText(CardKeyword.Retain);
+            string retain = CardText(otherKeyword);
             var lines = __result.Split('\n').ToList();
             int a = lines.IndexOf(buried), b = lines.IndexOf(retain);
             if (a < 0 || b < 0) return;

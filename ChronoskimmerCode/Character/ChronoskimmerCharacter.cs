@@ -16,10 +16,11 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
 {
     public const string CharacterId = "Chronoskimmer";
 
-    public static readonly Color Color = new("009c69");
+    public static readonly Color Color = new("00ffc6");
 
     public override Color NameColor => Color;
-    public override Color MapDrawingColor => new("00ffc6");
+    public override Color MapDrawingColor => Color;
+    public override Color EnergyLabelOutlineColor => new("130114");
     public override CharacterGender Gender => CharacterGender.Neutral;
     public override int StartingHp => 75;
     public override int StartingGold => 99;

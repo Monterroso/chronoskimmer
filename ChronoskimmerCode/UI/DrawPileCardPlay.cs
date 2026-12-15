@@ -35,10 +35,27 @@ internal static class DrawPileCardPlay
         AccessTools.FieldRefAccess<NPlayerHand, NCardPlay?>("_currentCardPlay");
     private static readonly AccessTools.FieldRef<NPlayerHand, HashSet<NHandCardHolder>> AwaitingQueue =
         AccessTools.FieldRefAccess<NPlayerHand, HashSet<NHandCardHolder>>("_holdersAwaitingQueue");
+    private static readonly AccessTools.FieldRef<NMouseCardPlay, bool> ShortcutPlay =
+        AccessTools.FieldRefAccess<NMouseCardPlay, bool>("_skipStartCardDrag");
     private static readonly Action<NHandCardHolder> StopAnimations =
         AccessTools.MethodDelegate<Action<NHandCardHolder>>(AccessTools.Method(typeof(NHandCardHolder), "StopAnimations"));
     private static readonly Action<NPlayerHand, NCardHolder> OnHolderPressed =
         AccessTools.MethodDelegate<Action<NPlayerHand, NCardHolder>>(AccessTools.Method(typeof(NPlayerHand), "OnHolderPressed"));
+
+    private static readonly Func<NPlayerHand, bool> CanPlayCards =
+        AccessTools.MethodDelegate<Func<NPlayerHand, bool>>(AccessTools.Method(typeof(NPlayerHand), "CanPlayCards"));
+    private static readonly Action<NPlayerHand, NHandCardHolder, bool> StartCardPlay =
+        AccessTools.MethodDelegate<Action<NPlayerHand, NHandCardHolder, bool>>(AccessTools.Method(typeof(NPlayerHand), "StartCardPlay"));
+
+    internal static bool TryShortcut(NHandCardHolder? holder)
+    {
+        if (holder is null || !IsLive(holder) || !holder.IsVisibleInTree() || !Edges.TryGetValue(holder, out var edge)
+            || holder.CardModel is not { } card || !edge.Relic.CanPlayEdge(card, edge.Bottom)
+            || NPlayerHand.Instance is not { } hand || hand.CurrentMode != NPlayerHand.Mode.Play
+            || NOverlayStack.Instance?.ScreenCount > 0 || !CanPlayCards(hand)) return false;
+        StartCardPlay(hand, holder, true);
+        return true;
+    }
 
     internal static void Attach(NPlayerHand hand, NHandCardHolder holder, Control preview, DrawPileRelic relic, bool bottom)
     {
@@ -185,7 +202,8 @@ internal static class DrawPileCardPlay
     {
         private static void Postfix(NMouseCardPlay __instance, ref bool __result)
         {
-            if (__result && __instance.Holder is { } holder && Edges.TryGetValue(holder, out var edge))
+            if (__result && __instance.Holder is { } holder && Edges.TryGetValue(holder, out var edge)
+                && !ShortcutPlay(__instance))
                 __result = !edge.ReturnZone.HasPoint(edge.Preview.GetGlobalMousePosition());
         }
     }
