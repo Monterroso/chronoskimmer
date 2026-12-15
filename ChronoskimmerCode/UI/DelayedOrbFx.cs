@@ -10,7 +10,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal sealed partial class DelayedOrbFx : Control
 {
-    private enum Motion { Launch, Orbit, Strike, Particle }
+    private enum Motion { Orbit, Strike, Particle }
 
     private sealed class Orb
     {
@@ -33,13 +33,18 @@ internal sealed partial class DelayedOrbFx : Control
         internal TaskCompletionSource? Hit;
     }
 
-    private static readonly Color Teal = new("00ffc6");
     private static readonly Color Attack = new("ff0000");
     private static readonly Color Ability = new("d8d800");
-    private static readonly Color Outline = new(0.161f, 0, 0.161f, 0.75f);
     private static readonly ConditionalWeakTable<NCombatUi, DelayedOrbFx> Layers = new();
     private readonly List<Orb> _orbs = [];
     private readonly Dictionary<object, (Vector3 Position, Vector3 Velocity)> _areaOrigins = new(ReferenceEqualityComparer.Instance);
+    private readonly Vector2[] _vertices = new Vector2[4];
+    private readonly Color[] _colors = new Color[4];
+    private static readonly Vector2[] HeadUv = [new(0, 0), new(0, 1), new(1, 1), new(1, 0)];
+    private static readonly Vector2[] TrailUv = [new(2, 0), new(2, 1), new(3, 1), new(3, 0)];
+    private Node2D? _rear;
+    private Orb? _dragged;
+    private Vector2 _grabOffset;
     private float _scale = 1;
 
     private static DelayedOrbFx? Layer(bool create)
@@ -47,8 +52,20 @@ internal sealed partial class DelayedOrbFx : Control
         if (NCombatRoom.Instance?.Ui is not { } ui || !GodotObject.IsInstanceValid(ui) || !ui.IsInsideTree()) return null;
         if (Layers.TryGetValue(ui, out var existing)) return GodotObject.IsInstanceValid(existing) ? existing : null;
         if (!create || !ChronoskimmerConfig.DelayedDamageEffects) return null;
-        var layer = new DelayedOrbFx { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 24 };
-        ui.AddChild(layer);
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://Chronoskimmer/scenes/delayed_orb.gdshader")
+        };
+        var layer = new DelayedOrbFx { MouseFilter = MouseFilterEnum.Ignore, Material = material };
+        ui.Hand.AddChild(layer);
+        if (NCombatRoom.Instance?.GetNodeOrNull<Control>("%EnemyContainer") is { } enemies)
+        {
+            var rear = new Node2D { Material = material, ZIndex = -1 };
+            enemies.AddChild(rear);
+            enemies.MoveChild(rear, 0);
+            layer._rear = rear;
+            rear.Draw += () => layer.DrawLayer(rear, behind: true);
+        }
         layer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         layer._scale = Math.Min(ui.GetViewportRect().Size.X / 1920, ui.GetViewportRect().Size.Y / 1080);
         Layers.Add(ui, layer);
@@ -62,7 +79,7 @@ internal sealed partial class DelayedOrbFx : Control
         if (!layer.HasRoom(target, limit)) return;
         var origin = layer.CreatureBounds(entry.Dealer)?.GetCenter() ?? layer.Size * new Vector2(0.22f, 0.52f);
         var orb = layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
-        orb.Phase = Motion.Launch;
+        orb.Phase = Motion.Orbit;
         orb.NeedsForecast = true;
         layer._orbs.Add(orb);
     }
@@ -82,7 +99,7 @@ internal sealed partial class DelayedOrbFx : Control
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return Task.CompletedTask;
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
-            && orb.Phase is Motion.Launch or Motion.Orbit);
+            && orb.Phase == Motion.Orbit);
         if (orb is null && entry.AreaGroup is { } area)
         {
             var areaOrb = layer._orbs.FirstOrDefault(candidate => candidate.Target is null
@@ -99,7 +116,7 @@ internal sealed partial class DelayedOrbFx : Control
                         if (branch is null || enemy == target || !layer.HasRoom(enemy, ChronoskimmerConfig.OrbsPerEnemy)) continue;
                         var child = layer.Create(branch, enemy, areaOrb.Position);
                         child.Velocity = areaOrb.Velocity;
-                        child.Phase = Motion.Launch;
+                        child.Phase = Motion.Orbit;
                         child.NeedsForecast = true;
                         layer._orbs.Add(child);
                     }
@@ -116,6 +133,7 @@ internal sealed partial class DelayedOrbFx : Control
 
         var center = bounds.GetCenter();
         var impact = new Vector3(center.X, center.Y, 0);
+        if (layer._dragged == orb) layer._dragged = null;
         orb.Phase = Motion.Strike;
         orb.Age = 0;
         orb.Duration = 0.24f;
@@ -137,7 +155,8 @@ internal sealed partial class DelayedOrbFx : Control
         await Task.WhenAny(impact, Timeout());
     }
 
-    private static float Diameter(int damage) => Mathf.Lerp(10, 100, Mathf.Clamp((damage - 1) / 199f, 0, 1));
+    private static float Diameter(int damage) => Mathf.Lerp(10, 100, Mathf.Clamp((damage - 1) / 199f, 0, 1))
+        * ChronoskimmerConfig.OrbSizeMultiplier;
 
     private Orb Create(DelayedAttack entry, Creature? target, Vector3 position) => new()
     {
@@ -149,6 +168,10 @@ internal sealed partial class DelayedOrbFx : Control
 
     public override void _Process(double delta)
     {
+        bool show = ChronoskimmerConfig.DelayedDamageEffects && CombatReadouts.CanShow();
+        Visible = show;
+        if (GodotObject.IsInstanceValid(_rear)) _rear!.Visible = show && GetParent<Control>().IsVisibleInTree();
+        if (!show || !ChronoskimmerConfig.DraggableOrbs) _dragged = null;
         if (!ChronoskimmerConfig.DelayedDamageEffects)
         {
             Clear();
@@ -189,17 +212,63 @@ internal sealed partial class DelayedOrbFx : Control
             {
                 if (!StillQueued(orb) || OrbitBounds(orb) is not { } bounds)
                 {
+                    if (_dragged == orb) _dragged = null;
                     _orbs.RemoveAt(i);
                     continue;
                 }
-                AdvanceOrbit(orb, bounds, dt);
+                if (_dragged == orb)
+                {
+                    orb.Acceleration = Vector3.Zero;
+                    orb.Velocity = orb.Velocity.MoveToward(Vector3.Zero, 900 * dt);
+                }
+                else AdvanceOrbit(orb, bounds, dt);
             }
             orb.Trail.RemoveAll(point => orb.Age - point.Age > 0.38f || orb.Age < point.Age);
-            orb.Trail.Add((orb.Position, orb.Age));
+            if (orb.Trail.Count == 0 || orb.Position.DistanceSquaredTo(orb.Trail[^1].Point) > 2f)
+                orb.Trail.Add((orb.Position, orb.Age));
         }
         _orbs.AddRange(particles);
         if (_areaOrigins.Count != 0) PruneAreaOrigins();
         QueueRedraw();
+        if (GodotObject.IsInstanceValid(_rear)) _rear!.QueueRedraw();
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (!ChronoskimmerConfig.DraggableOrbs || !IsVisibleInTree() || NPlayerHand.Instance?.InCardPlay == true) return;
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+        {
+            if (!button.Pressed)
+            {
+                if (_dragged is null) return;
+                _dragged = null;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            var mouse = GetLocalMousePosition();
+            _dragged = _orbs.Where(orb => orb.Phase == Motion.Orbit)
+                .Where(orb => Point(orb.Position).DistanceSquaredTo(mouse) <= Math.Pow(Radius(orb, orb.Position.Z), 2))
+                .OrderBy(orb => orb.Position.Z).FirstOrDefault();
+            if (_dragged is null) return;
+            _grabOffset = Point(_dragged.Position) - mouse;
+            _dragged.Velocity = Vector3.Zero;
+            _dragged.Acceleration = Vector3.Zero;
+            GetViewport().SetInputAsHandled();
+        }
+        if (input is InputEventMouseMotion motion && _dragged is { } dragged)
+        {
+            if (!Input.IsMouseButtonPressed(MouseButton.Left))
+            {
+                _dragged = null;
+                return;
+            }
+            var local = GetLocalMousePosition() + _grabOffset;
+            dragged.Position = new Vector3(local.X, local.Y, dragged.Position.Z);
+            var velocity = motion.Velocity.LimitLength(1800 * _scale);
+            dragged.Velocity = new Vector3(velocity.X, velocity.Y, 0);
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     private void AdvanceOrbit(Orb orb, Rect2 bounds, float dt)
@@ -216,28 +285,27 @@ internal sealed partial class DelayedOrbFx : Control
         float radius = Math.Max(26 * _scale, bounds.Size.X * 0.5f * orb.RadiusScale);
         float launch = 1 + 2 * Mathf.Exp(-orb.Age * 4);
         float desiredSpeed = Math.Max(1, ChronoskimmerConfig.OrbSpeed) * _scale * orb.SpeedScale * launch;
-        float orbitHeight = bounds.Position.Y - (orb.Target is null ? 122 : 72) * _scale;
-        orb.Angle = Mathf.PosMod(orb.Angle + desiredSpeed / radius * dt, Mathf.Tau);
+        float orbitHeight = orb.Target is null
+            ? CombatReadouts.AreaAnchor(GetViewportRect().Size).Y - GlobalPosition.Y + 16 * _scale
+                - ChronoskimmerConfig.AreaOrbHeight * _scale
+            : bounds.Position.Y - 72 * _scale;
+        float angularSpeed = desiredSpeed / radius;
+        orb.Angle = Mathf.PosMod(orb.Angle + angularSpeed * dt, Mathf.Tau);
         float sine = Mathf.Sin(orb.Angle);
-        var destination = new Vector3(bounds.GetCenter().X + Mathf.Cos(orb.Angle) * radius,
-            orbitHeight + (0.10f + Mathf.Sin(orb.Tilt)) * sine * radius, sine * radius);
-        var previousVelocity = orb.Velocity;
-        if (orb.Phase == Motion.Launch)
-        {
-            var desired = (destination - orb.Position) / Math.Max(0.10f, 0.55f - orb.Age);
-            var acceleration = Math.Max(1, ChronoskimmerConfig.OrbAcceleration) * _scale * launch;
-            orb.Velocity = orb.Velocity.MoveToward(desired, acceleration * dt * 22);
-            orb.Position += orb.Velocity * dt;
-            if (orb.Age >= 0.55f || orb.Position.DistanceTo(destination) < 8 * _scale)
-                orb.Phase = Motion.Orbit;
-        }
-        else
-        {
-            var position = orb.Position.Lerp(destination, Math.Min(1, dt * Math.Max(4, ChronoskimmerConfig.OrbAcceleration / 15)));
-            orb.Velocity = dt <= 0 ? Vector3.Zero : (position - orb.Position) / dt;
-            orb.Position = position;
-        }
-        orb.Acceleration = dt <= 0 ? Vector3.Zero : (orb.Velocity - previousVelocity) / dt;
+        float cosine = Mathf.Cos(orb.Angle);
+        float tilt = 0.10f + Mathf.Sin(orb.Tilt);
+        var destination = new Vector3(bounds.GetCenter().X + cosine * radius,
+            orbitHeight + tilt * sine * radius, sine * radius);
+        var tangent = new Vector3(-sine, tilt * cosine, cosine) * desiredSpeed;
+        var displacement = destination - orb.Position;
+        float proximity = 1 - Mathf.SmoothStep(radius * 0.5f, radius * 3, displacement.Length());
+        float steering = Math.Max(1, ChronoskimmerConfig.OrbAcceleration) / 160f;
+        var centripetal = new Vector3(-cosine, -tilt * sine, -sine) * desiredSpeed * angularSpeed;
+        orb.Acceleration = steering * (displacement * Mathf.Lerp(10, 34, proximity)
+            + (tangent - orb.Velocity) * Mathf.Lerp(4, 10, proximity) + centripetal * proximity);
+        orb.Acceleration = orb.Acceleration.LimitLength(4800 * _scale);
+        orb.Velocity += orb.Acceleration * dt;
+        orb.Position += orb.Velocity * dt;
     }
 
     private bool StillQueued(Orb orb) => orb.Target is { } target
@@ -289,48 +357,91 @@ internal sealed partial class DelayedOrbFx : Control
         }
     }
 
-    public override void _Draw()
+    public override void _Draw() => DrawLayer(this, behind: false);
+
+    private void DrawLayer(CanvasItem canvas, bool behind)
     {
+        if (!IsVisibleInTree()) return;
+        canvas.DrawSetTransformMatrix(canvas.GetGlobalTransformWithCanvas().AffineInverse() * GetGlobalTransformWithCanvas());
         foreach (var orb in _orbs.OrderByDescending(orb => orb.Position.Z))
         {
-            float depth = Mathf.Clamp(1 - orb.Position.Z / (420 * _scale), 0.55f, 1.30f);
-            float radius = orb.Size * _scale * depth * 0.5f;
             float alpha = orb.Phase == Motion.Particle ? 1 - orb.Age / 0.5f : 1;
-            if (orb.Velocity.Z <= 0) DrawTrail(orb, radius, alpha);
-            var center = new Vector2(orb.Position.X, orb.Position.Y);
-            var direction = new Vector2(orb.Velocity.X, orb.Velocity.Y);
-            DrawSetTransform(center, direction.Angle(), new Vector2(1 + Math.Min(direction.Length() / (420 * _scale), 0.50f), 1));
-            DrawCircle(Vector2.Zero, radius + 1.7f * _scale, WithAlpha(Outline, alpha), antialiased: true);
-            DrawCircle(Vector2.Zero, radius, WithAlpha(Teal, alpha), antialiased: true);
-            DrawSetTransform(Vector2.Zero);
-            if (orb.Velocity.Z > 0) DrawTrail(orb, radius, alpha);
+            if (orb.Velocity.Z <= 0) DrawTrail(canvas, orb, behind, alpha);
+            if (IsBehind(orb.Position.Z) == behind)
+                DrawHead(canvas, orb, alpha);
+            if (orb.Velocity.Z > 0) DrawTrail(canvas, orb, behind, alpha);
+        }
+        canvas.DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    private bool IsBehind(float depth) => depth > 0 && GodotObject.IsInstanceValid(_rear);
+    private static Vector2 Point(Vector3 value) => new(value.X, value.Y);
+
+    private float Radius(Orb orb, float depth)
+    {
+        float scale = Mathf.Clamp(1 - depth * ChronoskimmerConfig.OrbDepthInfluence / (420 * _scale), 0.55f, 1.30f);
+        return orb.Size * _scale * scale * 0.5f;
+    }
+
+    private void DrawHead(CanvasItem canvas, Orb orb, float alpha)
+    {
+        var center = Point(orb.Position);
+        float radius = Radius(orb, orb.Position.Z);
+        var velocity = Point(orb.Velocity);
+        var axis = velocity.IsZeroApprox() ? Vector2.Right : velocity.Normalized();
+        var across = axis.Orthogonal() * radius;
+        var along = axis * radius * (1 + Math.Min(velocity.Length() / (650 * _scale), 0.38f));
+        DrawQuad(canvas, center - along, center + along, across, across, HeadUv, orb, alpha, alpha);
+    }
+
+    private void DrawTrail(CanvasItem canvas, Orb orb, bool behind, float alpha)
+    {
+        var points = orb.Trail;
+        for (int index = 1; index < points.Count; index++)
+        {
+            var previous = points[index - 1];
+            var next = points[index];
+            if (IsBehind((previous.Point.Z + next.Point.Z) * 0.5f) != behind) continue;
+            var begin = Point(previous.Point);
+            var end = Point(next.Point);
+            if (begin.IsEqualApprox(end)) continue;
+            var before = Point(points[Math.Max(0, index - 2)].Point);
+            var after = Point(points[Math.Min(points.Count - 1, index + 1)].Point);
+            float beginFade = Mathf.Clamp(1 - (orb.Age - previous.Age) / 0.38f, 0, 1);
+            float endFade = Mathf.Clamp(1 - (orb.Age - next.Age) / 0.38f, 0, 1);
+            var startWidth = (end - before).Normalized().Orthogonal()
+                * Radius(orb, previous.Point.Z) * Mathf.Sqrt(beginFade);
+            var endWidth = (after - begin).Normalized().Orthogonal()
+                * Radius(orb, next.Point.Z) * Mathf.Sqrt(endFade);
+            DrawQuad(canvas, begin, end, startWidth, endWidth, TrailUv, orb,
+                alpha * beginFade, alpha * endFade);
         }
     }
 
-    private void DrawTrail(Orb orb, float radius, float alpha)
+    private void DrawQuad(CanvasItem canvas, Vector2 start, Vector2 end, Vector2 startWidth, Vector2 endWidth,
+        Vector2[] uv, Orb orb, float startAlpha, float endAlpha)
     {
-        var tint = orb.Entry.IsAttack ? Attack : Ability;
-        for (int pass = 0; pass < 3; pass++)
-            for (int i = 1; i < orb.Trail.Count; i++)
-            {
-                var a = orb.Trail[i - 1];
-                var b = orb.Trail[i];
-                float fade = Mathf.Clamp(1 - (orb.Age - b.Age) / 0.38f, 0, 1);
-                float size = radius * fade * (pass == 0 ? 1.56f : pass == 1 ? 1.32f : 0.61f);
-                var color = pass == 0 ? Outline : pass == 1 ? tint : Teal;
-                DrawLine(new Vector2(a.Point.X, a.Point.Y), new Vector2(b.Point.X, b.Point.Y),
-                    WithAlpha(color, alpha * fade), Math.Max(1, size), antialiased: true);
-            }
+        _vertices[0] = start - startWidth;
+        _vertices[1] = start + startWidth;
+        _vertices[2] = end + endWidth;
+        _vertices[3] = end - endWidth;
+        var accent = orb.Entry.IsAttack ? Attack : Ability;
+        _colors[0] = _colors[1] = new Color(accent, startAlpha);
+        _colors[2] = _colors[3] = new Color(accent, endAlpha);
+        canvas.DrawPolygon(_vertices, _colors, uv);
     }
-
-    private static Color WithAlpha(Color color, float alpha) => new(color.R, color.G, color.B, color.A * alpha);
 
     private void Clear()
     {
         foreach (var orb in _orbs) orb.Hit?.TrySetResult();
         _orbs.Clear();
+        _dragged = null;
         _areaOrigins.Clear();
     }
 
-    public override void _ExitTree() => Clear();
+    public override void _ExitTree()
+    {
+        Clear();
+        if (GodotObject.IsInstanceValid(_rear) && !_rear!.IsQueuedForDeletion()) _rear.QueueFree();
+    }
 }

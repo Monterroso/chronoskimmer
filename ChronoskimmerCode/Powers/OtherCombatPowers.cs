@@ -105,7 +105,7 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
         for (int i = 0; i < Amount; i++)
         {
             await OrbCmd.Channel(context, OrbModel.GetRandomOrb(player.RunState.Rng.CombatOrbGeneration).ToMutable(), player);
-            await Mechanics.DiscoverySelection.Run(context, player, card => card is not ChaosForm, 0, anyColor: true);
+            await Mechanics.DiscoverySelection.Run(context, player, card => card is not ChaosForm, 0, randomOnly: true, anyColor: true);
         }
     }
 }

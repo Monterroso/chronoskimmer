@@ -10,5 +10,17 @@
   "CHRONOSKIMMER-ORB_ACCELERATION.title": "Orb acceleration",
   "CHRONOSKIMMER-ORB_ACCELERATION.hover.desc": "How quickly each orb accelerates and settles into orbit.",
   "CHRONOSKIMMER-ORBIT_TILT.title": "Maximum orbit tilt",
-  "CHRONOSKIMMER-ORBIT_TILT.hover.desc": "Maximum random tilt in degrees."
+  "CHRONOSKIMMER-ORBIT_TILT.hover.desc": "Maximum random tilt in degrees.",
+  "CHRONOSKIMMER-TOPDECK_SHORTCUT.title": "Play top card shortcut",
+  "CHRONOSKIMMER-TOPDECK_SHORTCUT.hover.desc": "Enter a key combination such as Shift+1. Leave it blank to disable it.",
+  "CHRONOSKIMMER-BOTTOMDECK_SHORTCUT.title": "Play bottom card shortcut",
+  "CHRONOSKIMMER-BOTTOMDECK_SHORTCUT.hover.desc": "Requires the upgraded relic. Enter a key combination such as Shift+2. Leave it blank to disable it.",
+  "CHRONOSKIMMER-ORB_SIZE_MULTIPLIER.title": "Orb size multiplier",
+  "CHRONOSKIMMER-ORB_SIZE_MULTIPLIER.hover.desc": "Scale the diameter of damage orbs and their trails.",
+  "CHRONOSKIMMER-AREA_ORB_HEIGHT.title": "Area orb height",
+  "CHRONOSKIMMER-AREA_ORB_HEIGHT.hover.desc": "Move the area orbit above the damage readout. Negative values move it down.",
+  "CHRONOSKIMMER-ORB_DEPTH_INFLUENCE.title": "Orb depth influence",
+  "CHRONOSKIMMER-ORB_DEPTH_INFLUENCE.hover.desc": "Adjust how strongly depth changes orb diameter.",
+  "CHRONOSKIMMER-DRAGGABLE_ORBS.title": "Drag and throw orbs",
+  "CHRONOSKIMMER-DRAGGABLE_ORBS.hover.desc": "Use the mouse to drag or throw queued damage orbs."
 }

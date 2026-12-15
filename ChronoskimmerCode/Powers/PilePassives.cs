@@ -16,6 +16,38 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 [CustomID("CHRONOSKIMMER-ON_A_TIMER_POWER")]
 public sealed class OnATimerPower : ChronoskimmerBuff
 {
+    private CardPile? _drawPile;
+    private bool _pulsing;
+
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        _drawPile = Owner.Player?.PlayerCombatState?.DrawPile;
+        if (_drawPile is not null)
+        {
+            _drawPile.ContentsChanged += UpdatePulse;
+            UpdatePulse();
+        }
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        if (_drawPile is not null) _drawPile.ContentsChanged -= UpdatePulse;
+        _drawPile = null;
+        if (_pulsing) StopPulsing();
+        _pulsing = false;
+        return Task.CompletedTask;
+    }
+
+    private void UpdatePulse()
+    {
+        bool shouldPulse = _drawPile is { } pile && pile.Cards.Count <= 6 && pile.Cards.Any(card => card is OnATimer);
+        if (shouldPulse == _pulsing) return;
+        _pulsing = shouldPulse;
+        if (_pulsing) StartPulsing();
+        else StopPulsing();
+    }
+
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player.Creature == Owner ? count + Amount : count;
 }
