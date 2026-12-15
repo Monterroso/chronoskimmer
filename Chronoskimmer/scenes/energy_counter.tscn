@@ -1,0 +1,81 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://Chronoskimmer/images/charui/energy/energy-1.png" id="1"]
+[ext_resource type="Texture2D" path="res://Chronoskimmer/images/charui/energy/energy-2.png" id="2"]
+[ext_resource type="Texture2D" path="res://Chronoskimmer/images/charui/energy/energy-3.png" id="3"]
+[ext_resource type="Texture2D" path="res://Chronoskimmer/images/charui/energy/energy-4.png" id="4"]
+[ext_resource type="Texture2D" path="res://Chronoskimmer/images/charui/energy/energy-5.png" id="5"]
+
+[node name="ChronoskimmerEnergyCounter" type="Control"]
+layout_mode = 0
+offset_right = 128.0
+offset_bottom = 128.0
+pivot_offset = Vector2(64, 74)
+mouse_filter = 2
+
+[node name="Layers" type="Control" parent="."]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Energy1" type="TextureRect" parent="Layers"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RotationLayers" type="Control" parent="Layers"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+pivot_offset = Vector2(64, 74)
+mouse_filter = 2
+
+[node name="Energy2" type="TextureRect" parent="Layers/RotationLayers"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+pivot_offset = Vector2(64, 74)
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Energy3" type="TextureRect" parent="Layers/RotationLayers"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+pivot_offset = Vector2(64, 74)
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Energy4" type="TextureRect" parent="Layers"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Energy5" type="TextureRect" parent="Layers"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 18.0
+offset_bottom = 18.0
+theme_override_colors/font_outline_color = Color(0.16, 0, 0.16, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2

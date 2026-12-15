@@ -25,7 +25,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
@@ -39,7 +39,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     private static readonly ConditionalWeakTable<Creature, List<DelayedAttack>> Pending = new();
     private static readonly ConditionalWeakTable<ICombatState, List<DelayedAttack>> Area = new();
     private sealed record Evaluation(Creature Target, DelayedAttack Entry, bool SkipFlutter = false,
-        decimal FutureMultiplier = 1m, bool ForecastingQueue = false);
+        decimal FutureMultiplier = 1m, bool ForecastingQueue = false, bool ResolvingEntry = false);
     private static readonly AsyncLocal<Evaluation?> Active = new();
     public static bool IsResolving => Active.Value is not null;
 
@@ -80,8 +80,12 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
     internal static decimal ResolveMultiplier => Active.Value is { } active
         ? active.Entry.Slow * active.FutureMultiplier : 1m;
+    internal static bool ForecastAfterIntangible(Creature? target, CardModel? source, CardPlay? play)
+        => Active.Value is { } state && (state.ForecastingQueue || (state.Entry.IsAttack && state.Entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0))
+            && !state.ResolvingEntry && MatchingDamage(target, source, play);
+
     internal static decimal? QueuePenNibFactor(Creature? target, CardModel? source, CardPlay? play)
-        => Active.Value is { ForecastingQueue: true } && MatchingDamage(target, source, play)
+        => Active.Value is { } evaluation && (evaluation.ForecastingQueue || evaluation.ResolvingEntry) && MatchingDamage(target, source, play)
             ? Active.Value.Entry.PenNibFactor : null;
 
     internal static bool IsFixed => Active.Value?.Entry.FixedAmount == true;
@@ -234,10 +238,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     {
         if (source.Owner.Creature.CombatState is not { } combat || damage <= 0 || hits <= 0) return;
         source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
-        var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true);
+        var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true) with { AreaGroup = new object() };
         if (IsResolving) entry = entry with { ReadyRound = combat.RoundNumber + 1 };
         if (source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() <= 0)
+        {
             Area.GetOrCreateValue(combat).Add(entry);
+            UI.DelayedOrbFx.Queued(null, entry);
+        }
         foreach (var enemy in combat.HittableEnemies.ToArray())
             await AddSnapshot(context, enemy, ForTarget(entry, enemy));
     }
@@ -266,6 +273,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         queue.Add(entry);
         var applied = await PowerCmd.Apply<DelayedDamagePower>(context, target, entry.Total, entry.Dealer, entry.Source);
         if (applied is null) queue.Remove(entry);
+        else if (!entry.IsArea) UI.DelayedOrbFx.Queued(target, entry);
     }
 
     public static async Task ChangeDamage(PlayerChoiceContext context, Creature target, DelayedAttack attack,
@@ -280,22 +288,30 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             Hits = Math.Max(1, attack.Hits + (adjustHits ? change : 0))
         };
         queue[index] = replacement;
+        UI.DelayedOrbFx.Replace(attack, replacement);
         await PowerCmd.ModifyAmount(context, power, replacement.Total - attack.Total, attack.Dealer, attack.Source);
     }
 
-    public static async Task Resolve(PlayerChoiceContext context, Creature target, bool consume, Player? owner = null)
+    public static async Task Resolve(PlayerChoiceContext context, Creature target, bool consume, Player? owner = null, bool animate = true)
     {
         var entries = Entries(target);
         int nextRound = (target.CombatState?.RoundNumber ?? 0) + 1;
         foreach (var entry in entries.Where(entry => (owner is null || entry.Owner == owner) && !IsDeferred(entry)))
         {
             if (!target.IsHittable) break;
+            if (animate) await UI.DelayedOrbFx.Strike(target, entry);
+            if (!target.IsHittable) break;
             if (consume && Pending.TryGetValue(target, out var queue)) queue.Remove(entry);
             bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
             bool tookDamage = instant && consume
                 ? await DealImmediately(context, target, entry)
                 : await DealAndNotify(context, target, entry);
-            if (!consume || !target.IsHittable) continue;
+            if (!consume)
+            {
+                if (animate && !entry.IsArea && target.IsHittable) UI.DelayedOrbFx.Queued(target, entry);
+                continue;
+            }
+            if (!target.IsHittable) continue;
             if (!instant && tookDamage && target.GetPower<DejaVuStrikePower>() is not null)
                 await AddSnapshot(context, target, entry with { IsArea = false, ReadyRound = nextRound });
             if (!instant && LoopEntry(entry) is { } repeat)
@@ -345,16 +361,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     private static async Task<bool> DealAndNotify(PlayerChoiceContext context, Creature target, DelayedAttack entry)
     {
         var previous = Active.Value;
-        Active.Value = new Evaluation(target, entry);
+        Active.Value = new Evaluation(target, entry, ResolvingEntry: true);
         var results = new List<DamageResult>();
         try
         {
             decimal amount = entry.DamagePerHit + entry.VigorousBonus;
             if (entry.IsAttack && entry.Source is { } source)
             {
-                // Uses the vanilla attack animation until Chronoskimmer has a dedicated Delayed attack animation.
                 var attack = DamageCmd.Attack(amount).FromCardCompatibility(source, entry.Play)
-                    .Targeting(target).WithHitCount(entry.Hits);
+                    .Targeting(target).WithHitCount(entry.Hits).WithNoAttackerAnim().WithWaitBeforeHit(0, 0);
                 bool canTriggerFatal = entry.Source is Chronology && Chronology.CanTriggerFatal(target);
                 await attack.Execute(context);
                 results.AddRange(attack.Results.SelectMany(hits => hits));
@@ -370,8 +385,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return results.Any(hit => hit.UnblockedDamage > 0);
     }
 
-    public override Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-        => side == CombatSide.Enemy ? Resolve(context, Owner, consume: true) : Task.CompletedTask;
+    public override async Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side != CombatSide.Enemy || Owner.CombatState is not { } combat
+            || !Entries(Owner).Any(entry => !IsDeferred(entry))) return;
+        await DelayedIntangible.TickEnemies(context, combat);
+        await Resolve(context, Owner, consume: true, animate: true);
+    }
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength)

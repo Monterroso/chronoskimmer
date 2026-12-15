@@ -62,7 +62,7 @@
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.title": "Contingency Plan",
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.description": "Regain HP at the end of combat.",
   "CHRONOSKIMMER-CONTINGENCY_PLAN_POWER.smartDescription": "Regain HP at the end of combat. At your current HP, regain {Recovery} HP. Maximum: {Amount} HP.",
-  "CHRONOSKIMMER-DEJAVU_POWER.title": "Déjà Vu Strike",
+  "CHRONOSKIMMER-DEJAVU_POWER.title": "D\u00e9j\u00e0 Vu Strike",
   "CHRONOSKIMMER-DEJAVU_POWER.description": "When the target takes Delayed damage from a consumed queue entry, that entry is reapplied.",
   "CHRONOSKIMMER-DEJAVU_POWER.smartDescription": "When this enemy takes [gold]Delayed damage[/gold] from a consumed queue entry, that entry is reapplied.",
   "CHRONOSKIMMER-ADAPTIVE_RIPOSTE_POWER.title": "Adaptive Riposte",
@@ -96,6 +96,8 @@
   "CHRONOSKIMMER-ON_A_TIMER_POWER.description": "Draw additional cards at the start of your turn.",
   "CHRONOSKIMMER-ON_A_TIMER_POWER.smartDescription": "Draw additional cards at the start of your turn.",
   "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.title": "Lessons of the Past",
-  "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.description": "Your attacks deal extra damage and you gain extra Block from cards.",
-  "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.smartDescription": "Your attacks deal extra damage and you gain extra Block from cards."
+  "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.description": "Gain Strength and Dexterity while Lessons of the Past is in your hand or discard pile.",
+  "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.smartDescription": "Gain {Amount} Strength and Dexterity while Lessons of the Past is in your hand or discard pile.",
+  "CHRONOSKIMMER-TEMPORITE_GUARD.title": "Temporite",
+  "CHRONOSKIMMER-TEMPORITE_GUARD.description": "The remaining Block from Temporite expires at the end of this turn."
 }

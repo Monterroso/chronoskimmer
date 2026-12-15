@@ -42,7 +42,7 @@
   "CHRONOSKIMMER-EXPECT_PAIN.title": "Expect Pain",
   "CHRONOSKIMMER-EXPECT_PAIN.description": "Gain {Block:diff()} [gold]Delayed block[/gold]. Draw 1 card.",
   "CHRONOSKIMMER-SPEED_LIMIT.title": "Speed Limit",
-  "CHRONOSKIMMER-SPEED_LIMIT.description": "Gain {Block:diff()} block. Apply {Value2:diff()} [gold]Weak[/gold]. Gain 2 [gold]Weak[/gold].",
+  "CHRONOSKIMMER-SPEED_LIMIT.description": "Gain {Block:diff()} block. Apply {Value2:diff()} [gold]Weak[/gold]. Gain 1 [gold]Weak[/gold].",
   "CHRONOSKIMMER-STUNNING_BLOW.title": "Stunning Blow",
   "CHRONOSKIMMER-STUNNING_BLOW.description": "Deal {Value1:diff()} damage. Apply {Value2:diff()} [gold]Weak[/gold].",
   "CHRONOSKIMMER-WEAVE.title": "Weave",

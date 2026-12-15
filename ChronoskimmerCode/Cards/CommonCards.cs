@@ -285,7 +285,7 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
         if (play.Target is null) return;
         await Block(play, Scale(8, 10));
         await Apply<WeakPower>(context, play.Target!, Scale(1, 2));
-        await Apply<WeakPower>(context, Owner.Creature, 2);
+        await Apply<WeakPower>(context, Owner.Creature, 1);
     }
 }
 
