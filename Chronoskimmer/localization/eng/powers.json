@@ -78,8 +78,8 @@
   "CHRONOSKIMMER-FUTURE_MES_PROBLEM_POWER.description": "Postpone HP loss. Reduce future HP loss instead of gaining Block.",
   "CHRONOSKIMMER-FUTURE_MES_PROBLEM_POWER.smartDescription": "Postpone HP loss. Reduce future HP loss instead of gaining Block.",
   "CHRONOSKIMMER-WRATH_POWER.title": "Accelerate",
-  "CHRONOSKIMMER-WRATH_POWER.description": "Deal and take 50% extra damage this turn until you gain Delayed Block.",
-  "CHRONOSKIMMER-WRATH_POWER.smartDescription": "Deal and take 50% extra damage this turn until you gain Delayed Block.",
+  "CHRONOSKIMMER-WRATH_POWER.description": "Deal and take 50% extra damage until your next turn starts or you gain Delayed Block.",
+  "CHRONOSKIMMER-WRATH_POWER.smartDescription": "Deal and take 50% extra damage until your next turn starts or you gain Delayed Block.",
   "CHRONOSKIMMER-END_OF_TIME_POWER.title": "Now or Never",
   "CHRONOSKIMMER-END_OF_TIME_POWER.description": "Your next attack deals triple damage. Die next turn.",
   "CHRONOSKIMMER-END_OF_TIME_POWER.smartDescription": "Your next attack deals triple damage. Die next turn.",
@@ -99,5 +99,8 @@
   "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.description": "Gain Strength and Dexterity while Lessons of the Past is in your hand or discard pile.",
   "CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER.smartDescription": "Gain {Amount} Strength and Dexterity while Lessons of the Past is in your hand or discard pile.",
   "CHRONOSKIMMER-TEMPORITE_GUARD.title": "Temporite",
-  "CHRONOSKIMMER-TEMPORITE_GUARD.description": "The remaining Block from Temporite expires at the end of this turn."
+  "CHRONOSKIMMER-TEMPORITE_GUARD.description": "The remaining Block from Temporite expires at the end of this turn.",
+  "CHRONOSKIMMER-ASSURANCE_POWER.title": "Assurance",
+  "CHRONOSKIMMER-ASSURANCE_POWER.description": "The next time your [gold]Delayed Block[/gold] triggers, it is reapplied.",
+  "CHRONOSKIMMER-ASSURANCE_POWER.smartDescription": "The next time your [gold]Delayed Block[/gold] triggers, it is reapplied."
 }

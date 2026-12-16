@@ -25,11 +25,11 @@ internal static partial class ScrySelection
         var upper = NCombatPileCardSelectScreen.Create(pile,
             new CardSelectorPrefs(prompt, 0, current.Count) { RequireManualConfirmation = true }, current.Contains);
         upper.SetMeta("chronoskimmer_scry", true);
+        upper.GetNode<NCardGrid>("%CardGrid").SetMeta("chronoskimmer_scry_grid", true);
         overlays.Push(upper);
         var interaction = new ScryControls { Grid = upper.GetNode<NCardGrid>("%CardGrid"),
             Order = current.ToList(), HighlightEdges = highlightEdges };
         upper.AddChild(interaction);
-        interaction.ResetGrid();
         if (unknown.Count > 0)
         {
             var lower = NCombatPileCardSelectScreen.Create(pile,
@@ -47,7 +47,6 @@ internal static partial class ScrySelection
             ScryLayout.ClipAtSeam(interaction.Grid, upper: true);
             ScryLayout.ClipAtSeam(lowerGrid, upper: false);
             interaction.LowerGrid = lowerGrid;
-            lowerGrid.SetCards(unknown, PileType.Draw, [SortingOrders.Ascending]);
             upper.GetNode<NPeekButton>("%PeekButton").AddTargets(lower);
         }
 
@@ -79,12 +78,26 @@ internal static partial class ScrySelection
             => card is not OnATimer || !__instance.HasMeta("chronoskimmer_scry");
     }
 
+    [HarmonyPatch(typeof(NCardGrid), nameof(NCardGrid.SetCards))]
+    private static class KeepDeckOrder
+    {
+        private static void Prefix(NCardGrid __instance, ref List<SortingOrders> sortingPriority)
+        {
+            if (__instance.HasMeta("chronoskimmer_scry_grid")) sortingPriority = [SortingOrders.Ascending];
+        }
+    }
+
     private sealed partial class ScryControls : Node
     {
+        private static readonly Action<NCombatPileCardSelectScreen, CardModel> SelectCard =
+            AccessTools.MethodDelegate<Action<NCombatPileCardSelectScreen, CardModel>>(
+                AccessTools.Method(typeof(NCombatPileCardSelectScreen), "OnCardClicked"));
+        private ulong _dragStarted;
+        private bool _crossedSlot;
         private static readonly AccessTools.FieldRef<NCardGrid, List<CardModel>> Selected =
             AccessTools.FieldRefAccess<NCardGrid, List<CardModel>>("_highlightedCards");
-        private readonly Texture2D _top = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/top.png");
-        private readonly Texture2D _bottom = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/bottom.png");
+        private static readonly Texture2D TopBadge = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/top.png");
+        private static readonly Texture2D BottomBadge = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/bottom.png");
         private CardModel? _pressed;
         private Vector2 _pressPosition;
         private Vector2 _grabOffset;
@@ -152,7 +165,7 @@ internal static partial class ScrySelection
                     badge.SetAnchorAndOffset(Side.Top, 0, 8);
                     badge.SetAnchorAndOffset(Side.Bottom, 0, 86);
                 }
-                badge.Texture = card == Order[0] ? _top : card == Order[^1] ? _bottom : null;
+                badge.Texture = card == Order[0] ? TopBadge : card == Order[^1] ? BottomBadge : null;
                 badge.Visible = badge.Texture is not null;
             }
         }
@@ -173,6 +186,7 @@ internal static partial class ScrySelection
                 else
                 {
                     bool dragging = _dragged is not null;
+                    if (_dragged is { } dragged) UpdateSlot(dragged, pointer);
                     FinishDrag(Grid.GetGlobalRect().HasPoint(pointer));
                     if (dragging) GetViewport().SetInputAsHandled();
                 }
@@ -206,6 +220,8 @@ internal static partial class ScrySelection
                 .Where(pair => pair.holder is not null)
                 .Select(pair => (pair.index, pair.holder!, pair.holder!.Position)).ToArray();
             _dragged = holder;
+            _dragStarted = Time.GetTicksMsec();
+            _crossedSlot = false;
             holder.Hitbox.SetEnabled(false);
             holder.ZIndex = 100;
         }
@@ -224,8 +240,7 @@ internal static partial class ScrySelection
             if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
             var pointer = Grid.GetGlobalMousePosition();
             dragged.GlobalPosition = pointer + _grabOffset;
-            var gridSpace = dragged.GetParent<Control>().GetGlobalTransformWithCanvas().AffineInverse() * pointer;
-            _to = _slots.MinBy(slot => slot.Position.DistanceSquaredTo(gridSpace)).Index;
+            UpdateSlot(dragged, pointer);
             foreach (var slot in _slots)
             {
                 if (slot.Index == _from || !GodotObject.IsInstanceValid(slot.Holder)) continue;
@@ -235,6 +250,13 @@ internal static partial class ScrySelection
                 if (target.Holder is not null)
                     slot.Holder.Position = slot.Holder.Position.Lerp(target.Position, Math.Min(1, (float)delta * 20));
             }
+        }
+
+        private void UpdateSlot(NGridCardHolder dragged, Vector2 pointer)
+        {
+            var gridSpace = dragged.GetParent<Control>().GetGlobalTransformWithCanvas().AffineInverse() * pointer;
+            _to = _slots.MinBy(slot => slot.Position.DistanceSquaredTo(gridSpace)).Index;
+            _crossedSlot |= _to != _from;
         }
 
         private void FinishDrag(bool commit)
@@ -249,8 +271,14 @@ internal static partial class ScrySelection
                 dragged.ZIndex = 0;
                 dragged.Hitbox.SetEnabled(true);
             }
-            if (!commit || _to == _from) return;
+            if (!commit) return;
             var card = Order[_from];
+            if (_to == _from)
+            {
+                if (!_crossedSlot && Time.GetTicksMsec() - _dragStarted <= 200 && GetParent() is NCombatPileCardSelectScreen screen)
+                    SelectCard(screen, card);
+                return;
+            }
             Order.RemoveAt(_from);
             Order.Insert(_to, card);
             ResetGrid();

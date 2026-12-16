@@ -38,6 +38,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 {
     private static readonly ConditionalWeakTable<Creature, List<DelayedAttack>> Pending = new();
     private static readonly ConditionalWeakTable<ICombatState, List<DelayedAttack>> Area = new();
+    private sealed class AreaTrigger;
+    private static readonly ConditionalWeakTable<object, AreaTrigger> TriggeredAreaGroups = new();
     private sealed record Evaluation(Creature Target, DelayedAttack Entry, bool SkipFlutter = false,
         decimal FutureMultiplier = 1m, bool ForecastingQueue = false, bool ResolvingEntry = false);
     private static readonly AsyncLocal<Evaluation?> Active = new();
@@ -255,7 +257,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (Entries(creature).Any(entry => entry.IsArea)) return;
         var context = new ThrowingPlayerChoiceContext();
         foreach (var entry in AreaEntries(combat))
-            await AddSnapshot(context, creature, entry);
+        {
+            if (entry.AreaGroup is { } group && TriggeredAreaGroups.TryGetValue(group, out _)) continue;
+            await AddSnapshot(context, creature, ForTarget(entry, creature));
+        }
     }
 
     public static async Task AddSnapshot(PlayerChoiceContext context, Creature target, DelayedAttack entry)
@@ -299,6 +304,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         foreach (var entry in entries.Where(entry => (owner is null || entry.Owner == owner) && !IsDeferred(entry)))
         {
             if (!target.IsHittable) break;
+            if (entry.IsArea && entry.AreaGroup is { } group)
+                TriggeredAreaGroups.GetOrCreateValue(group);
             var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry) : null;
             if (consume && Pending.TryGetValue(target, out var queue)) queue.Remove(entry);
             bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;

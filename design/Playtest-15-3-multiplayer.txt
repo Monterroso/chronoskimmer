@@ -22,3 +22,28 @@ To verify the reported divergence, replay the supplied encounter with matching
 game and gameplay-mod builds and full diagnostic logs on both peers. Compare
 Pressure Gun's incoming HP loss, the calculated damage result and Future Me's
 Problem debt before and after the hit, and the enemy-turn-end checksum.
+
+Playtest 16 reproduction setup
+
+All peers should use the same Slay the Spire 2 beta build, the same
+Chronoskimmer ZIP and the same BaseLib version. The ZIP was built against
+BaseLib 3.4.9. For this investigation, install the same RitsuLib release on
+every peer, including the host. The original report used RitsuLib v0.6.23 and
+BaseLib v3.4.10 on the client. Use a matching Compatibility Helper if the
+chosen BaseLib installation requires it. Leave unrelated mods disabled on
+every peer for the first reproduction.
+
+In the Chronoskimmer mod settings, enable Log deferred player damage on
+each peer before entering combat. It writes [Deferred HP] records containing
+the target's combat slot, round, HP before the hit, incoming loss, and, where
+applicable, the debt before and after the hit. It also records settlement.
+Keep each peer's original godot.log with the exported divergence ZIP and
+room-start save. Match the combat slot and round against the report.
+
+RitsuLib captures recent diagnostic logs automatically. Its Developer tools
+> Debug log viewer page is optional for watching the trace live. Keep LAN
+access off for a local viewer. After the mismatch, use the divergence dialog
+to locate the exported logs. See the version used for the original report.
+
+https://github.com/BAKAOLC/STS2-RitsuLib/blob/v0.6.23/docs/guide/debug-log-viewer.md
+https://github.com/BAKAOLC/STS2-RitsuLib/blob/v0.6.23/src/Networking/StateDivergence/Patches/StateDivergenceDiagnosticsPatches.cs

@@ -72,6 +72,8 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         if (consume)
             foreach (int turn in due) _dueByTurn.Remove(turn);
         if (total <= 0 || !Owner.IsAlive) return;
+        if (ChronoskimmerConfig.TraceDeferredDamage)
+            MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
         await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
         await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
     }
@@ -97,10 +99,15 @@ internal static class DeferHpLoss
         if (combatState is null) return;
         foreach (var result in results.AllResults())
         {
-            if (result.Receiver.GetPower<ChronoskimmerBorrowedTimePower>() is not { } borrowed) continue;
             int damage = result.UnblockedDamage + result.OverkillDamage;
             if (damage <= 0) continue;
-            borrowed.Defer(damage);
+            var target = result.Receiver;
+            var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
+            int before = borrowed?.PendingDamage ?? 0;
+            borrowed?.Defer(damage);
+            if (ChronoskimmerConfig.TraceDeferredDamage && target.IsPlayer)
+                MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+            if (borrowed is null) continue;
             SetUnblocked(result, 0);
             SetOverkill(result, 0);
             SetKilled(result, false);

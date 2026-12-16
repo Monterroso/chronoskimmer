@@ -26,6 +26,11 @@ internal sealed partial class DelayedOrbFx : Control
         internal bool LaunchPending;
         internal float LaunchSpeed;
         internal Vector3 Axis = Vector3.Right;
+        internal Vector3 Across = Vector3.Up;
+        internal bool Returning;
+        internal bool NeedsTangent;
+        internal bool ApproachingTangent;
+        internal float ReturnAge;
         internal float StrikeElapsed;
         internal Vector3 Destination;
         internal float Angle;
@@ -45,13 +50,16 @@ internal sealed partial class DelayedOrbFx : Control
         internal Vector3 StrikeVelocity;
         internal Vector3 StrikeAcceleration;
         internal float StrikeDuration;
+        internal float JumpAcceleration;
+        internal bool Behind;
         internal TaskCompletionSource? Impact;
         internal bool Landed;
         internal readonly List<(Vector3 Point, float Age)> Trail = [];
     }
 
     private const float FlightTime = 0.24f;
-    private const float MaxImpactSpread = 0.14f;
+    private const float JumpTime = 0.085f;
+    private const float OrbitReturnSeconds = 0.42f;
     private const float TrailLife = 0.38f;
 
     private static readonly Color Attack = new("ff0000");
@@ -181,7 +189,8 @@ internal sealed partial class DelayedOrbFx : Control
         for (int i = 0; i < orb.Motes.Length; i++)
         {
             var mote = orb.Motes[i];
-            mote.StrikeDuration = ImpactTime(i, orb.Motes.Length);
+            mote.StrikeDuration = ImpactTime(i, ChronoskimmerConfig.ClusterSpeedInfluence);
+            mote.JumpAcceleration = ChronoskimmerConfig.OrbJumpAcceleration * layer._scale;
             mote.StrikeOrigin = mote.Position;
             mote.StrikeVelocity = mote.Velocity.LimitLength(1800 * layer._scale);
             mote.StrikeAcceleration = StrikeAcceleration(mote.StrikeOrigin, mote.StrikeVelocity,
@@ -192,11 +201,28 @@ internal sealed partial class DelayedOrbFx : Control
                 impacts.Enqueue(mote.Impact.Task);
             }
         }
-        return impacts is null ? null : layer.WaitForImpacts(impacts);
+        return impacts is null ? null : layer.WaitForImpacts(impacts, orb.Motes[^1].StrikeDuration);
     }
 
-    private static float ImpactTime(int index, int count)
-        => FlightTime + index * Math.Min(0.04f, MaxImpactSpread / Math.Max(1, count - 1));
+    private static float ImpactTime(int index, float influencePercent)
+    {
+        float influence = Math.Clamp(influencePercent / 100f, 0.5f, 1f);
+        float delay = FlightTime / Mathf.Pow(influence, index) - FlightTime;
+        // Exceptional hit counts use a soft cap so they still finish in a practical time.
+        const float normalDelay = 0.6f;
+        return FlightTime + (delay <= normalDelay ? delay
+            : normalDelay + 0.7f * (1 - Mathf.Exp(-(delay - normalDelay) / 0.7f)));
+    }
+
+    private static (float Offset, float Velocity) Jump(float time, float duration, float boost)
+    {
+        float early = Math.Min(time, JumpTime);
+        float late = Math.Max(0, time - JumpTime);
+        float remaining = duration - JumpTime;
+        float correction = boost * JumpTime * (2 * duration - JumpTime) / (remaining * remaining);
+        return (-boost * early * early * 0.5f - boost * JumpTime * late + correction * late * late * 0.5f,
+            -boost * early + correction * late);
+    }
 
     private static Vector3 StrikeAcceleration(Vector3 origin, Vector3 velocity, Vector3 destination, float time)
         => 2 * (destination - origin - velocity * time) / (time * time);
@@ -204,9 +230,9 @@ internal sealed partial class DelayedOrbFx : Control
     private bool HasRoom(Creature? target, int limit)
         => _orbs.Count(orb => orb.Target == target && orb.Phase is not Motion.Particle) < limit;
 
-    private Func<Task> WaitForImpacts(Queue<Task> impacts)
+    private Func<Task> WaitForImpacts(Queue<Task> impacts, float lastImpact)
     {
-        var timer = GetTree().CreateTimer(0.65);
+        var timer = GetTree().CreateTimer(lastImpact + 0.4f);
         async Task Timeout() => await ToSignal(timer, SceneTreeTimer.SignalName.Timeout);
         var timeout = Timeout();
 
@@ -245,10 +271,9 @@ internal sealed partial class DelayedOrbFx : Control
         PlaceMotes(orb, 0);
     }
 
-    private static Vector3 HelixOffset(int index, int count, float radius, float phase, Vector3 axis)
+    private static Vector3 HelixOffset(int index, int count, float radius, float phase, Vector3 axis, Vector3 across)
     {
         if (count < 2) return Vector3.Zero;
-        var across = axis.Cross(Math.Abs(axis.Z) < 0.9f ? Vector3.Back : Vector3.Up).Normalized();
         var up = axis.Cross(across);
         float angle = phase + index * (count <= 3 ? Mathf.Tau / count : 2.399963f);
         // Centering the offsets in PlaceMotes keeps the simulated point at the center of the cluster.
@@ -260,7 +285,13 @@ internal sealed partial class DelayedOrbFx : Control
     private void PlaceMotes(Orb orb, float dt)
     {
         if (!orb.Velocity.IsZeroApprox())
-            orb.Axis = orb.Axis.Slerp(orb.Velocity.Normalized(), dt > 0 ? 1 - Mathf.Exp(-10 * dt) : 1);
+        {
+            var nextAxis = orb.Axis.Slerp(orb.Velocity.Normalized(), dt > 0 ? 1 - Mathf.Exp(-10 * dt) : 1);
+            var across = orb.Across.Slide(nextAxis);
+            if (across.LengthSquared() < 0.001f) across = orb.Axis.Cross(orb.Across).Slide(nextAxis);
+            orb.Across = across.Normalized();
+            orb.Axis = nextAxis.Normalized();
+        }
         int count = orb.Motes.Length;
         if (count == 1)
         {
@@ -271,12 +302,12 @@ internal sealed partial class DelayedOrbFx : Control
         float radius = Math.Max(9, orb.Size * 0.72f) * _scale;
         float phase = orb.Age * 5 + orb.Angle;
         var centroid = Vector3.Zero;
-        for (int i = 0; i < count; i++) centroid += HelixOffset(i, count, radius, phase, orb.Axis);
+        for (int i = 0; i < count; i++) centroid += HelixOffset(i, count, radius, phase, orb.Axis, orb.Across);
         centroid /= count;
         for (int i = 0; i < count; i++)
         {
             var mote = orb.Motes[i];
-            var position = orb.Position + HelixOffset(i, count, radius, phase, orb.Axis) - centroid;
+            var position = orb.Position + HelixOffset(i, count, radius, phase, orb.Axis, orb.Across) - centroid;
             mote.Velocity = dt > 0 ? (position - mote.Position) / dt : orb.Velocity;
             mote.Position = position;
         }
@@ -335,7 +366,9 @@ internal sealed partial class DelayedOrbFx : Control
             {
                 if (mote.Landed) continue;
                 mote.Trail.RemoveAll(point => orb.Age - point.Age > TrailLife);
-                if (mote.Trail.Count == 0 || mote.Position.DistanceSquaredTo(mote.Trail[^1].Point) > 2f)
+                if (mote.Trail.Count == 0 ||
+                    (orb.Age - mote.Trail[^1].Age >= TrailLife / (MaxTrailSamples - 2)
+                        && mote.Position.DistanceSquaredTo(mote.Trail[^1].Point) > 2f))
                     mote.Trail.Add((mote.Position, orb.Age));
             }
         }
@@ -355,6 +388,9 @@ internal sealed partial class DelayedOrbFx : Control
             mote.Velocity = mote.StrikeVelocity + mote.StrikeAcceleration * time;
             mote.Position = mote.StrikeOrigin
                 + (mote.StrikeVelocity + mote.StrikeAcceleration * (0.5f * time)) * time;
+            var (lift, liftVelocity) = Jump(time, mote.StrikeDuration, mote.JumpAcceleration);
+            mote.Position += new Vector3(0, lift, 0);
+            mote.Velocity += new Vector3(0, liftVelocity, 0);
             if (orb.StrikeElapsed < mote.StrikeDuration)
             {
                 allLanded = false;
@@ -376,7 +412,7 @@ internal sealed partial class DelayedOrbFx : Control
             if (!button.Pressed)
             {
                 if (_dragged is null) return;
-                _dragged = null;
+                ReleaseDrag();
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -398,7 +434,7 @@ internal sealed partial class DelayedOrbFx : Control
         {
             if (!Input.IsMouseButtonPressed(MouseButton.Left))
             {
-                _dragged = null;
+                ReleaseDrag();
                 return;
             }
             var local = GetLocalMousePosition() + _grabOffset;
@@ -407,6 +443,22 @@ internal sealed partial class DelayedOrbFx : Control
             dragged.Velocity = new Vector3(velocity.X, velocity.Y, 0);
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    private void ReleaseDrag()
+    {
+        if (_dragged is not { } orb) return;
+        orb.Returning = true;
+        orb.NeedsTangent = true;
+        orb.ApproachingTangent = true;
+        orb.ReturnAge = 0;
+        _dragged = null;
+    }
+
+    private static float JoiningAngle(Vector2 offset, float radius)
+    {
+        float distance = offset.Length();
+        return offset.Angle() + (distance > radius ? Mathf.Acos(radius / distance) : 0);
     }
 
     private void AdvanceOrbit(Orb orb, Rect2 bounds, float dt)
@@ -427,11 +479,17 @@ internal sealed partial class DelayedOrbFx : Control
                 - ChronoskimmerConfig.AreaOrbHeight * _scale
             : bounds.Position.Y - 72 * _scale;
         float angularSpeed = desiredSpeed / radius;
-        orb.Angle = Mathf.PosMod(orb.Angle + angularSpeed * dt, Mathf.Tau);
+        float centerX = bounds.GetCenter().X;
+        if (orb.NeedsTangent)
+        {
+            orb.Angle = JoiningAngle(new Vector2(orb.Position.X - centerX, orb.Position.Z), radius);
+            orb.NeedsTangent = false;
+        }
+        if (!orb.ApproachingTangent) orb.Angle = Mathf.PosMod(orb.Angle + angularSpeed * dt, Mathf.Tau);
         float sine = Mathf.Sin(orb.Angle);
         float cosine = Mathf.Cos(orb.Angle);
         float tilt = 0.10f + Mathf.Sin(orb.Tilt);
-        var destination = new Vector3(bounds.GetCenter().X + cosine * radius,
+        var destination = new Vector3(centerX + cosine * radius,
             orbitHeight + tilt * sine * radius, sine * radius);
         var tangent = new Vector3(-sine, tilt * cosine, cosine) * desiredSpeed;
         var displacement = destination - orb.Position;
@@ -446,6 +504,23 @@ internal sealed partial class DelayedOrbFx : Control
         var centripetal = new Vector3(-cosine, -tilt * sine, -sine) * desiredSpeed * angularSpeed;
         orb.Acceleration = steering * (displacement * Mathf.Lerp(10, 34, proximity)
             + (tangent - orb.Velocity) * Mathf.Lerp(4, 10, proximity) + centripetal * proximity);
+        if (orb.Returning)
+        {
+            orb.ReturnAge += dt;
+            float influence = Mathf.SmoothStep(0, OrbitReturnSeconds, orb.ReturnAge);
+            if (orb.ApproachingTangent)
+            {
+                orb.Acceleration = displacement.Normalized() * (1050 * _scale * influence)
+                    - orb.Velocity * (1.4f * influence);
+                if (displacement.Length() <= radius * 0.35f || orb.ReturnAge >= 1.1f)
+                    orb.ApproachingTangent = false;
+            }
+            else
+            {
+                orb.Acceleration *= influence;
+                if (orb.ReturnAge >= OrbitReturnSeconds) orb.Returning = false;
+            }
+        }
         orb.Acceleration = orb.Acceleration.LimitLength(4800 * _scale);
         orb.Velocity += orb.Acceleration * dt;
         if (orb.LaunchSpeed > 0)
@@ -519,14 +594,16 @@ internal sealed partial class DelayedOrbFx : Control
 
         var current = new HashSet<Mote>();
         var visible = _orbs.SelectMany(orb => orb.Motes.Select(mote => (Orb: orb, Mote: mote)))
-            .Where(pair => !pair.Mote.Landed).OrderByDescending(pair => pair.Mote.Position.Z);
+            .Where(pair => !pair.Mote.Landed)
+            .OrderByDescending(pair => Mathf.Round(pair.Mote.Position.Z / (4 * _scale)));
         float opacity = Mathf.Clamp(ChronoskimmerConfig.OrbTrailOpacity / 100f, 0, 1);
         int front = 0;
         int back = 0;
         foreach (var (orb, mote) in visible)
         {
             current.Add(mote);
-            bool behind = IsBehind(mote.Position.Z);
+            float threshold = (mote.Behind ? -4 : 4) * _scale;
+            bool behind = mote.Behind = mote.Position.Z > threshold && GodotObject.IsInstanceValid(_rear);
             Node parent = behind ? _rear! : this;
             if (!_views.TryGetValue(mote, out var view))
             {
@@ -548,7 +625,6 @@ internal sealed partial class DelayedOrbFx : Control
         }
     }
 
-    private bool IsBehind(float depth) => depth > 0 && GodotObject.IsInstanceValid(_rear);
     private static Vector2 Point(Vector3 value) => new(value.X, value.Y);
 
     private float Radius(Orb orb, float depth)
@@ -568,11 +644,11 @@ internal sealed partial class DelayedOrbFx : Control
         var bounds = new Rect2(center - extent, extent * 2);
 
         var points = mote.Trail;
-        int samples = opacity > 0 ? Math.Min(MaxTrailSamples, points.Count + 1) : 0;
+        int retained = Math.Min(MaxTrailSamples - 1, points.Count);
+        int samples = opacity > 0 ? retained + 1 : 0;
         for (int i = 0; i < samples - 1; i++)
         {
-            int index = i * points.Count / (samples - 1);
-            var (point, age) = points[index];
+            var (point, age) = points[points.Count - retained + i];
             float taper = Mathf.Sqrt(Mathf.Clamp(1 - (orb.Age - age) / TrailLife, 0, 1));
             float width = Radius(orb, point.Z) * taper;
             view.Samples[i] = new Vector4(point.X, point.Y, width, point.Z - mote.Position.Z);

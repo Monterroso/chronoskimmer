@@ -19,7 +19,7 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
 {
     public const string CharacterId = "Chronoskimmer";
 
-    public static readonly Color Color = new("00ffc6");
+    public static readonly Color Color = new("00ffab");
 
     public override Color NameColor => Color;
     public override Color MapDrawingColor => Color;
@@ -67,7 +67,7 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
     }
     public override string CustomEnergyCounterPath => $"{MainFile.ResPath}/scenes/energy_counter.tscn";
     public override string CustomIconTexturePath => "chronoskimmer-icon.png".CharacterUiPath();
-    public override string CustomCharacterSelectIconPath => "chronoskimmer-icon.png".CharacterUiPath();
+    public override string CustomCharacterSelectIconPath => "character-portrait.png".CharacterUiPath();
     public override string CustomCharacterSelectLockedIconPath => "char_select_char_name_locked.png".CharacterUiPath();
     public override string CustomMapMarkerPath => "map_marker_char_name.png".CharacterUiPath();
 

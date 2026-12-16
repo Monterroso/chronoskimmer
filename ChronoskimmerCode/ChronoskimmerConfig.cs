@@ -11,6 +11,10 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigTextInput(MaxLength = 32)]
     public static string BottomdeckShortcut { get; set; } = "Shift+2";
 
+    public static bool TraceDeferredDamage { get; set; }
+
+    public static bool StatIcons { get; set; } = true;
+
     public static bool DelayedDamageEffects { get; set; } = true;
 
     [ConfigSlider(0, 25)]
@@ -38,6 +42,12 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     [ConfigSlider(20, 500, 5)]
     public static float OrbAcceleration { get; set; } = 160f;
+
+    [ConfigSlider(0, 4000, 50)]
+    public static float OrbJumpAcceleration { get; set; } = 1500f;
+
+    [ConfigSlider(50, 100, 1)]
+    public static float ClusterSpeedInfluence { get; set; } = 90f;
 
     [ConfigSlider(0, 45, 1)]
     public static float OrbitTilt { get; set; } = 15f;
