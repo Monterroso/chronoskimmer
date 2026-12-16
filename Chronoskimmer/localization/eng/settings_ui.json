@@ -1,4 +1,12 @@
 {
+  "CHRONOSKIMMER-TRACE_DEFERRED_DAMAGE.title": "Log deferred player damage",
+  "CHRONOSKIMMER-TRACE_DEFERRED_DAMAGE.hover.desc": "Record player HP loss and Future Me’s Problem debt in godot.log for multiplayer troubleshooting.",
+  "CHRONOSKIMMER-STAT_ICONS.title": "Strength and Dexterity icons",
+  "CHRONOSKIMMER-STAT_ICONS.hover.desc": "Show status icons in Chronoskimmer card descriptions. The keyword tooltips remain available.",
+  "CHRONOSKIMMER-ORB_JUMP_ACCELERATION.title": "Orb jump acceleration",
+  "CHRONOSKIMMER-ORB_JUMP_ACCELERATION.hover.desc": "Adjust the upward acceleration when an orb starts its strike. Set to 0 to disable.",
+  "CHRONOSKIMMER-CLUSTER_SPEED_INFLUENCE.title": "Cluster speed influence",
+  "CHRONOSKIMMER-CLUSTER_SPEED_INFLUENCE.hover.desc": "Each successive orb inherits this percentage of the previous orb’s strike speed.",
   "CHRONOSKIMMER-DELAYED_DAMAGE_EFFECTS.title": "Delayed Damage effects",
   "CHRONOSKIMMER-DELAYED_DAMAGE_EFFECTS.hover.desc": "Show orbiting damage orbs and impact particles during combat.",
   "CHRONOSKIMMER-ORBS_PER_ENEMY.title": "Orbs per enemy",

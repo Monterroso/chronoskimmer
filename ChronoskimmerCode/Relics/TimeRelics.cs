@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using System.Runtime.CompilerServices;
@@ -51,6 +52,14 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     {
         States.Remove(this);
         State.StartingHp = Owner.Creature.CurrentHp;
+        Status = RelicStatus.Normal;
+        InvokeDisplayAmountChanged();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCombatEnd(CombatRoom room)
+    {
+        States.Remove(this);
         Status = RelicStatus.Normal;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
@@ -148,6 +157,8 @@ public sealed class MercuryKnuckles : ChronoskimmerRelic
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Common;
 
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
+
     public override Task BeforeCombatStart()
     {
         _used = false;
@@ -171,6 +182,8 @@ public sealed class ClockworkGears : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
+
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
 
     public override Task BeforeCombatStart()
     {
@@ -211,12 +224,14 @@ public sealed class RunicSphere : ChronoskimmerRelic
     }
 }
 
-[CustomID("CHRONOSKIMMER-DECREPIT_MAP")]
+[CustomID("CHRONOSKIMMER-TREASURE_MAP")]
 public sealed class DecrepitMap : ChronoskimmerRelic
 {
     protected override string ArtName => "treasure_map";
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Rare;
+
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
 
     public override Task BeforeCombatStart()
     {
@@ -235,7 +250,7 @@ public sealed class DecrepitMap : ChronoskimmerRelic
     }
 }
 
-[CustomID("CHRONOSKIMMER-LIGHTCONE")]
+[CustomID("CHRONOSKIMMER-MOONDIAL")]
 public sealed class Moondial : ChronoskimmerRelic
 {
     private int _shuffles;

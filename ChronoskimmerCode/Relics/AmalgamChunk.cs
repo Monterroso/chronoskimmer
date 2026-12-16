@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Models.Powers;
 using BaseLib.Utils.Attributes;
 using Chronoskimmer.ChronoskimmerCode.Powers;
@@ -11,12 +12,14 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Relics;
 
-[CustomID("CHRONOSKIMMER-AMALGAM_CHUNK")]
+[CustomID("CHRONOSKIMMER-TEMPORITE")]
 public sealed class AmalgamChunk : ChronoskimmerRelic
 {
     protected override string ArtName => "temporite";
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
+
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
 
     public override Task BeforeCombatStart()
     {

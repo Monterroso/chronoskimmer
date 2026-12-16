@@ -1,4 +1,5 @@
 using HarmonyLib;
+using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -37,6 +38,7 @@ internal static class DelayedBlock
         int amount = power.Amount;
         if (consume) await PowerCmd.Remove(power);
         await Grant(owner, amount);
+        await ReapplyAssurance(context, owner, amount);
         if (consume && owner.GetPowerAmount<InstantGratificationPower>() == 0
             && owner.GetPowerAmount<ChronoskimmerBorrowedTimePower>() == 0)
             await Repeat(context, owner, amount);
@@ -50,6 +52,14 @@ internal static class DelayedBlock
         if (settled == power.Amount) await PowerCmd.Remove(power);
         else power.SetAmount(power.Amount - settled);
         await Grant(owner, settled);
+        await ReapplyAssurance(new ThrowingPlayerChoiceContext(), owner, settled);
+    }
+
+    private static async Task ReapplyAssurance(PlayerChoiceContext context, Creature target, int amount)
+    {
+        if (!target.IsAlive || target.GetPower<AssurancePower>() is not { } power) return;
+        await PowerCmd.ModifyAmount(context, power, -1, target, null);
+        await Enqueue(context, target, amount, source: null);
     }
 
     private static Task Grant(Creature target, int amount)
@@ -68,14 +78,19 @@ internal static class DelayedBlock
 
         private static void Postfix(Creature creature, int __state, ref Task __result)
         {
-            if (__state > 0 && creature.GetPowerAmount<TimeLoopPower>() > 0)
+            if (__state > 0 && (creature.GetPowerAmount<TimeLoopPower>() > 0 || creature.GetPower<AssurancePower>() is not null))
                 __result = AfterVanilla(__result, creature, __state);
         }
 
         private static async Task AfterVanilla(Task native, Creature target, int amount)
         {
             await native;
-            await Repeat(new ThrowingPlayerChoiceContext(), target, amount);
+            var context = new ThrowingPlayerChoiceContext();
+            await ReapplyAssurance(context, target, amount);
+            await Repeat(context, target, amount);
         }
     }
 }
+
+[CustomID("CHRONOSKIMMER-ASSURANCE_POWER")]
+public sealed class AssurancePower : ChronoskimmerBuff;

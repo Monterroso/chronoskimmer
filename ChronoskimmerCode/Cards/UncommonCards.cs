@@ -159,6 +159,8 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
 [CustomID("CHRONOSKIMMER-GLIMPSE_CHAOS")]
 public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    internal bool EmptyDrawPile => CombatState is not null && PileType.Draw.GetPile(Owner).Cards.Count == 0;
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
         => DiscoverySelection.Glimpse(context, this);
@@ -289,8 +291,7 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Block(play, Scale(7, 10));
-        if (Owner.Creature.GetPower<BlockNextTurnPower>() is { } nextTurn)
-            await DelayedBlock.Resolve(context, nextTurn, consume: false);
+        await Apply<AssurancePower>(context, Owner.Creature, 1);
     }
 }
 
@@ -399,12 +400,12 @@ public sealed class Manifesting() : ChronoskimmerCard(2, CardType.Power, CardRar
 public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int DelayedDamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 7)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        var power = await PowerCmd.Apply<ForeseeCalamityPower>(context, Owner.Creature, Scale(5, 7), Owner.Creature, this);
+        var power = await PowerCmd.Apply<ForeseeCalamityPower>(context, Owner.Creature, Value(1), Owner.Creature, this);
         if (power is not null) power.Source = this;
     }
 }
@@ -464,20 +465,16 @@ public sealed class SelfImprovement() : ChronoskimmerCard(0, CardType.Power, Car
     }
 }
 
-[CustomID("CHRONOSKIMMER-TIME_TO_END_THIS")]
-public sealed class TimeToEndThis() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-FEEDBACK")]
+public sealed class Feedback() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override bool HasEnergyCostX => true;
-    protected override int DamageDisplayValue => 1;
-    protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 5), (5, 5)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int hits = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
-        if (hits <= 0 || play.Target is not { } target) return;
-        await Attack(context, play, Value(1), hits);
-        if (target.IsHittable) await Delay(context, play, target, Value(2), hits);
+        int energy = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
+        if (energy > 0) await Draw(context, 2 * energy);
+        if (energy >= 2) await PlayerCmd.GainEnergy(energy / 2, Owner);
     }
 }

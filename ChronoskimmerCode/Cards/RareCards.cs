@@ -215,14 +215,14 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override bool HasEnergyCostX => true;
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<Phaser>())];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<NowToken>())];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int amount = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
+        int amount = ResolveEnergyXValue() + (IsUpgraded ? 2 : 1);
         await Attack(context, play, Scale(9, 15));
         if (CombatState is not { } combat || !CombatManager.Instance.IsInProgress) return;
-        var expunger = combat.CreateCard<Phaser>(Owner);
+        var expunger = combat.CreateCard<NowToken>(Owner);
         expunger.Hits = amount;
         await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Play, creator: Owner);
         await CardPileCmd.Add(expunger, PileType.Draw, CardPilePosition.Random, this);

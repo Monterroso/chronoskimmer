@@ -42,8 +42,12 @@ void fragment() {
     float aa = max(length(fwidth(point)) * 0.55, 0.35);
     float head_coverage = 1.0 - smoothstep(-aa, aa, head);
     float tail_coverage = (1.0 - smoothstep(-aa, aa, ribbon)) * trail_opacity;
-    float alpha = max(head_coverage, tail_coverage);
-    float boundary = trail_opacity > 0.0 ? min(head, ribbon) : head;
+    float join_width = max(1.0, head_radius * 0.45);
+    float join = max(join_width - abs(head - ribbon), 0.0) / join_width;
+    float boundary = min(head, ribbon) - join * join * join_width * 0.25 * trail_opacity;
+    float union_coverage = 1.0 - smoothstep(-aa, aa, boundary);
+    float alpha = max(head_coverage, max(tail_coverage, union_coverage * trail_opacity));
+    if (trail_opacity == 0.0) boundary = head;
     float outline_width = clamp(head_radius * 0.09, 1.0, 4.0);
     float outline = smoothstep(-outline_width - aa, -outline_width + aa, boundary);
     float head_accent = 1.0 - smoothstep(-aa, aa, head + head_radius * 0.5);
