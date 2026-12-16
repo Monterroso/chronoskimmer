@@ -25,7 +25,7 @@ Temporal Weapon,Common,Attack,1,Deal 8 (10) damage. Discover a common (uncommon)
 Stunning Blow,Uncommon,Attack,2,Deal 14 (17) damage. Apply 2 (3) weak.,
 Weave,Uncommon,Attack,0,"Deal 4 (6) damage. Whenever you Scry, return this from the discard pile to your hand.",
 Follow-up,Uncommon,Attack,2,"Deal 21 (26) Delayed damage. If the last card you've played is an attack, trigger Delayed damage on the target.",
-Clarity,Uncommon,Skill,1 (0),Choose a card without Unplayable in your draw pile. It costs 0 until played.,
+Clarity,Uncommon,Skill,1 (0),Choose a card in your draw pile. It costs 0 until played.,
 Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, apply 2 vulnerable. Otherwise, apply 2 weak.",Exhaust (-Exhaust)
 Adaptive Riposte,Uncommon,Skill,2,"Gain 14 (18) block. If you take no damage this turn, deal 7 (9) Delayed damage to all enemies. Otherwise, Delayed block 7 (9).",
 Stolen Future,Uncommon,Skill,1,"Draw 3 (4) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",

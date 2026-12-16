@@ -129,6 +129,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
                 await borrowed.Resolve(consume);
         }
         if (consume) DelayedDamagePower.ClearArea(combat, ownerOnly ? Owner : null);
+        else UI.DelayedOrbFx.RestoreArea(DelayedDamagePower.AreaEntries(combat)
+            .Where(entry => !ownerOnly || entry.Owner == Owner));
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<BlockNextTurnPower>() is { } power)
                 await DelayedBlock.Resolve(context, power, consume);

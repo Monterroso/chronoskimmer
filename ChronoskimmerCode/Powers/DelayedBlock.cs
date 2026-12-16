@@ -20,10 +20,14 @@ internal static class DelayedBlock
     internal static bool IsCalculating => _calculating;
 
     internal static int Calculate(ICombatState combat, Creature owner, int amount, CardModel source, CardPlay? play)
+        => Calculate(combat, owner, amount, ValueProp.Move, source, play, out _);
+
+    internal static int Calculate(ICombatState combat, Creature owner, decimal amount, ValueProp props,
+        CardModel? source, CardPlay? play, out IEnumerable<AbstractModel> modifiers)
     {
         bool previous = _calculating;
         _calculating = true;
-        try { return (int)Hook.ModifyBlock(combat, owner, amount, ValueProp.Move, source, play, out _); }
+        try { return (int)Hook.ModifyBlock(combat, owner, amount, props, source, play, out modifiers); }
         finally { _calculating = previous; }
     }
 
