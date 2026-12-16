@@ -1,0 +1,24 @@
+Playtest 15.3 multiplayer divergence investigation
+
+The attached client report places the first observed mismatch at checksum 273,
+after the enemy turn ended. The client logged Waterfall Giant's Pressure Gun move,
+then the death of a Chronoskimmer player. That player was at 0 HP with no powers in
+the client snapshot. The remote snapshot showed 9 HP and three powers, including
+Future Me's Problem. The absent card piles on the client are consistent with the
+death. Reported choice IDs and run RNG state match at this checkpoint.
+
+The remote peer's mod inventory and diagnostic supplement were missing. The
+report does not show the per-hit inputs or whether Future Me's Problem deferred
+the same damage on both peers, so it does not establish what caused the death
+mismatch. The rendering errors in the separate log identify a trail geometry
+problem and provide no evidence about the damage result.
+
+Playtest 15.2 could await a local orb animation during multiplayer damage
+resolution. Playtest 15.3 removes that dependency for multiplayer. The orbs
+still animate but damage timing no longer depends on a peer's frame rate, orb
+limits, or effects setting. Single-player staggered damage timing is preserved.
+
+To verify the reported divergence, replay the supplied encounter with matching
+game and gameplay-mod builds and full diagnostic logs on both peers. Compare
+Pressure Gun's incoming HP loss, the calculated damage result and Future Me's
+Problem debt before and after the hit, and the enemy-turn-end checksum.

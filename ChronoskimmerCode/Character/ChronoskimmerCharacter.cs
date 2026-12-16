@@ -6,7 +6,6 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Characters;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes.Combat;
-using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using Chronoskimmer.ChronoskimmerCode.Cards;
@@ -72,13 +71,27 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
     public override string CustomCharacterSelectLockedIconPath => "char_select_char_name_locked.png".CharacterUiPath();
     public override string CustomMapMarkerPath => "map_marker_char_name.png".CharacterUiPath();
 
-    [HarmonyPatch(typeof(NEnergyCounter), "RefreshLabel")]
-    private static class KeepEnergyOutline
+    [HarmonyPatch(typeof(CharacterModel), nameof(CharacterModel.IconOutlineTexture), MethodType.Getter)]
+    private static class CharacterIconOutline
     {
-        private static void Postfix(Player ____player, MegaLabel ____label)
+        private static bool Prefix(CharacterModel __instance, ref Texture2D __result)
         {
-            if (____player.Character is ChronoskimmerCharacter character && ____player.PlayerCombatState is { Energy: 0 })
-                ____label.AddThemeColorOverride("font_outline_color", character.EnergyLabelOutlineColor);
+            if (__instance is not ChronoskimmerCharacter) return true;
+            __result = GD.Load<Texture2D>("chronoskimmer-icon-outline.png".CharacterUiPath());
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(NEnergyCounter), nameof(NEnergyCounter._Process))]
+    private static class ReverseInnerEnergy
+    {
+        private static void Postfix(double delta, Player ____player, Control ____rotationLayers)
+        {
+            if (____player.Character is not ChronoskimmerCharacter
+                || ____player.PlayerCombatState is not { } combat
+                || ____rotationLayers.GetNodeOrNull<Control>("Energy2") is not { } inner) return;
+            float degreesPerSecond = combat.Energy == 0 ? 5 : 30;
+            inner.RotationDegrees -= 2 * degreesPerSecond * (float)delta;
         }
     }
 }
