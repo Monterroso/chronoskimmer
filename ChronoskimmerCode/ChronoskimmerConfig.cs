@@ -35,6 +35,8 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(0, 2, 0.05)]
     public static float OrbDepthInfluence { get; set; } = 0.5f;
 
+    public static bool OrbPhysicsLogging { get; set; }
+
     public static bool DraggableOrbs { get; set; } = true;
 
     [ConfigSlider(0, 100, 1)]

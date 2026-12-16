@@ -332,9 +332,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         // Multiple Time Loop stacks can reach 100%. Keep an immediate chain finite.
         int damage = DelayedForecast.ReplayDamage(entry.DamagePerHit, percent, immediate);
         if (damage <= 0) return null;
-        decimal vigor = entry.VigorousBonus * percent / 100;
-        if (immediate) vigor = Math.Min(vigor, entry.VigorousBonus);
-        return entry with { DamagePerHit = damage, VigorousBonus = vigor, IsArea = false };
+        return entry with
+        {
+            DamagePerHit = damage, IsAttack = false, Slow = 1m, SlowIcon = null,
+            VigorousBonus = 0, PenNibFactor = 1m, IsArea = false, AreaGroup = null
+        };
     }
 
     private static async Task<bool> DealImmediately(PlayerChoiceContext context, Creature target, DelayedAttack entry,

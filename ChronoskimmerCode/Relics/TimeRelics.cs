@@ -1,4 +1,6 @@
 using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using System.Runtime.CompilerServices;
@@ -272,21 +274,20 @@ public sealed class Moondial : ChronoskimmerRelic
         _shuffles = (_shuffles + 1) % 2;
         InvokeDisplayAmountChanged();
         if (_shuffles != 0) return;
-        var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card is not OnATimer).ToList();
-        int count = Math.Min(candidates.Count, Owner.RunState.CurrentActIndex + 1);
-        var selected = new List<CardModel>(count);
-        while (selected.Count < count)
-        {
-            int index = Owner.RunState.Rng.CombatCardSelection.NextInt(candidates.Count);
-            selected.Add(candidates[index]);
-            candidates.RemoveAt(index);
-        }
+        var pile = PileType.Draw.GetPile(Owner);
+        int count = Math.Min(pile.Cards.Count(CanDiscard), Owner.RunState.CurrentActIndex + 1);
+        if (count == 0) return;
+        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-MOONDIAL.prompt");
+        var prefs = new CardSelectorPrefs(prompt, count, count) { RequireManualConfirmation = true };
+        var selected = (await CardSelectCmd.FromCombatPile(context, pile, Owner, prefs, CanDiscard)).ToList();
         if (selected.Count > 0)
         {
             Flash();
             await CardCmd.Discard(context, selected);
         }
     }
+
+    private static bool CanDiscard(CardModel card) => card is not OnATimer;
 }
 
 [CustomID("CHRONOSKIMMER-SNAIL_SHELL")]
