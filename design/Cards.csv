@@ -7,8 +7,8 @@ Just Lucky,Common,Attack,0,"Scry 1 (2), gain 2 (3) block, deal 3 (4) damage.",
 Cut Through Fate,Common,Attack,1,Deal 7 (9) damage. Scry 2 (3). Draw 1 card.,
 Future Pummel,Common,Attack,1,Deal 5 Delayed damage 3 (4)  times.,
 Ripple in Time,Common,Attack,1,Gain 4 (6) block. Deal 9 (12) Delayed damage to all enemies.,
-Repeat Defend,Common,Skill,2,Gain 8 (10) block and 8 (10) Delayed block. Scry 2 (4).,
-Repeat Strike,Common,Attack,2,Deal 11 (13) damage and 11 (13) Delayed damage. Scry 2 (4).,
+Prescient Defend,Common,Skill,2,Gain 8 (10) block and 8 (10) Delayed block. Scry 2 (4).,
+Prescient Strike,Common,Attack,2,Deal 11 (13) damage and 11 (13) Delayed damage. Scry 2 (4).,
 Recurring Disaster,Common,Attack,1,Deal 9 (12) damage to all enemies. Shuffle this card into your draw pile.,
 Vivid Visions,Common,Skill,0,Scry 3 (5). You may put a card from the discard pile on top of your deck.,Exhaust
 Branching Paths,Common,Skill,1,"Discover an uncommon card between an attack, skill and power (It costs 1 less until played).",Exhaust
@@ -69,7 +69,7 @@ Omniscience,Rare,Skill,4 (3),Choose a card in your draw pile. Play it twice and 
 Master Reality,Rare,Power,1 (0),"Whenever you create a card during combat, upgrade it.",
 Delayed Gratification,Rare,Skill,0,"Gain 0 (1) energy and draw 1 card. When Retained, increase these values by 1.","Retain, Exhaust"
 Epiphany,Rare,Skill,2 (1),"Discover an attack, a skill, and a power. Reduce their costs by 1 until played.",Exhaust
-Powering My Phaser,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle a ...NOW! with X + 1 (X + 2) hits into your draw pile.,Exhaust
+This Ends...,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle a ...NOW! with X + 1 (X + 2) hits into your draw pile.,Exhaust
 Time Investment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate)
 Parallel Timeline,Rare,Power,2,"Whenever you Discover, you may choose an extra card.",(Innate)
 Keepsake,Rare,Skill,-,"If this is in your hand at the start of the turn, gain 1 energy.","Buried, Unplayable, Retain (-Buried)"
