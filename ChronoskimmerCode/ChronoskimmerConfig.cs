@@ -45,8 +45,8 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(20, 500, 5)]
     public static float OrbAcceleration { get; set; } = 160f;
 
-    [ConfigSlider(0, 4000, 50)]
-    public static float OrbJumpAcceleration { get; set; } = 1500f;
+    [ConfigSlider(0, 16000, 50)]
+    public static float OrbJumpAcceleration { get; set; } = 6000f;
 
     [ConfigSlider(50, 100, 1)]
     public static float ClusterSpeedInfluence { get; set; } = 90f;

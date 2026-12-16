@@ -25,7 +25,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null, decimal GigantificationFactor = 1m)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
@@ -73,6 +73,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         => Active.Value is { } active && active.Target == target && active.Entry.Source == source
             && active.Entry.Play == play;
 
+    internal static bool IsQueuedSource(CardModel? source, CardPlay? play)
+        => Active.Value is { } active && (active.ForecastingQueue || active.ResolvingEntry)
+            && active.Entry.Source == source && active.Entry.Play == play;
+
     internal static bool SuppressSlow(Creature? target, CardModel? source)
         => Active.Value is { } active && active.Target == target && active.Entry.Source == source;
 
@@ -81,7 +85,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
 
     internal static decimal ResolveMultiplier => Active.Value is { } active
-        ? active.Entry.Slow * active.FutureMultiplier : 1m;
+        ? active.Entry.Slow * active.Entry.GigantificationFactor * active.FutureMultiplier : 1m;
     internal static bool ForecastAfterIntangible(Creature? target, CardModel? source, CardPlay? play)
         => Active.Value is { } state && (state.ForecastingQueue || (state.Entry.IsAttack && state.Entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0))
             && !state.ResolvingEntry && MatchingDamage(target, source, play);
@@ -148,6 +152,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                             case RelicModel relic: mods.Add(new(relic.Title.GetFormattedText(), multiplier, relic.Icon)); break;
                             case CardModel card: mods.Add(new(card.Title, multiplier, card.Portrait)); break;
                         }
+                    }
+                    if (entry.GigantificationFactor != 1m)
+                    {
+                        var power = ModelDb.Power<GigantificationPower>();
+                        mods.Add(new(power.Title.GetFormattedText(), entry.GigantificationFactor, power.Icon));
                     }
                     if (expected.StrengthLoss > 0)
                         mods.Insert(0, new("Incoming Strength loss", 1m, ModelDb.Power<StrengthPower>().Icon, -expected.StrengthLoss));
@@ -225,12 +234,14 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         };
     }
 
-    public static Task Enqueue(PlayerChoiceContext context, Creature target, CardModel source, int damage, int hits,
+    public static async Task Enqueue(PlayerChoiceContext context, Creature target, CardModel source, int damage, int hits,
         CardPlay? play = null, bool alreadyModified = false, bool nonAttack = false)
     {
+        if (!target.IsAlive || damage <= 0 || hits <= 0) return;
         if (!alreadyModified && !nonAttack && source.Type == CardType.Attack)
             source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
-        return AddSnapshot(context, target, ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target));
+        var entry = ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target);
+        await AddSnapshot(context, target, await DelayedGigantification.Capture(entry));
     }
 
     internal static Task EnqueuePotion(PlayerChoiceContext context, Creature target, PotionModel potion, int damage)
@@ -239,15 +250,18 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     internal static async Task EnqueueArea(PlayerChoiceContext context, CardModel source, int damage, int hits, CardPlay? play = null)
     {
         if (source.Owner.Creature.CombatState is not { } combat || damage <= 0 || hits <= 0) return;
+        var enemies = combat.HittableEnemies.ToArray();
+        if (enemies.Length == 0) return;
         source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
         var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true) with { AreaGroup = new object() };
+        entry = await DelayedGigantification.Capture(entry);
         if (IsResolving) entry = entry with { ReadyRound = combat.RoundNumber + 1 };
         if (source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() <= 0)
         {
             Area.GetOrCreateValue(combat).Add(entry);
             UI.DelayedOrbFx.Queued(null, entry);
         }
-        foreach (var enemy in combat.HittableEnemies.ToArray())
+        foreach (var enemy in enemies)
             await AddSnapshot(context, enemy, ForTarget(entry, enemy));
     }
 
@@ -335,7 +349,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return entry with
         {
             DamagePerHit = damage, IsAttack = false, Slow = 1m, SlowIcon = null,
-            VigorousBonus = 0, PenNibFactor = 1m, IsArea = false, AreaGroup = null
+            VigorousBonus = 0, PenNibFactor = 1m, GigantificationFactor = 1m, IsArea = false, AreaGroup = null
         };
     }
 
@@ -419,7 +433,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 }
 
-// The live game hooks still calculate damage. Only Slow uses its application-time factor.
+// Apply snapshotted multipliers before the native damage caps.
 [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyDamage))]
 internal static class DelayedDamageModifiers
 {

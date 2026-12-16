@@ -50,7 +50,7 @@
   "CHRONOSKIMMER-FOLLOW_UP.title": "Follow-up",
   "CHRONOSKIMMER-FOLLOW_UP.description": "Deal {Value1:diff()} [gold]Delayed damage[/gold]. If the last card you've played is an attack, trigger [gold]Delayed damage[/gold] on the target.",
   "CHRONOSKIMMER-CLARITY.title": "Clarity",
-  "CHRONOSKIMMER-CLARITY.description": "Choose a card in your draw pile without [gold]Unplayable[/gold]. It costs 0 until played.",
+  "CHRONOSKIMMER-CLARITY.description": "Choose a card in your draw pile. It costs 0 until played.",
   "CHRONOSKIMMER-TIME_DILATION.title": "Time Dilation",
   "CHRONOSKIMMER-TIME_DILATION.description": "If this is the first card played this turn, apply 2 [gold]Vulnerable[/gold]. Otherwise, apply 2 [gold]Weak[/gold].",
   "CHRONOSKIMMER-ADAPTIVE_RIPOSTE.title": "Adaptive Riposte",
