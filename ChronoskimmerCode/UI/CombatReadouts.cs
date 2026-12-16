@@ -52,7 +52,7 @@ internal static class CombatReadouts
         {
             if (!combat.Players.Any(p => p.Character is ChronoskimmerCharacter || p.Relics.OfType<DrawPileRelic>().Any())) return;
             var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-            ui.Hand.AddChild(layer);
+            AddAtHandOrder(ui, layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
             var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
@@ -177,6 +177,15 @@ internal static class CombatReadouts
                 return $"[color={color}]{($"{owner} {entry.DamagePerHit}{hits}").TrimStart()}[/color]";
             }
         });
+    }
+
+    internal static void AddAtHandOrder(NCombatUi ui, Control layer)
+    {
+        var hand = ui.Hand;
+        var parent = hand.GetParent();
+        parent.AddChild(layer);
+        parent.MoveChild(layer, hand.GetIndex());
+        layer.ZIndex = hand.ZIndex;
     }
 
     internal static bool CanShow() => CombatManager.Instance.IsInProgress

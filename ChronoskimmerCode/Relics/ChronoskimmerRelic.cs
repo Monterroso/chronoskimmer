@@ -11,6 +11,13 @@ public abstract class ChronoskimmerRelic(bool autoAdd = true) : CustomRelicModel
 {
     protected virtual string ArtName => Id.Entry.RemovePrefix().ToLowerInvariant();
     public override string PackedIconPath => $"{ArtName}.png".RelicImagePath();
-    protected override string PackedIconOutlinePath => "res://Chronoskimmer/images/relics/relic_outline.png";
+    protected override string PackedIconOutlinePath
+    {
+        get
+        {
+            string path = $"relics/outline/{ArtName}.png".ImagePath();
+            return Godot.ResourceLoader.Exists(path) ? path : "relics/relic_outline.png".ImagePath();
+        }
+    }
     protected override string BigIconPath => $"{ArtName}.png".BigRelicImagePath();
 }

@@ -78,7 +78,8 @@ public sealed class Clarity() : ChronoskimmerCard(1, CardType.Skill, CardRarity.
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        foreach (var card in await Select(context, PileType.Draw))
+        foreach (var card in await CombatCardSelection.Choose(context, this, PileType.Draw,
+            filter: card => !card.Keywords.Contains(CardKeyword.Unplayable)))
             DiscoverySelection.MakeFreeUntilPlayed(card);
     }
 }
@@ -464,7 +465,7 @@ public sealed class SelfImprovement() : ChronoskimmerCard(0, CardType.Power, Car
 }
 
 [CustomID("CHRONOSKIMMER-TIME_TO_END_THIS")]
-public sealed class TimeToEndThis() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class TimeToEndThis() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override bool HasEnergyCostX => true;
     protected override int DamageDisplayValue => 1;

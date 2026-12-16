@@ -2,7 +2,7 @@
   "CHRONOSKIMMER-CHRONOSKIMMER.title": "The Chronoskimmer",
   "CHRONOSKIMMER-CHRONOSKIMMER.titleObject": "the Chronoskimmer",
   "CHRONOSKIMMER-CHRONOSKIMMER.shortTitle": "Chronoskimmer",
-  "CHRONOSKIMMER-CHRONOSKIMMER.description": "A wanderer who peers through time and changes what comes next.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.description": "A wanderer from an alternate timeline.\nBends fate itself to defeat her foes.",
   "CHRONOSKIMMER-CHRONOSKIMMER.pronounObject": "them",
   "CHRONOSKIMMER-CHRONOSKIMMER.possessiveAdjective": "their",
   "CHRONOSKIMMER-CHRONOSKIMMER.pronounPossessive": "theirs",
@@ -11,5 +11,7 @@
   "CHRONOSKIMMER-CHRONOSKIMMER.cardsModifierDescription": "Add Chronoskimmer cards to the card pool.",
   "CHRONOSKIMMER-CHRONOSKIMMER.eventDeathPrevention": "Time has other plans.",
   "CHRONOSKIMMER-CHRONOSKIMMER.aromaPrinciple": "The future changes with every decision.",
+  "CHRONOSKIMMER-CHRONOSKIMMER.banter.alive.endTurnPing": "[i][font_size=22](Do you have the time?)[/font_size][/i]",
+  "CHRONOSKIMMER-CHRONOSKIMMER.banter.dead.endTurnPing": "[i][font_size=22](Do you have the time?)[/font_size][/i]",
   "CHRONOSKIMMER-CHRONOSKIMMER.unlockText": "Available from the character selection screen."
 }

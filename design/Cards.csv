@@ -37,7 +37,7 @@ Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block.",
 Curiosity,Uncommon,Power,0,"When you discover, you have 1 (2) more option(s) to choose from.",
 Perfection Takes,Uncommon,Attack,2,Deal 10 (15) damage. Put Patience on the bottom of your deck.,
 Carpe Diem ,Uncommon,Power,0,"Draw 2 (3) cards. At the end of your turn, exhaust the top card of your deck.",
-Time To End This!,Uncommon,Skill,X (X + 1),Deal 5 damage and Delayed damage X times.,
+Time To End This!,Uncommon,Attack,X (X + 1),Deal 5 damage and Delayed damage X times.,
 Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage. Now and at the start of every turn, deal Delayed damage equal to damage dealt.",
 Assurance,Uncommon,Skill,1,Gain 7 (10) block. Trigger Delayed block without consuming it.,"Exhaust, (Retain)"
 Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4).",

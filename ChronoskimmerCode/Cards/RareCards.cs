@@ -52,6 +52,17 @@ public sealed class InstantGratification() : ChronoskimmerCard(2, CardType.Power
 [CustomID("CHRONOSKIMMER-CHAOS_FORM")]
 public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([
+        HoverTipFactory.FromPower<StrengthPower>(), HoverTipFactory.FromPower<DexterityPower>(),
+        HoverTipFactory.Static(StaticHoverTip.SummonStatic)
+    ]);
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        base.AddExtraArgsToDescription(description);
+        description.Add("Stars", 1);
+    }
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Ethereal];
 

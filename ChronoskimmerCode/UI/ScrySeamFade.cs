@@ -52,7 +52,7 @@ internal sealed class ScrySeamFade(bool upper)
         var rect = grid.GetGlobalRect();
         float seam = ((upper ? rect.End.Y : rect.Position.Y) - viewport.Position.Y) / viewport.Size.Y;
         foreach (var holder in grid.CurrentlyDisplayedCardHolders)
-            if (holder.CardNode is { } card) Visit(card, seam);
+            if (holder.CardNode is { Model: { Affliction: null } } card) Visit(card, seam);
 
         foreach (var item in _applied.Keys.Where(item => !_visible.Contains(item)).ToArray())
             Restore(item);
