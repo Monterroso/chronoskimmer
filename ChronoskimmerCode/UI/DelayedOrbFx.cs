@@ -33,7 +33,8 @@ internal sealed partial class DelayedOrbFx : Control
         internal float AreaLiftAcceleration;
         internal bool FireworkOnImpact;
         internal Vector3 PlacedCenter;
-        internal float HelixAge;
+        internal float HelixPhase;
+        internal float OrbitRate;
         internal float NextLog;
         internal int LogId;
         internal float StrikeElapsed;
@@ -60,6 +61,7 @@ internal sealed partial class DelayedOrbFx : Control
         internal Vector3 WindupVelocity;
         internal Vector3 WindupAcceleration;
         internal float WindupDuration;
+        internal bool AreaWindup;
         internal bool Behind;
         internal TaskCompletionSource? Impact;
         internal bool Landed;
@@ -68,7 +70,8 @@ internal sealed partial class DelayedOrbFx : Control
 
     private const float FlightTime = 0.24f;
     private const float JumpTime = 0.14f;
-    private const float AreaJumpTime = 0.24f;
+    private const float AreaRiseTime = 0.12f;
+    private const float AreaJumpTime = AreaRiseTime * 3;
     private const float ReleaseCoast = 0.18f;
     private const float OrbitReturnSeconds = 1;
     private int _nextOrbId;
@@ -294,11 +297,12 @@ internal sealed partial class DelayedOrbFx : Control
             var velocity = mote.Velocity.LimitLength(1800 * _scale);
             float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale * liftMultiplier;
             mote.WindupDuration = lift <= 0 ? 0 : orb.FireworkOnImpact ? AreaJumpTime : JumpTime;
+            mote.AreaWindup = lift > 0 && orb.FireworkOnImpact;
             mote.WindupVelocity = lift > 0 ? WindupVelocity(velocity, _scale) : velocity;
+            if (mote.AreaWindup) mote.WindupVelocity = new Vector3(mote.WindupVelocity.X, 0, mote.WindupVelocity.Z);
             mote.WindupAcceleration = new Vector3(0, -lift, 0);
-            mote.StrikeOrigin = PositionAt(mote.WindupOrigin, mote.WindupVelocity,
-                mote.WindupAcceleration, mote.WindupDuration);
-            mote.StrikeVelocity = mote.WindupVelocity + mote.WindupAcceleration * mote.WindupDuration;
+            mote.StrikeOrigin = WindupPosition(mote, mote.WindupDuration);
+            mote.StrikeVelocity = WindupVelocityAt(mote, mote.WindupDuration);
             mote.StrikeAcceleration = StrikeAcceleration(mote.StrikeOrigin, mote.StrikeVelocity,
                 orb.Destination, mote.StrikeDuration);
             if (impacts is not null)
@@ -315,10 +319,22 @@ internal sealed partial class DelayedOrbFx : Control
     // The area orb accelerates upwards, then brakes to exactly zero vertical speed.
     private static float AreaLiftOffset(float elapsed, float acceleration)
     {
-        float rising = Math.Min(elapsed, AreaJumpTime / 2);
-        float braking = Math.Max(0, elapsed - AreaJumpTime / 2);
-        return acceleration * (-rising * rising * 0.5f - rising * braking + braking * braking * 0.5f);
+        float rising = Math.Min(elapsed, AreaRiseTime);
+        float braking = Math.Max(0, elapsed - AreaRiseTime);
+        return acceleration * (-rising * rising * 0.5f - rising * braking + braking * braking * 0.25f);
     }
+
+    private static Vector3 WindupPosition(Mote mote, float elapsed)
+        => mote.AreaWindup
+            ? mote.WindupOrigin + mote.WindupVelocity * elapsed
+                + new Vector3(0, AreaLiftOffset(elapsed, -mote.WindupAcceleration.Y), 0)
+            : PositionAt(mote.WindupOrigin, mote.WindupVelocity, mote.WindupAcceleration, elapsed);
+
+    private static Vector3 WindupVelocityAt(Mote mote, float elapsed)
+        => mote.AreaWindup
+            ? mote.WindupVelocity + new Vector3(0, mote.WindupAcceleration.Y
+                * (Math.Min(elapsed, AreaRiseTime) - Math.Max(0, elapsed - AreaRiseTime) * 0.5f), 0)
+            : mote.WindupVelocity + mote.WindupAcceleration * elapsed;
 
     private static float ImpactTime(int index, float influencePercent)
     {
@@ -398,6 +414,9 @@ internal sealed partial class DelayedOrbFx : Control
             + axis * (length * (index / (float)(count - 1) - 0.5f));
     }
 
+    private static float AdvanceHelixPhase(float phase, float orbitRate, float steering, float dt)
+        => Mathf.PosMod(phase + (5 + orbitRate) * steering * dt, Mathf.Tau);
+
     private float ClusterRadius(Orb orb) => Math.Max(9, orb.Size * 0.72f) * _scale;
 
     // Each mote is a visual offset from the simulated cluster center. The transported
@@ -416,10 +435,12 @@ internal sealed partial class DelayedOrbFx : Control
             return;
         }
         orb.PlacedCenter = orb.Position;
-        orb.HelixAge += dt;
+        // Reacquiring the orbit may reset its target angle, so the cluster keeps its own phase.
+        float steering = orb.ReleaseAge < 0 ? 1 : ReleasedOrbitInfluence(orb.ReleaseAge);
+        orb.HelixPhase = AdvanceHelixPhase(orb.HelixPhase, orb.OrbitRate, steering, dt);
         if (!orb.Velocity.IsZeroApprox())
         {
-            var nextAxis = orb.Axis.Slerp(orb.Velocity.Normalized(), dt > 0 ? 1 - Mathf.Exp(-10 * dt) : 1);
+            var nextAxis = orb.Axis.Slerp(orb.Velocity.Normalized(), dt > 0 ? 1 - Mathf.Exp(-10 * dt * steering) : 1);
             var across = orb.Across.Slide(nextAxis);
             if (across.LengthSquared() < 0.001f) across = orb.Axis.Cross(orb.Across).Slide(nextAxis);
             orb.Across = across.Normalized();
@@ -433,7 +454,7 @@ internal sealed partial class DelayedOrbFx : Control
             return;
         }
         float radius = ClusterRadius(orb);
-        float phase = orb.HelixAge * 5 + orb.Angle;
+        float phase = orb.HelixPhase;
         var centroid = Vector3.Zero;
         for (int i = 0; i < count; i++) centroid += HelixOffset(i, count, radius, phase, orb.Axis, orb.Across);
         centroid /= count;
@@ -547,8 +568,8 @@ internal sealed partial class DelayedOrbFx : Control
             float elapsed = flight - mote.WindupDuration;
             if (elapsed < 0)
             {
-                mote.Position = PositionAt(mote.WindupOrigin, mote.WindupVelocity, mote.WindupAcceleration, flight);
-                mote.Velocity = mote.WindupVelocity + mote.WindupAcceleration * flight;
+                mote.Position = WindupPosition(mote, flight);
+                mote.Velocity = WindupVelocityAt(mote, flight);
                 allLanded = false;
                 continue;
             }
@@ -672,6 +693,7 @@ internal sealed partial class DelayedOrbFx : Control
                 - ChronoskimmerConfig.AreaOrbHeight * _scale
             : bounds.Position.Y - 72 * _scale;
         float angularSpeed = (orb.Borrowed ? -desiredSpeed : desiredSpeed) / radius;
+        orb.OrbitRate = angularSpeed;
         float centerX = bounds.GetCenter().X;
         float influence = 1;
         if (orb.ReleaseAge >= 0)

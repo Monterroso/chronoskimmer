@@ -25,7 +25,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
     bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
-    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null, decimal GigantificationFactor = 1m)
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null, decimal GigantificationFactor = 1m, decimal VigorBonus = 0)
 {
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
@@ -134,7 +134,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 Active.Value = new Evaluation(target, entry, SkipFlutter: flutter <= 0, FutureMultiplier: weak * shrink, ForecastingQueue: true);
                 try
                 {
-                    decimal raw = entry.DamagePerHit + entry.VigorousBonus - expected.StrengthLoss;
+                    decimal raw = entry.DamagePerHit + entry.VigorousBonus + entry.VigorBonus + expected.TenderRecovery - expected.StrengthLoss;
                     var damage = Hook.ModifyDamage(entry.Owner.RunState, combat, target,
                         entry.Dealer, raw, entry.Props, entry.Source, entry.Play,
                         ModifyDamageHookType.All, CardPreviewMode.None, out var sources);
@@ -158,6 +158,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                         var power = ModelDb.Power<GigantificationPower>();
                         mods.Add(new(power.Title.GetFormattedText(), entry.GigantificationFactor, power.Icon));
                     }
+                    if (entry.VigorBonus > 0)
+                    {
+                        var power = ModelDb.Power<VigorPower>();
+                        mods.Add(new(power.Title.GetFormattedText(), 1m, power.Icon, (int)entry.VigorBonus));
+                    }
+                    if (expected.TenderRecovery > 0)
+                        mods.Insert(0, new("Tender expires", 1m, ModelDb.Power<TenderPower>().Icon, expected.TenderRecovery));
                     if (expected.StrengthLoss > 0)
                         mods.Insert(0, new("Incoming Strength loss", 1m, ModelDb.Power<StrengthPower>().Icon, -expected.StrengthLoss));
                     if (weak != 1m) mods.Add(new("Incoming Weak", weak, ModelDb.Power<WeakPower>().Icon));
@@ -198,7 +205,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             FutureMultiplier: expected.WeakMultiplier(entry.Dealer, card) * expected.ShrinkMultiplier);
         try
         {
-            return Hook.ModifyDamage(card.Owner.RunState, combat, target, entry.Dealer, damage - expected.StrengthLoss,
+            return Hook.ModifyDamage(card.Owner.RunState, combat, target, entry.Dealer, damage + expected.TenderRecovery - expected.StrengthLoss,
                 entry.Props, card, null, ModifyDamageHookType.All, CardPreviewMode.None, out _);
         }
         finally { Active.Value = previous; }
@@ -241,6 +248,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (!alreadyModified && !nonAttack && source.Type == CardType.Attack)
             source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
         var entry = ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target);
+        entry = await DelayedVigor.Capture(context, entry);
         await AddSnapshot(context, target, await DelayedGigantification.Capture(entry));
     }
 
@@ -254,6 +262,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (enemies.Length == 0) return;
         source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
         var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true) with { AreaGroup = new object() };
+        entry = await DelayedVigor.Capture(context, entry);
         entry = await DelayedGigantification.Capture(entry);
         if (IsResolving) entry = entry with { ReadyRound = combat.RoundNumber + 1 };
         if (source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() <= 0)
@@ -349,7 +358,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return entry with
         {
             DamagePerHit = damage, IsAttack = false, Slow = 1m, SlowIcon = null,
-            VigorousBonus = 0, PenNibFactor = 1m, GigantificationFactor = 1m, IsArea = false, AreaGroup = null
+            VigorousBonus = 0, VigorBonus = 0, PenNibFactor = 1m, GigantificationFactor = 1m, IsArea = false, AreaGroup = null
         };
     }
 
@@ -390,7 +399,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         var results = new List<DamageResult>();
         try
         {
-            decimal amount = entry.DamagePerHit + entry.VigorousBonus;
+            decimal amount = entry.DamagePerHit + entry.VigorousBonus + entry.VigorBonus;
             if (entry.IsAttack && entry.Source is { } source)
             {
                 var attack = DamageCmd.Attack(amount).FromCardCompatibility(source, entry.Play)

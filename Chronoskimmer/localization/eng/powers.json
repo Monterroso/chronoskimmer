@@ -102,5 +102,8 @@
   "CHRONOSKIMMER-TEMPORITE_GUARD.description": "The remaining Block from Temporite expires at the end of this turn.",
   "CHRONOSKIMMER-ASSURANCE_POWER.title": "Assurance",
   "CHRONOSKIMMER-ASSURANCE_POWER.description": "The next time your [gold]Delayed Block[/gold] triggers, it is reapplied.",
-  "CHRONOSKIMMER-ASSURANCE_POWER.smartDescription": "The next time your [gold]Delayed Block[/gold] triggers, it is reapplied."
+  "CHRONOSKIMMER-ASSURANCE_POWER.smartDescription": "The next time your [gold]Delayed Block[/gold] triggers, it is reapplied.",
+  "CHRONOSKIMMER-TEMPORAL_FLEX_POWER.title": "Temporal Flex",
+  "CHRONOSKIMMER-TEMPORAL_FLEX_POWER.description": "This Strength expires at the start of your next turn.",
+  "CHRONOSKIMMER-TEMPORAL_FLEX_POWER.smartDescription": "Lose {Amount} [gold]Strength[/gold] at the start of your next turn."
 }

@@ -23,6 +23,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     public static bool DraggableOrbs { get; set; } = true;
 
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float FireworkVolume { get; set; } = 100f;
+
     [ConfigSlider(0, 25)]
     public static int OrbsPerEnemy { get; set; } = 5;
 
