@@ -24,7 +24,7 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     public static bool DraggableOrbs { get; set; } = true;
 
     [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
-    public static float FireworkVolume { get; set; } = 100f;
+    public static float FireworkVolumePercent { get; set; } = 50f;
 
     [ConfigSlider(0, 25)]
     public static int OrbsPerEnemy { get; set; } = 5;
@@ -69,5 +69,5 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     public static float OrbDepthInfluence => OrbDepthPercent / 200f;
 
     [ConfigIgnore]
-    public static float AreaOrbHeight => AreaOrbHeightOffset - 75;
+    public static float AreaOrbHeight => AreaOrbHeightOffset - 105;
 }

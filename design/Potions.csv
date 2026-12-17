@@ -1,4 +1,4 @@
-Delayed Potion,Common,Deal 15 Delayed damage. Gain 9 Delayed block.
+Delayed Potion,Common,Apply 9 Delayed block. Deal 12 Delayed damage to all enemies. In multiplayer the block can target an ally.
 Bottled Ideas,Uncommon,Discover twice. Chosen cards cost 0 until played.
 Liquid Luck,Rare,"Scry 7. Randomly play one of the discarded cards for free."
 Temporal Flex,Common,Gain 5 Strength until the start of your next turn.

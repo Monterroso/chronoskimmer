@@ -16,14 +16,14 @@ public sealed class DelayedPotion : ChronoskimmerPotion
 {
     public override PotionRarity Rarity => PotionRarity.Common;
     public override PotionUsage Usage => PotionUsage.CombatOnly;
-    public override TargetType TargetType => TargetType.AnyEnemy;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Damage", 15), new IntVar("Block", 9)];
+    public override TargetType TargetType => TargetType.AnyPlayer;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Damage", 12), new IntVar("Block", 9)];
 
     protected override async Task OnUse(PlayerChoiceContext context, Creature? target)
     {
-        if (target is null) return;
-        await DelayedDamagePower.EnqueuePotion(context, target, this, DynamicVars["Damage"].IntValue);
-        await DelayedBlock.Enqueue(context, Owner.Creature, DynamicVars["Block"].IntValue, source: null);
+        AssertValidForTargetedPotion(target);
+        await DelayedBlock.Enqueue(context, target, DynamicVars["Block"].IntValue, source: null);
+        await DelayedDamagePower.EnqueueAreaPotion(context, this, DynamicVars["Damage"].IntValue);
     }
 }
 

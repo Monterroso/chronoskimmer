@@ -173,10 +173,10 @@
   "CHRONOSKIMMER-PARALLEL_TIMELINE.title": "Parallel Timeline",
   "CHRONOSKIMMER-NOW_OR_NEVER.description": "Gain 3 {energyPrefix:energyIcons(1)}. Your next attack deals triple damage. Die next turn.",
   "CHRONOSKIMMER-NOW_OR_NEVER.title": "Now or Never",
-  "CHRONOSKIMMER-CHRONOLOGY.description": "Deal {Damage:diff()} damage and {DelayedDamageAmount}[gold]Delayed damage[/gold], gain {Block:diff()} block and {DelayedBlockAmount}[gold]Delayed block[/gold]. If [gold]Fatal[/gold], increase both values by 1.",
+  "CHRONOSKIMMER-CHRONOLOGY.description": "Deal {Damage:diff()} damage and {DelayedDamageAmount}[gold]Delayed damage[/gold], gain {Block:diff()} block{IfUpgraded:show: and {DelayedBlockAmount}[gold]Delayed block[/gold]|}. If [gold]Fatal[/gold], increase both values by 1.",
   "CHRONOSKIMMER-CHRONOLOGY.title": "Chronology",
   "CHRONOSKIMMER-TIMESCALE.description": "Gain {Strength:diff()} [gold]Strength[/gold] and {Dexterity:diff()} [gold]Dexterity[/gold]. Values on this card are randomly increased by 1 for each turn you’ve taken.",
   "CHRONOSKIMMER-TIMESCALE.title": "Timescale",
   "CHRONOSKIMMER-FEEDBACK.title": "Feedback",
-  "CHRONOSKIMMER-FEEDBACK.description": "Draw 2X cards and gain half X {energyPrefix:energyIcons(1)}, rounded down.{IfUpgraded:show: Count X as 1 higher.|}"
+  "CHRONOSKIMMER-FEEDBACK.description": "Draw {IfUpgraded:show:2 × (X+1)|2X} cards. Gain half {IfUpgraded:show:(X+1)|X} {energyPrefix:energyIcons(1)}, rounded down."
 }

@@ -224,17 +224,19 @@ internal sealed partial class DelayedOrbFx : Control
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
-        // Gameplay must never wait on a peer's local graphics settings.
-        bool wait = waitForImpact && !RunManager.Instance.NetService.Type.IsMultiplayer();
+        // Multiplayer impacts follow the local damage callback without waiting on graphics.
+        bool followDamage = waitForImpact && RunManager.Instance.NetService.Type.IsMultiplayer();
         if (entry.IsArea && entry.AreaGroup is { } area)
-            return layer.StartAreaStrike(target, entry, area, wait);
+            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage);
 
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
             && orb.Phase == Motion.Orbit);
-        return orb is null ? null : layer.StartStrike(orb, bounds.GetCenter(), wait);
+        if (orb is null) return null;
+        return followDamage ? layer.ClientImpact(orb, target, bounds.GetCenter(), firework: false)
+            : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait)
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
             return existing.GetValueOrDefault(target);
@@ -253,6 +255,13 @@ internal sealed partial class DelayedOrbFx : Control
         }
         var callbacks = new Dictionary<Creature, Func<Task>?>();
         _areaStrikes.Add(area, callbacks);
+        if (followDamage)
+        {
+            foreach (var (enemy, branch) in branches)
+                callbacks.Add(enemy, ClientImpact(parent, enemy, branch.Center, firework: true));
+            return callbacks.GetValueOrDefault(target);
+        }
+
         if (branches.Count <= 1)
         {
             if (!branches.TryGetValue(target, out var branch)) return null;
@@ -281,6 +290,25 @@ internal sealed partial class DelayedOrbFx : Control
             callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
         }
         return callbacks.GetValueOrDefault(target);
+    }
+
+    private Func<Task> ClientImpact(Orb orb, Creature target, Vector2 initialCenter, bool firework)
+    {
+        bool firstHit = true;
+        return () =>
+        {
+            bool fullBurst = firework && firstHit;
+            firstHit = false;
+            Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(this) || !ChronoskimmerConfig.DelayedDamageEffects) return;
+                if (_dragged == orb) _dragged = null;
+                _orbs.Remove(orb);
+                var center = CreatureBounds(target)?.GetCenter() ?? initialCenter;
+                BurstFirework(orb, new Vector3(center.X, center.Y, 0), fullBurst);
+            }).CallDeferred();
+            return Task.CompletedTask;
+        };
     }
 
     private Func<Task>? StartStrike(Orb orb, Vector2 destination, bool wait, float liftMultiplier = 1)

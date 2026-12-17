@@ -15,7 +15,7 @@ Branching Paths,Common,Skill,1,"Discover an uncommon card between an attack, ski
 Carve Future,Common,Attack,1,Deal 7 (10) damage. The next card you play costs 1 less energy.,
 Protect,Common,Skill,2,Gain 12 (16) block.,Retain
 Realization,Common,Skill,1,Draw 3 (4) cards.,Buried
-Chapter's End,Common,Attack,1,Deal 14 (18) damage.,Buried
+Chapter's End,Common,Attack,1,Deal 15 (19) damage.,Buried
 Not Now,Common,Skill,1,"Gain 2 (4) Delayed block. Next turn, gain 1 (2) energy and draw 1 card.",
 Confidence,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage.,
 Courage,Common,Attack,1,Deal 9 (11) damage. Double the damage if you have Delayed block.,
@@ -37,7 +37,7 @@ Nirvana,Uncommon,Power,1,"Whenever you Scry, gain 3 (4) block.",
 Curiosity,Uncommon,Power,0,"When you discover, you have 1 (2) more option(s) to choose from.",
 Perfection Takes,Uncommon,Attack,2,Deal 10 (15) damage. Put Patience on the bottom of your deck.,
 Carpe Diem ,Uncommon,Power,0,"Draw 2 (3) cards. At the end of your turn, exhaust the top card of your deck.",
-Feedback,Uncommon,Skill,X (X+1),"Draw 2X cards and gain 1/2X energy, rounded down.",Exhaust.
+Feedback,Uncommon,Skill,X (X+1),"Draw 2X (2 × (X+1)) cards and gain half X (half (X+1)) energy, rounded down.",Exhaust.
 Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage. Now and at the start of every turn, deal Delayed damage equal to damage dealt.",
 Assurance,Uncommon,Skill,1,"Gain 7 (10) block. Next time Delayed block is triggered, it is reapplied.","Exhaust, (Retain)"
 Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4).",
@@ -79,7 +79,7 @@ Stuck on Replay,Rare,Skill,1,Trigger ALL Delayed damage and block without consum
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,
 On a Timer,Rare,Skill,2,"Can't be discarded. Take 10 (5) damage when drawn. While in your deck, draw an extra card at the start of your turn. ",Buried. Retain.
 Now or Never,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain)
-Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block and Delayed block. If Fatal, increase both values by 1.",Exhaust
+Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block (and Delayed block). If Fatal, increase both values by 1.",Exhaust
 Prophecy Fulfilled,Rare,Attack,6,Deal 50 (60) damage. Costs 1 less until played for each time you've Scried this combat.,
 Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your hand or discard pile, gain 2 (3) Strength and Dexterity.",Buried
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust
