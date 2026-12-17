@@ -6,7 +6,7 @@ Temporal Wave,Common,Attack,1,Deal 6 (8) damage. Gain 6 (8) Delayed block.,
 Just Lucky,Common,Attack,0,"Scry 1 (2), gain 2 (3) block, deal 3 (4) damage.",
 Cut Through Fate,Common,Attack,1,Deal 7 (9) damage. Scry 2 (3). Draw 1 card.,
 Future Pummel,Common,Attack,1,Deal 5 Delayed damage 3 (4)  times.,
-Ripple in Time,Common,Attack,1,Gain 4 (6) block. Deal 9 (12) Delayed damage to all enemies.,
+Ripple in Time,Common,Attack,1,Gain 4 (6) block. Deal 7 (11) Delayed damage to all enemies.,
 Prescient Defend,Common,Skill,2,Gain 8 (10) block and 8 (10) Delayed block. Scry 2 (4).,
 Prescient Strike,Common,Attack,2,Deal 11 (13) damage and 11 (13) Delayed damage. Scry 2 (4).,
 Recurring Disaster,Common,Attack,1,Deal 9 (12) damage to all enemies. Shuffle this card into your draw pile.,
@@ -57,7 +57,7 @@ Timescale,Uncommon,Power,1,Gain 0 Strength and 0 Dexterity. Values on this card 
 Inspiration,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any color that costs 2 or more. It's free until played.,Buried (-Buried)
 Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 10 (13) block. Otherwise, Delayed block 12 (15).",
 Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate)
-Time Walk,Rare,Skill,4 (3),Take an extra turn after this one.,
+Time Walk,Rare,Skill,4 (3),Take an extra turn after this one.,Exhaust.
 Instant Gratification,Rare,Power,2,All of your Delayed damage and block are applied immediately.,(Innate)
 Chaos Form,Rare,Power,3,"Gain 2 Strength and Dexterity. Each turn, gain 1 star, summon 1, channel a random orb, and add a random card of any color to your hand.",Ethereal (-Ethereal)
 Future Me's Problem,Rare,Power,3 (2),"Damage you take is Delayed. Instead of gaining block, subtract from Delayed damage you've taken.",

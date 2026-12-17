@@ -68,7 +68,7 @@ public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardR
 {
     protected override int BlockDisplayValue => 1;
     protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6), (9, 12)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6), (7, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

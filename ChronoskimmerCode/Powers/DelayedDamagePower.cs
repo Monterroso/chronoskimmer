@@ -111,7 +111,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         int perHitCap = target.GetPowerAmount<HardToKillPower>();
         int totalDamage = 0, blockedDamage = 0, cappedDamage = 0;
         int block = target.Block;
-        if (combat.CurrentSide != target.Side && Hook.ShouldClearBlock(combat, target, out _))
+        if (ForecastBlockReset.IsPending(target, combat) && Hook.ShouldClearBlock(combat, target, out _))
             block = 0;
 
         int remainingBlock = block;
@@ -532,5 +532,32 @@ internal static class DelayedAreaTurnEnd
     {
         await turnEnd;
         DelayedDamagePower.ClearResolvedArea(combat);
+    }
+}
+
+
+[HarmonyPatch(typeof(Creature), nameof(Creature.AfterTurnStart))]
+internal static class ForecastBlockReset
+{
+    private sealed class RoundMarker { internal int Round = -1; }
+    private static readonly ConditionalWeakTable<Creature, RoundMarker> Started = new();
+
+    internal static bool IsPending(Creature target, ICombatState combat)
+    {
+        if (combat.CurrentSide != target.Side) return true;
+        return target.IsEnemy && target.Monster?.SpawnedThisTurn != true
+            && (!Started.TryGetValue(target, out var marker) || marker.Round != combat.RoundNumber);
+    }
+
+    private static void Postfix(Creature __instance, CombatSide side, ref Task __result)
+    {
+        if (side == CombatSide.Enemy && __instance.IsEnemy && __instance.CombatState is { } combat)
+            __result = MarkTurnStarted(__result, __instance, combat.RoundNumber);
+    }
+
+    private static async Task MarkTurnStarted(Task native, Creature target, int round)
+    {
+        await native;
+        Started.GetOrCreateValue(target).Round = round;
     }
 }

@@ -28,6 +28,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-TIME_WALK")]
 public sealed class TimeWalk() : ChronoskimmerCard(4, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override int CostUpgrade => -1;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -316,9 +317,12 @@ public sealed class DoubleTime() : ChronoskimmerCard(1, CardType.Skill, CardRari
     }
 }
 
+[Pool(typeof(MegaCrit.Sts2.Core.Models.CardPools.TokenCardPool))]
 [CustomID("CHRONOSKIMMER-DEJA_VU_STRIKE")]
 public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
+    public override bool CanBeGeneratedInCombat => false;
+    public override bool CanBeGeneratedByModifiers => false;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
     protected override int DamageDisplayValue => 1;
 

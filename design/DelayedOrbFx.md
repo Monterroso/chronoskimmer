@@ -5,12 +5,12 @@
 ## Motion
 
 - An attack owns one simulated center. Multi-hit attacks place one mote per hit around the center's transported frame. Dragging anywhere inside the cluster envelope moves the whole cluster.
-- A release keeps its mouse velocity for 180 ms without steering. Attraction resumes smoothly from the closest orbit phase, and alignment with orbital velocity ramps in more slowly.
-- A normal strike lifts before accelerating to its target. An area effect with multiple eligible targets has one shared lift. At the apex, where vertical speed reaches zero, the visual branches launch at their existing targets with half the configured jump acceleration. An area effect with a single target uses the normal strike.
+- Drag velocity follows the displacement between actual mouse events. A release keeps that velocity for 180 ms without steering, and every mote keeps its position relative to the cluster during the coast. Attraction resumes smoothly from the closest orbit phase, and alignment with orbital velocity ramps in more slowly.
+- A normal strike lifts before accelerating to its target. An area effect with multiple eligible targets has one shared lift. At the apex, where vertical speed reaches zero, the visual branches launch at their existing targets without a second jump. An area effect with a single target uses the normal strike.
 - A delayed enemy attack on a player with Future Me's Problem has a solid red orb and reversed orbital direction. Repaying the debt reduces or removes its orb. Settling expired debt sends the orb toward the player without waiting on the visual.
 
 ## Rendering and settings
 
 The front effect layer follows the hand's draw order. The rear layer sits behind combatants and above the background. Both use the same viewport coordinate space. A single shader blends the head and tapered trail, and trail samples keep their recorded positions. The renderer reuses its sorting and pruning collections between frames.
 
-Orb jump acceleration defaults to 6000 and tops out at 16000. Setting it to zero removes the lift. **Log orb physics** writes the orb ID, phase, position, velocity, and acceleration to `godot.log` a few times per second and at important transitions. To check a fast throw against the orbit, compare the release velocity with the first recovery samples. During the coast, acceleration should stay at zero.
+Orb jump acceleration defaults to 100% (9000). The area height setting uses the former −75 as its zero. Setting jump acceleration to zero removes the lift. An area detonation launches 7–30 cosmetic sparks, using the attack or ability accent with teal. The sparks follow gravity and pop into white stars. Launch, blast, and twinkle sounds follow the game’s volume settings. **Log orb physics** writes the orb ID, phase, position, velocity, and acceleration to `godot.log` a few times per second and at important transitions. To check a fast throw against the orbit, compare the release velocity with the first recovery samples. During the coast, acceleration should stay at zero.
