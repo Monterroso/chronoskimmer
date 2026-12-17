@@ -17,10 +17,10 @@ internal static class OrderedScry
 {
     public static async Task<IReadOnlyList<CardModel>> Execute(PlayerChoiceContext context, Player player, int amount)
     {
-        if (player.Creature.CombatState is not { } combat) return [];
+        if (CombatManager.Instance.IsOverOrEnding || player.Creature.CombatState is not { } combat) return [];
         int modified = BaseLibHooks.ModifyScryAmount(player, amount, out var modifiers);
         await BaseLibHooks.AfterModifyingScryAmount(context, player, modifiers, amount, modified);
-        if (modified <= 0) return [];
+        if (modified <= 0 || CombatManager.Instance.IsOverOrEnding) return [];
 
         var draw = PileType.Draw.GetPile(player);
         bool edgeBonus = player.Relics.OfType<Aeondust>().Any();

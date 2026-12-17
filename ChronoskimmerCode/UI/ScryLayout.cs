@@ -1,4 +1,5 @@
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
@@ -16,6 +17,23 @@ internal static class ScryLayout
             }
             """
     };
+
+    private static readonly Func<NCardGrid, int> Columns =
+        AccessTools.MethodDelegate<Func<NCardGrid, int>>(AccessTools.PropertyGetter(typeof(NCardGrid), "Columns"));
+    private static readonly AccessTools.FieldRef<NCardGrid, Vector2> CardSize =
+        AccessTools.FieldRefAccess<NCardGrid, Vector2>("_cardSize");
+
+    internal static void PositionSeam(NCardGrid upper, NCardGrid lower, int cards)
+    {
+        float height = upper.GetParent<Control>().Size.Y;
+        if (height <= 0) return;
+        int columns = Columns(upper);
+        float position = upper.Position.Y + upper.YOffset + 80 + 40 + 1.5f * CardSize(upper).Y;
+        float seam = columns > 0 && cards > columns ? Mathf.Clamp(position / height, 0.5f, 0.94f) : 0.5f;
+        if (Mathf.IsEqualApprox(upper.AnchorBottom, seam) && Mathf.IsEqualApprox(lower.AnchorTop, seam)) return;
+        upper.SetAnchorAndOffset(Side.Bottom, seam, 0);
+        lower.SetAnchorAndOffset(Side.Top, seam, 0);
+    }
 
     internal static void InsetScrollbar(NCardGrid grid)
     {

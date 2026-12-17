@@ -31,6 +31,9 @@ internal sealed partial class DelayedOrbFx : Control
         internal bool Borrowed;
         internal float StartDelay;
         internal float AreaLiftAcceleration;
+        internal bool FireworkOnImpact;
+        internal Vector3 PlacedCenter;
+        internal float HelixAge;
         internal float NextLog;
         internal int LogId;
         internal float StrikeElapsed;
@@ -65,6 +68,7 @@ internal sealed partial class DelayedOrbFx : Control
 
     private const float FlightTime = 0.24f;
     private const float JumpTime = 0.14f;
+    private const float AreaJumpTime = 0.24f;
     private const float ReleaseCoast = 0.18f;
     private const float OrbitReturnSeconds = 1;
     private int _nextOrbId;
@@ -74,6 +78,7 @@ internal sealed partial class DelayedOrbFx : Control
     private static readonly Color Ability = new("d8d800");
     private static readonly ConditionalWeakTable<NCombatUi, DelayedOrbFx> Layers = new();
     private readonly List<Orb> _orbs = [];
+    private readonly List<(Creature? Target, DelayedAttack Entry, Creature? BorrowedFrom)> _waiting = [];
     private readonly Dictionary<object, Dictionary<Creature, Func<Task>?>> _areaStrikes = new(ReferenceEqualityComparer.Instance);
     private const int MaxTrailSamples = 16;
     private static Shader? _orbShader;
@@ -106,6 +111,7 @@ internal sealed partial class DelayedOrbFx : Control
     private Node2D? _rear;
     private Orb? _dragged;
     private Vector2 _grabOffset;
+    private ulong _lastDragMotion;
     private float _scale = 1;
 
     private static DelayedOrbFx? Layer(bool create)
@@ -131,14 +137,59 @@ internal sealed partial class DelayedOrbFx : Control
     }
 
     internal static void Queued(Creature? target, DelayedAttack entry)
+        => Layer(create: true)?.QueueOrb(target, entry, borrowedFrom: null);
+
+    internal static void QueuedDebt(Creature target, Creature dealer, DelayedAttack entry)
+        => Layer(create: true)?.QueueOrb(target, entry, borrowedFrom: dealer);
+
+    private void QueueOrb(Creature? target, DelayedAttack entry, Creature? borrowedFrom)
     {
-        if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: true) is not { } layer) return;
-        int limit = target is null ? ChronoskimmerConfig.AreaOrbs : ChronoskimmerConfig.OrbsPerEnemy;
-        if (!layer.HasRoom(target, limit)) return;
-        var origin = layer.CreatureBounds(entry.Dealer)?.GetCenter() ?? layer.Size * new Vector2(0.22f, 0.52f);
-        var orb = layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
-        orb.LaunchPending = true;
-        layer._orbs.Add(orb);
+        if (!ChronoskimmerConfig.DelayedDamageEffects) return;
+        var limit = target is null ? ChronoskimmerConfig.AreaOrbs : ChronoskimmerConfig.OrbsPerEnemy;
+        if (!HasRoom(target, limit))
+        {
+            _waiting.Add((target, entry, borrowedFrom));
+            return;
+        }
+        SpawnOrb(target, entry, borrowedFrom, fromAbove: false);
+    }
+
+    private void SpawnOrb(Creature? target, DelayedAttack entry, Creature? borrowedFrom, bool fromAbove)
+    {
+        var origin = CreatureBounds(borrowedFrom ?? entry.Dealer)?.GetCenter() ?? Size * new Vector2(0.22f, 0.52f);
+        if (fromAbove)
+        {
+            var viewportTop = GetGlobalTransformWithCanvas().AffineInverse() * GetViewportRect().Position;
+            float x = target is not null && CreatureBounds(target) is { } bounds ? bounds.GetCenter().X : Size.X * 0.55f;
+            origin = new Vector2(x - 110 * _scale, viewportTop.Y - 95 * _scale);
+        }
+        var orb = Create(entry, target, new Vector3(origin.X, origin.Y, 0));
+        orb.Borrowed = borrowedFrom is not null;
+        orb.NeedsForecast = !orb.Borrowed;
+        orb.LaunchPending = !fromAbove;
+        if (fromAbove)
+        {
+            orb.Velocity = new Vector3(210, 440, 70) * _scale;
+            orb.ReleaseAge = 0;
+        }
+        _orbs.Add(orb);
+    }
+
+    private void RefillOrbs()
+    {
+        for (int i = 0; i < _waiting.Count;)
+        {
+            var (target, entry, dealer) = _waiting[i];
+            if (!StillQueued(target, entry, dealer is not null))
+            {
+                _waiting.RemoveAt(i);
+                continue;
+            }
+            var limit = target is null ? ChronoskimmerConfig.AreaOrbs : ChronoskimmerConfig.OrbsPerEnemy;
+            if (!HasRoom(target, limit)) { i++; continue; }
+            _waiting.RemoveAt(i);
+            SpawnOrb(target, entry, dealer, fromAbove: true);
+        }
     }
 
     internal static void RestoreArea(IEnumerable<DelayedAttack> entries)
@@ -152,24 +203,18 @@ internal sealed partial class DelayedOrbFx : Control
     internal static void Replace(DelayedAttack original, DelayedAttack replacement)
     {
         if (Layer(create: false) is not { } layer) return;
+        for (int i = 0; i < layer._waiting.Count; i++)
+        {
+            var pending = layer._waiting[i];
+            if (ReferenceEquals(pending.Entry, original))
+                layer._waiting[i] = (pending.Target, replacement, pending.BorrowedFrom);
+        }
         foreach (var orb in layer._orbs.Where(orb => orb.Phase == Motion.Orbit && ReferenceEquals(orb.Entry, original)))
         {
             orb.Entry = replacement;
             orb.Size = Diameter(replacement.DamagePerHit);
             layer.ResizeCluster(orb);
         }
-    }
-
-    internal static void QueuedDebt(Creature target, Creature dealer, DelayedAttack entry)
-    {
-        if (Layer(create: true) is not { } layer || !ChronoskimmerConfig.DelayedDamageEffects
-            || !layer.HasRoom(target, ChronoskimmerConfig.OrbsPerEnemy)) return;
-        var origin = layer.CreatureBounds(dealer)?.GetCenter() ?? layer.CreatureBounds(target)?.GetCenter() ?? layer.Size / 2;
-        var orb = layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
-        orb.Borrowed = true;
-        orb.NeedsForecast = false;
-        orb.LaunchPending = true;
-        layer._orbs.Add(orb);
     }
 
     internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true)
@@ -210,6 +255,8 @@ internal sealed partial class DelayedOrbFx : Control
             if (!branches.TryGetValue(target, out var branch)) return null;
             parent.Target = target;
             parent.Entry = entry;
+            parent.FireworkOnImpact = true;
+            if (ChronoskimmerConfig.OrbJumpAcceleration > 0) PlayFireworkSound("launch");
             return callbacks[target] = StartStrike(parent, branch.Center, wait);
         }
 
@@ -217,7 +264,8 @@ internal sealed partial class DelayedOrbFx : Control
         // the damage queue still resolves its original recipients and each hit in order.
         if (_dragged == parent) _dragged = null;
         float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale;
-        float delay = lift > 0 ? JumpTime : 0;
+        float delay = lift > 0 ? AreaJumpTime : 0;
+        if (delay > 0) PlayFireworkSound("launch");
         parent.Phase = Motion.AreaLift;
         parent.StartDelay = delay;
         parent.AreaLiftAcceleration = lift;
@@ -227,7 +275,7 @@ internal sealed partial class DelayedOrbFx : Control
             var child = Create(branch.Entry, enemy, apex);
             child.StartDelay = delay;
             _orbs.Add(child);
-            callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0.5f));
+            callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
         }
         return callbacks.GetValueOrDefault(target);
     }
@@ -245,7 +293,7 @@ internal sealed partial class DelayedOrbFx : Control
             mote.WindupOrigin = mote.Position;
             var velocity = mote.Velocity.LimitLength(1800 * _scale);
             float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale * liftMultiplier;
-            mote.WindupDuration = lift > 0 ? JumpTime : 0;
+            mote.WindupDuration = lift <= 0 ? 0 : orb.FireworkOnImpact ? AreaJumpTime : JumpTime;
             mote.WindupVelocity = lift > 0 ? WindupVelocity(velocity, _scale) : velocity;
             mote.WindupAcceleration = new Vector3(0, -lift, 0);
             mote.StrikeOrigin = PositionAt(mote.WindupOrigin, mote.WindupVelocity,
@@ -267,8 +315,8 @@ internal sealed partial class DelayedOrbFx : Control
     // The area orb accelerates upwards, then brakes to exactly zero vertical speed.
     private static float AreaLiftOffset(float elapsed, float acceleration)
     {
-        float rising = Math.Min(elapsed, JumpTime / 2);
-        float braking = Math.Max(0, elapsed - JumpTime / 2);
+        float rising = Math.Min(elapsed, AreaJumpTime / 2);
+        float braking = Math.Max(0, elapsed - AreaJumpTime / 2);
         return acceleration * (-rising * rising * 0.5f - rising * braking + braking * braking * 0.5f);
     }
 
@@ -356,6 +404,19 @@ internal sealed partial class DelayedOrbFx : Control
     // frame avoids a sudden roll when the center crosses the camera axis.
     private void PlaceMotes(Orb orb, float dt)
     {
+        if (dt > 0 && (_dragged == orb || orb.ReleaseAge >= 0 && orb.ReleaseAge <= ReleaseCoast))
+        {
+            var translation = orb.Position - orb.PlacedCenter;
+            foreach (var mote in orb.Motes)
+            {
+                mote.Position += translation;
+                mote.Velocity = orb.Velocity;
+            }
+            orb.PlacedCenter = orb.Position;
+            return;
+        }
+        orb.PlacedCenter = orb.Position;
+        orb.HelixAge += dt;
         if (!orb.Velocity.IsZeroApprox())
         {
             var nextAxis = orb.Axis.Slerp(orb.Velocity.Normalized(), dt > 0 ? 1 - Mathf.Exp(-10 * dt) : 1);
@@ -372,7 +433,7 @@ internal sealed partial class DelayedOrbFx : Control
             return;
         }
         float radius = ClusterRadius(orb);
-        float phase = orb.Age * 5 + orb.Angle;
+        float phase = orb.HelixAge * 5 + orb.Angle;
         var centroid = Vector3.Zero;
         for (int i = 0; i < count; i++) centroid += HelixOffset(i, count, radius, phase, orb.Axis, orb.Across);
         centroid /= count;
@@ -396,27 +457,40 @@ internal sealed partial class DelayedOrbFx : Control
             Clear();
             return;
         }
+        _scale = Math.Max(0.1f, Math.Min(GetViewportRect().Size.X / 1920, GetViewportRect().Size.Y / 1080));
+        float dt = Math.Min(0.05f, (float)delta);
+        AdvanceFireworks(dt);
+        RefillOrbs();
         if (_orbs.Count == 0)
         {
             if (_areaStrikes.Count != 0) PruneAreaStrikes();
             return;
         }
-        _scale = Math.Max(0.1f, Math.Min(GetViewportRect().Size.X / 1920, GetViewportRect().Size.Y / 1080));
-        float dt = Math.Min(0.05f, (float)delta);
         for (int i = _orbs.Count - 1; i >= 0; i--)
         {
             var orb = _orbs[i];
             orb.Age += dt;
             if (orb.Phase == Motion.Strike)
             {
-                if (AdvanceStrike(orb, dt)) { _orbs.RemoveAt(i); continue; }
+                if (AdvanceStrike(orb, dt))
+                {
+                    if (orb.FireworkOnImpact) BurstFirework(orb, orb.Destination);
+                    _orbs.RemoveAt(i);
+                    continue;
+                }
                 if (orb.StrikeElapsed < orb.StartDelay) continue;
             }
             else if (orb.Phase == Motion.AreaLift)
             {
                 float previous = AreaLiftOffset(orb.StrikeElapsed, orb.AreaLiftAcceleration);
                 orb.StrikeElapsed += dt;
-                if (orb.StrikeElapsed >= orb.StartDelay) { _orbs.RemoveAt(i); continue; }
+                if (orb.StrikeElapsed >= orb.StartDelay)
+                {
+                    var apex = orb.Position + new Vector3(0, AreaLiftOffset(orb.StartDelay, orb.AreaLiftAcceleration) - previous, 0);
+                    BurstFirework(orb, apex);
+                    _orbs.RemoveAt(i);
+                    continue;
+                }
                 float deltaY = AreaLiftOffset(orb.StrikeElapsed, orb.AreaLiftAcceleration) - previous;
                 orb.Position += new Vector3(0, deltaY, 0);
                 orb.Velocity = new Vector3(0, deltaY / dt, 0);
@@ -433,7 +507,7 @@ internal sealed partial class DelayedOrbFx : Control
                 if (_dragged == orb)
                 {
                     orb.Acceleration = Vector3.Zero;
-                    orb.Velocity = orb.Velocity.MoveToward(Vector3.Zero, 900 * dt);
+
                 }
                 else AdvanceOrbit(orb, bounds, dt);
                 PlaceMotes(orb, dt);
@@ -457,6 +531,7 @@ internal sealed partial class DelayedOrbFx : Control
             }
         }
         if (_areaStrikes.Count != 0) PruneAreaStrikes();
+        RefillOrbs();
         UpdateViews();
     }
 
@@ -501,16 +576,18 @@ internal sealed partial class DelayedOrbFx : Control
             if (!button.Pressed)
             {
                 if (_dragged is null) return;
+                TrackDrag(button.Position, reportedVelocity: null);
                 ReleaseDrag();
                 GetViewport().SetInputAsHandled();
                 return;
             }
 
-            var mouse = GetLocalMousePosition();
+            var mouse = GetGlobalTransformWithCanvas().AffineInverse() * button.Position;
             _dragged = _orbs.Where(orb => orb.Phase == Motion.Orbit && CanGrab(orb, mouse))
                 .MinBy(orb => orb.Position.Z);
             if (_dragged is null) return;
             _grabOffset = Point(_dragged.Position) - mouse;
+            _lastDragMotion = Time.GetTicksMsec();
             _dragged.LaunchPending = false;
             _dragged.LaunchSpeed = 0;
             _dragged.Velocity = Vector3.Zero;
@@ -524,13 +601,31 @@ internal sealed partial class DelayedOrbFx : Control
                 ReleaseDrag();
                 return;
             }
-            var local = GetLocalMousePosition() + _grabOffset;
-            dragged.Position = new Vector3(local.X, local.Y, dragged.Position.Z);
-            var velocity = motion.Velocity.LimitLength(1800 * _scale);
-            dragged.Velocity = new Vector3(velocity.X, velocity.Y, 0);
+            TrackDrag(motion.Position, motion.Velocity);
             GetViewport().SetInputAsHandled();
         }
     }
+
+    private void TrackDrag(Vector2 viewportPosition, Vector2? reportedVelocity)
+    {
+        if (_dragged is not { } orb) return;
+        var inverse = GetGlobalTransformWithCanvas().AffineInverse();
+        var point = inverse * viewportPosition + _grabOffset;
+        var movement = point - Point(orb.Position);
+        if (movement.LengthSquared() < 0.01f) return;
+        ulong now = Time.GetTicksMsec();
+        float seconds = Math.Max(0.008f, (now - _lastDragMotion) / 1000f);
+        float speed = reportedVelocity is { } reported
+            ? (inverse.BasisXform(reported)).Length() : movement.Length() / seconds;
+        if (speed < 1) speed = movement.Length() / seconds;
+        var velocity = DragVelocity(movement, speed, _scale);
+        orb.Position = new Vector3(point.X, point.Y, orb.Position.Z);
+        orb.Velocity = new Vector3(velocity.X, velocity.Y, 0);
+        _lastDragMotion = now;
+    }
+
+    private static Vector2 DragVelocity(Vector2 movement, float speed, float scale)
+        => movement.Normalized() * Math.Min(speed, 1800 * scale);
 
     private bool CanGrab(Orb orb, Vector2 mouse)
     {
@@ -551,6 +646,7 @@ internal sealed partial class DelayedOrbFx : Control
         if (_dragged is not { } orb) return;
         orb.ReleaseAge = 0;
         orb.Acceleration = Vector3.Zero;
+        if (Time.GetTicksMsec() - _lastDragMotion > 120) orb.Velocity = Vector3.Zero;
         _dragged = null;
         Log(orb, "release");
     }
@@ -632,12 +728,14 @@ internal sealed partial class DelayedOrbFx : Control
     private static float LaunchSpeedLimit(float initialSpeed, float orbitSpeed, float age)
         => Mathf.Lerp(orbitSpeed, initialSpeed, Mathf.Exp(-age * 1.8f));
 
-    private bool StillQueued(Orb orb) => orb.Borrowed
-        ? orb.Target?.GetPower<ChronoskimmerBorrowedTimePower>()?.Tracks(orb.Entry) == true
-        : orb.Target is { } target
-        ? DelayedDamagePower.Entries(target).Any(entry => ReferenceEquals(entry, orb.Entry))
-        : orb.Entry.Dealer.CombatState is { } combat && DelayedDamagePower.AreaEntries(combat)
-            .Any(entry => ReferenceEquals(entry, orb.Entry));
+    private static bool StillQueued(Orb orb) => StillQueued(orb.Target, orb.Entry, orb.Borrowed);
+
+    private static bool StillQueued(Creature? target, DelayedAttack entry, bool borrowed) => borrowed
+        ? target?.GetPower<ChronoskimmerBorrowedTimePower>()?.Tracks(entry) == true
+        : target is not null
+            ? DelayedDamagePower.Entries(target).Any(candidate => ReferenceEquals(candidate, entry))
+            : entry.Dealer.CombatState is { } combat && DelayedDamagePower.AreaEntries(combat)
+                .Any(candidate => ReferenceEquals(candidate, entry));
 
     private void PruneAreaStrikes()
     {
@@ -787,6 +885,8 @@ internal sealed partial class DelayedOrbFx : Control
             foreach (var mote in orb.Motes)
                 mote.Impact?.TrySetResult();
         _orbs.Clear();
+        _waiting.Clear();
+        ClearFireworks();
         foreach (var view in _views.Values)
         {
             view.Node.Hide();

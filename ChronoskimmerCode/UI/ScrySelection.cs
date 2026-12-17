@@ -2,6 +2,8 @@ using Godot;
 using Chronoskimmer.ChronoskimmerCode.Cards;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -16,6 +18,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal static partial class ScrySelection
 {
+    private static PackedScene? _gridScene;
     internal static async Task<List<int>> Show(CardPile pile, IReadOnlyList<CardModel> current,
         IReadOnlyList<CardModel> unknown, bool highlightEdges)
     {
@@ -32,22 +35,26 @@ internal static partial class ScrySelection
         upper.AddChild(interaction);
         if (unknown.Count > 0)
         {
-            var lower = NCombatPileCardSelectScreen.Create(pile,
-                new CardSelectorPrefs(prompt, 0, 0) { RequireManualConfirmation = true }, unknown.Contains);
-            upper.AddChild(lower);
-            lower.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            lower.MouseFilter = Control.MouseFilterEnum.Ignore;
-            upper.MoveChild(lower, interaction.Grid.GetIndex() + 1);
-            var lowerGrid = lower.GetNode<NCardGrid>("%CardGrid");
-            foreach (var child in lower.GetChildren().OfType<Control>())
-                if (child != lowerGrid && !child.IsAncestorOf(lowerGrid)) child.Hide();
-            lowerGrid.SetAnchorAndOffset(Side.Top, 0.50f, 0);
-            lowerGrid.SetAnchorAndOffset(Side.Bottom, 1, 0);
-            interaction.Grid.SetAnchorAndOffset(Side.Bottom, 0.50f, 0);
+            _gridScene ??= GD.Load<PackedScene>("res://scenes/cards/card_grid.tscn");
+            var lowerGrid = _gridScene.Instantiate<NCardGrid>();
+            upper.AddChild(lowerGrid);
+            upper.MoveChild(lowerGrid, interaction.Grid.GetIndex() + 1);
+            lowerGrid.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            lowerGrid.SetAnchorAndOffset(Side.Left, interaction.Grid.AnchorLeft, interaction.Grid.OffsetLeft);
+            lowerGrid.SetAnchorAndOffset(Side.Right, interaction.Grid.AnchorRight, interaction.Grid.OffsetRight);
+            lowerGrid.SetCards(unknown, PileType.Draw, [SortingOrders.Ascending]);
+            lowerGrid.HolderAltPressed += holder =>
+            {
+                if (NControllerManager.Instance?.IsUsingDirectionalNavigation == true || holder.CardModel is not { } card) return;
+                var cards = lowerGrid.SortedCards.ToList();
+                int index = cards.IndexOf(card);
+                if (index >= 0) NGame.Instance?.GetInspectCardScreen().Open(cards, index, lowerGrid.IsShowingUpgrades);
+            };
+            ScryLayout.PositionSeam(interaction.Grid, lowerGrid, current.Count);
             ScryLayout.ClipAtSeam(interaction.Grid, upper: true);
             ScryLayout.ClipAtSeam(lowerGrid, upper: false);
             interaction.LowerGrid = lowerGrid;
-            upper.GetNode<NPeekButton>("%PeekButton").AddTargets(lower);
+            upper.GetNode<NPeekButton>("%PeekButton").AddTargets(lowerGrid);
         }
 
         ScryLayout.InsetScrollbar(interaction.Grid);
@@ -106,13 +113,13 @@ internal static partial class ScrySelection
         private int _from;
         private int _to;
 
+        private readonly HashSet<NCard> _decorated = [];
         private readonly ScrySeamFade _upperFade = new(upper: true);
         private readonly ScrySeamFade _lowerFade = new(upper: false);
 
         public override void _ExitTree()
         {
-            _upperFade.Clear();
-            _lowerFade.Clear();
+            ClearDecorations();
         }
 
         internal NCardGrid Grid { get; init; } = null!;
@@ -130,43 +137,49 @@ internal static partial class ScrySelection
         {
             _upperFade.Clear();
             _lowerFade.Clear();
-            foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
+            foreach (var card in _decorated)
             {
-                holder.Modulate = Colors.White;
-                if (holder.CardNode is not { } card) continue;
+                if (!GodotObject.IsInstanceValid(card)) continue;
                 card.RotationDegrees = 0;
                 if (card.GetNodeOrNull<TextureRect>("ChronoskimmerEdge") is { } badge) badge.Hide();
             }
+            _decorated.Clear();
         }
 
         private void RefreshHighlights()
         {
+            var selected = Selected(Grid);
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
-                visual.PivotOffset = visual.Size / 2;
-                visual.RotationDegrees = Selected(Grid).Contains(card) ? 5 : 0;
-                if (!HighlightEdges) continue;
+                var texture = HighlightEdges ? card == Order[0] ? TopBadge : card == Order[^1] ? BottomBadge : null : null;
+                bool rotate = selected.Contains(card);
+                if (!rotate && texture is null && !_decorated.Contains(visual)) continue;
+                if (rotate) visual.PivotOffset = visual.Size / 2;
+                float rotation = rotate ? 5 : 0;
+                if (visual.RotationDegrees != rotation) visual.RotationDegrees = rotation;
                 var badge = visual.GetNodeOrNull<TextureRect>("ChronoskimmerEdge");
-                if (badge is null)
+                if (badge is null && texture is not null)
                 {
                     badge = new TextureRect
                     {
-                        Name = "ChronoskimmerEdge",
-                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                        Name = "ChronoskimmerEdge", MouseFilter = Control.MouseFilterEnum.Ignore,
                         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                        RotationDegrees = 30, ZIndex = 3,
-                        PivotOffset = new Vector2(39, 39)
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ZIndex = 3
                     };
                     visual.AddChild(badge);
-                    badge.SetAnchorAndOffset(Side.Left, 1, -90);
-                    badge.SetAnchorAndOffset(Side.Right, 1, -12);
-                    badge.SetAnchorAndOffset(Side.Top, 0, 8);
-                    badge.SetAnchorAndOffset(Side.Bottom, 0, 86);
+                    badge.SetAnchorAndOffset(Side.Left, 1, -68);
+                    badge.SetAnchorAndOffset(Side.Right, 1, -4);
+                    badge.SetAnchorAndOffset(Side.Top, 0, 4);
+                    badge.SetAnchorAndOffset(Side.Bottom, 0, 68);
                 }
-                badge.Texture = card == Order[0] ? TopBadge : card == Order[^1] ? BottomBadge : null;
-                badge.Visible = badge.Texture is not null;
+                if (badge is not null)
+                {
+                    if (badge.Texture != texture) badge.Texture = texture;
+                    if (badge.Visible != (texture is not null)) badge.Visible = texture is not null;
+                }
+                if (rotate || texture is not null) _decorated.Add(visual);
+                else _decorated.Remove(visual);
             }
         }
 
@@ -232,7 +245,7 @@ internal static partial class ScrySelection
             RefreshHighlights();
             if (LowerGrid is { } lower)
             {
-                ScryLayout.InsetScrollbar(Grid);
+                ScryLayout.PositionSeam(Grid, lower, Order.Count);
                 _upperFade.Refresh(Grid);
                 _lowerFade.Refresh(lower);
             }
