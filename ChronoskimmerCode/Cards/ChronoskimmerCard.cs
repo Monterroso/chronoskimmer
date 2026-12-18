@@ -124,7 +124,7 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
             .Append(Owner.Creature).Distinct().ToArray();
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
         {
-            await DelayedDamagePower.Resolve(context, creature, consume, ownerOnly ? Owner : null);
+            await DelayedDamagePower.Resolve(context, creature, consume, ownerOnly ? Owner : null, restoreArea: false);
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
                 await borrowed.Resolve(consume);
         }

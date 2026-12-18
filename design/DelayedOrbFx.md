@@ -18,3 +18,5 @@ Orb jump acceleration defaults to 100% (9000). The area height setting places ar
 Playtest 17.1 gives the cluster an independent rotation phase. When steering returns after a throw, it blends the cluster rotation and axis back in. Area jumps brake at half the upward acceleration, and firework sparks are half the origin orb diameter. The Firework volume slider scales the firework sounds independently of the other orb settings.
 
 In multiplayer, each client shows an impact burst when combat reaches the corresponding hit. Each player can choose their own orb settings, and the damage timing stays independent of local animation. Single-player strikes retain their timed flight.
+
+Area orbs pulse quickly outward and contract more slowly, and the viewport limits their right edge. The orbit angle deviation defaults to 10%. A replaying orb returns from the impact point with an upward bounce. Area returns start at the explosion.

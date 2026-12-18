@@ -103,8 +103,6 @@ internal static partial class ScrySelection
         private bool _crossedSlot;
         private static readonly AccessTools.FieldRef<NCardGrid, List<CardModel>> Selected =
             AccessTools.FieldRefAccess<NCardGrid, List<CardModel>>("_highlightedCards");
-        private static readonly Texture2D TopBadge = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/top.png");
-        private static readonly Texture2D BottomBadge = GD.Load<Texture2D>("res://Chronoskimmer/images/scry/bottom.png");
         private CardModel? _pressed;
         private Vector2 _pressPosition;
         private Vector2 _grabOffset;
@@ -141,7 +139,7 @@ internal static partial class ScrySelection
             {
                 if (!GodotObject.IsInstanceValid(card)) continue;
                 card.RotationDegrees = 0;
-                if (card.GetNodeOrNull<TextureRect>("ChronoskimmerEdge") is { } badge) badge.Hide();
+                DeckEdgeBadge.Set(card, null);
             }
             _decorated.Clear();
         }
@@ -152,33 +150,15 @@ internal static partial class ScrySelection
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
-                var texture = HighlightEdges ? card == Order[0] ? TopBadge : card == Order[^1] ? BottomBadge : null : null;
+                bool? bottom = HighlightEdges && Order.Count > 0
+                    ? card == Order[0] ? false : card == Order[^1] ? true : null : null;
                 bool rotate = selected.Contains(card);
-                if (!rotate && texture is null && !_decorated.Contains(visual)) continue;
+                if (!rotate && !bottom.HasValue && !_decorated.Contains(visual)) continue;
                 if (rotate) visual.PivotOffset = visual.Size / 2;
                 float rotation = rotate ? 5 : 0;
                 if (visual.RotationDegrees != rotation) visual.RotationDegrees = rotation;
-                var badge = visual.GetNodeOrNull<TextureRect>("ChronoskimmerEdge");
-                if (badge is null && texture is not null)
-                {
-                    badge = new TextureRect
-                    {
-                        Name = "ChronoskimmerEdge", MouseFilter = Control.MouseFilterEnum.Ignore,
-                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ZIndex = 3
-                    };
-                    visual.AddChild(badge);
-                    badge.SetAnchorAndOffset(Side.Left, 1, -68);
-                    badge.SetAnchorAndOffset(Side.Right, 1, -4);
-                    badge.SetAnchorAndOffset(Side.Top, 0, 4);
-                    badge.SetAnchorAndOffset(Side.Bottom, 0, 68);
-                }
-                if (badge is not null)
-                {
-                    if (badge.Texture != texture) badge.Texture = texture;
-                    if (badge.Visible != (texture is not null)) badge.Visible = texture is not null;
-                }
-                if (rotate || texture is not null) _decorated.Add(visual);
+                DeckEdgeBadge.Set(visual, bottom);
+                if (rotate || bottom.HasValue) _decorated.Add(visual);
                 else _decorated.Remove(visual);
             }
         }
