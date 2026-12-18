@@ -22,11 +22,13 @@ internal static class DeckEdgeBadge
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ZIndex = 3
             };
             frame.AddChild(badge);
-            badge.SetAnchorAndOffset(Side.Left, 1, -74);
-            badge.SetAnchorAndOffset(Side.Right, 1, -8);
-            badge.SetAnchorAndOffset(Side.Top, 0, 10);
-            badge.SetAnchorAndOffset(Side.Bottom, 0, 76);
         }
+        float x = 0.01f * ChronoskimmerConfig.ScryIconHorizontalOffset;
+        float y = 0.01f * ChronoskimmerConfig.ScryIconVerticalOffset;
+        badge.SetAnchorAndOffset(Side.Left, 1 + x, -74);
+        badge.SetAnchorAndOffset(Side.Right, 1 + x, -8);
+        badge.SetAnchorAndOffset(Side.Top, y, 10);
+        badge.SetAnchorAndOffset(Side.Bottom, y, 76);
         badge.Visible = bottom.HasValue;
         if (bottom.HasValue) badge.Texture = bottom.Value ? Bottom : Top;
     }

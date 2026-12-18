@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
@@ -72,7 +73,7 @@ internal static class DelayedBlock
             : CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
 
     private static Task Repeat(PlayerChoiceContext context, Creature target, int amount)
-        => Enqueue(context, target, amount * target.GetPowerAmount<TimeLoopPower>() / 100, source: null);
+        => Enqueue(context, target, DelayedForecast.ReplayDamage(amount, target.GetPowerAmount<TimeLoopPower>(), immediate: false), source: null);
 
     [HarmonyPatch(typeof(BlockNextTurnPower), nameof(BlockNextTurnPower.AfterBlockCleared))]
     private static class RepeatNativeBlock

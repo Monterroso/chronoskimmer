@@ -41,7 +41,9 @@ public sealed class OnATimerPower : ChronoskimmerBuff
 
     private void UpdatePulse()
     {
-        bool shouldPulse = _drawPile is { } pile && pile.Cards.Count <= 6 && pile.Cards.Any(card => card is OnATimer);
+        bool shouldPulse = _drawPile is { } pile && Owner.Player is { } player && Owner.CombatState is { } combat
+            && pile.Cards.Any(card => card is OnATimer)
+            && pile.Cards.Count == (int)Hook.ModifyHandDraw(combat, player, CombatManager.baseHandDrawCount, out _);
         if (shouldPulse == _pulsing) return;
         _pulsing = shouldPulse;
         if (_pulsing) StartPulsing();
@@ -50,6 +52,13 @@ public sealed class OnATimerPower : ChronoskimmerBuff
 
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player.Creature == Owner ? count + Amount : count;
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+    {
+        if (power.Owner == Owner) UpdatePulse();
+        return Task.CompletedTask;
+    }
 }
 
 [CustomID("CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER")]

@@ -37,7 +37,7 @@ internal sealed partial class DelayedOrbFx
         if (!IsVisibleInTree()) return;
         _fireworkLayer ??= CreateFireworkLayer();
         var firework = new Firework { HasTwinkled = !fullBurst };
-        Color accent = orb.Entry.IsAttack ? Attack : Ability;
+        Color accent = orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability;
         float radius = Radius(orb, origin.Z) * 0.5f;
         int damage = orb.Entry.Total;
         for (int i = 0, count = fullBurst ? SparkCount(damage) : 4; i < count; i++)

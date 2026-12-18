@@ -29,6 +29,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 internal static class CombatReadouts
 {
     private static readonly Color DamageColor = new("00ffc6");
+    private static readonly Color AreaColor = new("ff8000");
     private static readonly Func<NTargetManager, Node?> GetHoveredTarget =
         AccessTools.MethodDelegate<Func<NTargetManager, Node?>>(AccessTools.PropertyGetter(typeof(NTargetManager), "HoveredNode"));
 
@@ -70,6 +71,13 @@ internal static class CombatReadouts
             areaText.AddThemeColorOverride("font_outline_color", Colors.Black);
             area.AddChild(areaText);
             layer.AddChild(area);
+            var sharedHp = new ProgressBar { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+                ShowPercentage = false, Size = new Vector2(255, 24) };
+            var sharedHpText = LabelOf("", Colors.White);
+            sharedHpText.HorizontalAlignment = HorizontalAlignment.Center;
+            sharedHp.AddChild(sharedHpText);
+            sharedHpText.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            layer.AddChild(sharedHp);
             area.MouseEntered += () =>
             {
                 var tips = DelayedDamagePower.AreaEntries(combat).Select(EntryTip).ToArray();
@@ -98,6 +106,15 @@ internal static class CombatReadouts
                     return;
                 }
                 layer.Show();
+                var health = QuantumEntanglementPower.Status(combat);
+                sharedHp.Visible = health.HasValue;
+                if (health is { } pool)
+                {
+                    sharedHp.Position = new Vector2((layer.GetViewportRect().Size.X - sharedHp.Size.X) / 2, 80);
+                    sharedHp.MaxValue = pool.Maximum;
+                    sharedHp.Value = pool.Current;
+                    sharedHpText.Text = $"{pool.Current} / {pool.Maximum}";
+                }
                 var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
                 foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {
@@ -158,7 +175,7 @@ internal static class CombatReadouts
                 area.Visible = areaEntries.Count > 0;
                 if (area.Visible)
                 {
-                    string text = $"[color=#00ffc6]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
+                    string text = $"[color=#ff8000]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
                     if (areaText.Text != text) areaText.Text = text;
                     areaPhase = FloatReadout(area, AreaAnchor(ui.GetViewportRect().Size),
                         mouse, areaPhase, targeting);
@@ -169,7 +186,7 @@ internal static class CombatReadouts
 
             string AreaNumber(DelayedAttack entry)
             {
-                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "#00ffc6";
+                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "#ff8000";
                 string owner = attribution.GetValueOrDefault(entry.Owner) ?? "";
                 // RichTextLabel treats an opening bracket as markup.
                 owner = owner.Replace("[", "[lb]", StringComparison.Ordinal);
@@ -302,12 +319,12 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), DamageColor);
+                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), entry.IsArea ? AreaColor : DamageColor);
                 damageNumber.SetMeta("shape_reality_damage", true);
                 row.AddChild(damageNumber);
                 if (group.Count > 1)
                 {
-                    var hitNumber = LabelOf($"×{group.Count}", DamageColor);
+                    var hitNumber = LabelOf($"×{group.Count}", entry.IsArea ? AreaColor : DamageColor);
                     hitNumber.SetMeta("shape_reality_count", true);
                     row.AddChild(hitNumber);
                 }

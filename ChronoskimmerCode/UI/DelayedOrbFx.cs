@@ -31,6 +31,8 @@ internal sealed partial class DelayedOrbFx : Control
         internal bool Borrowed;
         internal float StartDelay;
         internal float AreaLiftAcceleration;
+        internal float LaunchDelay;
+        internal bool PlayLaunchSound;
         internal bool FireworkOnImpact;
         internal Vector3 PlacedCenter;
         internal float HelixPhase;
@@ -79,6 +81,7 @@ internal sealed partial class DelayedOrbFx : Control
 
     private static readonly Color Attack = new("ff0000");
     private static readonly Color Ability = new("d8d800");
+    private static readonly Color AreaColor = new("ff8000");
     private static readonly ConditionalWeakTable<NCombatUi, DelayedOrbFx> Layers = new();
     private readonly List<Orb> _orbs = [];
     private readonly List<(Creature? Target, DelayedAttack Entry, Creature? BorrowedFrom)> _waiting = [];
@@ -265,7 +268,14 @@ internal sealed partial class DelayedOrbFx : Control
             : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly)
+    internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay)
+    {
+        if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
+            || entry.AreaGroup is not { } area || Layer(create: false) is not { } layer) return;
+        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay);
+    }
+
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
             return existing.Callbacks.GetValueOrDefault(target);
@@ -299,7 +309,9 @@ internal sealed partial class DelayedOrbFx : Control
             parent.Target = target;
             parent.Entry = entry;
             parent.FireworkOnImpact = true;
-            if (ChronoskimmerConfig.OrbJumpAcceleration > 0) PlayFireworkSound("launch");
+            parent.StartDelay = launchDelay;
+            parent.LaunchDelay = launchDelay;
+            parent.PlayLaunchSound = ChronoskimmerConfig.OrbJumpAcceleration > 0;
             return callbacks[target] = StartStrike(parent, branch.Center, wait);
         }
 
@@ -308,16 +320,17 @@ internal sealed partial class DelayedOrbFx : Control
         if (_dragged == parent) _dragged = null;
         float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale;
         float delay = lift > 0 ? AreaJumpTime : 0;
-        if (delay > 0) PlayFireworkSound("launch");
         parent.Phase = Motion.AreaLift;
         parent.StartDelay = delay;
+        parent.LaunchDelay = launchDelay;
+        parent.PlayLaunchSound = delay > 0;
         parent.AreaLiftAcceleration = lift;
         var apex = parent.Position + new Vector3(0, AreaLiftOffset(delay, lift), 0);
         _areaStrikes.Add(area, new(callbacks, apex));
         foreach (var (enemy, branch) in branches)
         {
             var child = Create(branch.Entry, enemy, apex);
-            child.StartDelay = delay;
+            child.StartDelay = launchDelay + delay;
             _orbs.Add(child);
             callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
         }
@@ -554,6 +567,11 @@ internal sealed partial class DelayedOrbFx : Control
         {
             var orb = _orbs[i];
             orb.Age += dt;
+            if (orb.PlayLaunchSound && orb.StrikeElapsed + dt >= orb.LaunchDelay)
+            {
+                orb.PlayLaunchSound = false;
+                PlayFireworkSound("launch");
+            }
             if (orb.Phase == Motion.Strike)
             {
                 if (AdvanceStrike(orb, dt))
@@ -566,16 +584,18 @@ internal sealed partial class DelayedOrbFx : Control
             }
             else if (orb.Phase == Motion.AreaLift)
             {
-                float previous = AreaLiftOffset(orb.StrikeElapsed, orb.AreaLiftAcceleration);
+                float previous = AreaLiftOffset(Math.Max(0, orb.StrikeElapsed - orb.LaunchDelay), orb.AreaLiftAcceleration);
                 orb.StrikeElapsed += dt;
-                if (orb.StrikeElapsed >= orb.StartDelay)
+                if (orb.StrikeElapsed < orb.LaunchDelay) continue;
+                float liftTime = orb.StrikeElapsed - orb.LaunchDelay;
+                if (liftTime >= orb.StartDelay)
                 {
                     var apex = orb.Position + new Vector3(0, AreaLiftOffset(orb.StartDelay, orb.AreaLiftAcceleration) - previous, 0);
                     BurstFirework(orb, apex);
                     _orbs.RemoveAt(i);
                     continue;
                 }
-                float deltaY = AreaLiftOffset(orb.StrikeElapsed, orb.AreaLiftAcceleration) - previous;
+                float deltaY = AreaLiftOffset(liftTime, orb.AreaLiftAcceleration) - previous;
                 orb.Position += new Vector3(0, deltaY, 0);
                 orb.Velocity = new Vector3(0, deltaY / dt, 0);
                 PlaceMotes(orb, dt);
@@ -985,7 +1005,7 @@ internal sealed partial class DelayedOrbFx : Control
         material.SetShaderParameter("head_stretch", stretch);
         material.SetShaderParameter("head_core_fraction",
             orb.Target is null && orb.Entry.IsArea ? AreaCoreRadius(orb.Age) : 0.5f);
-        material.SetShaderParameter("accent_color", orb.Entry.IsAttack ? Attack : Ability);
+        material.SetShaderParameter("accent_color", orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability);
         material.SetShaderParameter("solid_attack", orb.Borrowed);
         material.SetShaderParameter("trail_opacity", opacity);
         view.SetBounds(bounds.Grow(2));

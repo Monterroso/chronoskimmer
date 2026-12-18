@@ -1,4 +1,9 @@
 {
+  "CHRONOSKIMMER-SCRY.title": "Scry",
+  "CHRONOSKIMMER-SCRY_ICON_HORIZONTAL_OFFSET.title": "Scry icon horizontal offset",
+  "CHRONOSKIMMER-SCRY_ICON_HORIZONTAL_OFFSET.hover.desc": "Offset Top and Bottom badges by a percentage of the card frame width.",
+  "CHRONOSKIMMER-SCRY_ICON_VERTICAL_OFFSET.title": "Scry icon vertical offset",
+  "CHRONOSKIMMER-SCRY_ICON_VERTICAL_OFFSET.hover.desc": "Offset Top and Bottom badges by a percentage of the card frame height.",
   "CHRONOSKIMMER-BASIC.title": "Basic",
   "CHRONOSKIMMER-DELAYED_DAMAGE_VFX.title": "Delayed Damage VFX",
   "CHRONOSKIMMER-TRACE_DEFERRED_DAMAGE.title": "Log deferred player damage",
