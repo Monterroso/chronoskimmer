@@ -25,10 +25,15 @@ internal static class DeckEdgeBadge
         }
         float x = 0.01f * ChronoskimmerConfig.ScryIconHorizontalOffset;
         float y = 0.01f * ChronoskimmerConfig.ScryIconVerticalOffset;
-        badge.SetAnchorAndOffset(Side.Left, 1 + x, -74);
-        badge.SetAnchorAndOffset(Side.Right, 1 + x, -8);
-        badge.SetAnchorAndOffset(Side.Top, y, 10);
-        badge.SetAnchorAndOffset(Side.Bottom, y, 76);
+        // Move both anchors together so Godot never clamps the near edge against the old far edge.
+        badge.SetAnchor(Side.Right, 1 + x, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Left, 1 + x, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Bottom, y, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Top, y, keepOffset: false, pushOppositeAnchor: true);
+        badge.OffsetLeft = -74;
+        badge.OffsetRight = -8;
+        badge.OffsetTop = 48;
+        badge.OffsetBottom = 114;
         badge.Visible = bottom.HasValue;
         if (bottom.HasValue) badge.Texture = bottom.Value ? Bottom : Top;
     }

@@ -472,7 +472,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         ActiveArea.Value = entries;
         try
         {
-            if (first.IsAttack && first.Source is { } source)
+            bool useDirectAttackDamage = first.IsAttack && DelayedAttackCompatibility.UseDirectDamage(first.Owner.RunState.Players.Count > 1);
+            if (first.IsAttack && first.Source is { } source && !useDirectAttackDamage)
             {
                 var attack = DamageCmd.Attack(first.DamagePerHit).FromCardCompatibility(source, first.Play)
                     .TargetingAllOpponents(combat).WithHitCount(count).WithNoAttackerAnim().WithWaitBeforeHit(0, 0)
@@ -490,6 +491,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             {
                 for (int hit = 0; hit < count; hit++)
                 {
+                    if (first.Dealer.IsDead) break;
                     var targets = entries.Where(pair => pair.Key.IsHittable && pair.Value.Hits > hit)
                         .Select(pair => pair.Key).ToArray();
                     if (targets.Length == 0) break;
@@ -497,6 +499,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                     results.AddRange(await CreatureCmd.Damage(context, targets, first.DamagePerHit, first.Props,
                         first.Dealer, first.Source, first.Play));
                 }
+                if (useDirectAttackDamage && results.Count > 0)
+                    CombatManager.Instance.History.CreatureAttacked(combat, first.Dealer, results);
             }
         }
         finally { ActiveArea.Value = previous; }
@@ -568,28 +572,33 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         var results = new List<DamageResult>();
         try
         {
+            var combat = target.CombatState;
             decimal amount = entry.DamagePerHit + entry.VigorousBonus + entry.VigorBonus;
-            if (entry.IsAttack && entry.Source is { } source)
+            bool useDirectAttackDamage = entry.IsAttack && DelayedAttackCompatibility.UseDirectDamage(entry.Owner.RunState.Players.Count > 1);
+            bool canTriggerFatal = entry.IsAttack && entry.Source is Chronology && Chronology.CanTriggerFatal(target);
+            if (entry.IsAttack && entry.Source is { } source && !useDirectAttackDamage)
             {
                 var attack = DamageCmd.Attack(amount).FromCardCompatibility(source, entry.Play)
                     .Targeting(target).WithHitCount(entry.Hits).WithNoAttackerAnim().WithWaitBeforeHit(0, 0);
                 if (beforeHit is not null) attack.BeforeDamage(beforeHit);
-                bool canTriggerFatal = entry.Source is Chronology && Chronology.CanTriggerFatal(target);
                 await attack.Execute(context);
                 results.AddRange(attack.Results.SelectMany(hits => hits));
-                if (canTriggerFatal && entry.Source is Chronology research && results.Any(hit => hit.WasTargetKilled))
-                    research.Improve();
             }
             else
             {
                 for (int i = 0; i < entry.Hits && target.IsHittable; i++)
                 {
                     if (beforeHit is not null) await beforeHit();
-                    if (!target.IsHittable) break;
+                    if (!target.IsHittable || entry.Dealer.IsDead) break;
                     results.AddRange(await CreatureCmd.Damage(context, target, amount, entry.Props,
                         entry.Dealer, entry.Source, entry.Play));
                 }
+                if (useDirectAttackDamage && results.Count > 0 && combat is not null)
+                    CombatManager.Instance.History.CreatureAttacked(combat, entry.Dealer, results);
             }
+
+            if (canTriggerFatal && entry.Source is Chronology research && results.Any(hit => hit.WasTargetKilled))
+                research.Improve();
         }
         finally { Active.Value = previous; }
         return results.Any(hit => hit.UnblockedDamage > 0);
