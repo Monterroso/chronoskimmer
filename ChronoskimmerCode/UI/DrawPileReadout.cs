@@ -83,6 +83,7 @@ internal static class DrawPileReadout
             if (card is null || CombatCardPreview.Create(card) is not { } visual) return null;
             var edge = NHandCardHolder.Create(visual, hand);
             preview.AddChild(edge);
+            if (relic is Aeondust) DeckEdgeBadge.Set(visual, isBottom);
             DrawPileCardPlay.Attach(hand, edge, preview, relic, isBottom);
             return edge;
         }

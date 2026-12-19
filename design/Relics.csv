@@ -1,9 +1,9 @@
-Sands of Time,Starter,"You can always see the top card of your deck. Once per combat, you may play it."
-Aeondust,Ancient,"You can always see the top and bottom cards of your deck. Twice per combat, you may play one of them. Scrying affects both cards in addition to the Scry value."
-Mercury Knuckles,Common,"The first time you would apply Delayed damage in combat, double the amount applied."
-Clockwork Gears,Uncommon,"The first time you draw an unplayable card each combat, draw 2 cards."
-Temporite,Uncommon,"Once per combat, if you would take damage and have Delayed block, it is consumed to mitigate incoming damage for the rest of the turn."
-Runic Sphere,Rare,"The first time each turn you have a full hand, gain 1 energy."
-Treasure Map,Rare,"The first time you Discover each combat, you may choose any number of options."
-Moondial,Rare,"Every 2 times you shuffle your draw pile, choose 1 card to discard from your draw pile for each act traveled."
-Snail Shell,Shop,"Every 12 cards played, gain 2 Strength and shuffle 2 Slimed into your deck."
+Sands of Time,Starter,"You can always see the top card of your deck. Once per combat, you may play it.",
+Aeondust,Ancient,"You can always see the top and bottom cards of your deck. Twice per combat, you may play one of them. Scrying affects both cards in addition to the Scry value.",Should show Top and Bottom icons at the top right corner of the respective cards.
+Mercury Knuckles,Common,"The first time you would apply Delayed damage in combat, double the amount applied.",
+Clockwork Gears,Uncommon,"The first time you draw an unplayable card each combat, draw 2 cards.",
+Temporite,Uncommon,"Once per combat, if you would take damage, Delayed block is consumed to mitigate incoming damage for the rest of the turn.","Should only consume as much as needed, basically treating Delayed block as current block while leaving the excess for next turn."
+Runic Sphere,Rare,"The first time each turn you have a full hand, gain 1 energy.",
+Treasure Map,Rare,"The first time you Discover each combat, you may choose any number of options.",
+Moondial,Rare,"Every 2 times you shuffle your draw pile, choose 1 card to discard from your draw pile for each act traveled.",
+Snail Shell,Shop,"Every 12 cards played, gain 2 Strength and add 2 Slimed into your draw pile.",

@@ -8,6 +8,7 @@ uniform vec2 head_center;
 uniform vec2 head_axis = vec2(1.0, 0.0);
 uniform float head_radius = 1.0;
 uniform float head_stretch = 1.0;
+uniform float head_core_fraction = 0.5;
 uniform vec4 accent_color : source_color = vec4(1.0, 0.0, 0.0, 1.0);
 uniform float trail_opacity = 1.0;
 uniform bool solid_attack = false;
@@ -46,7 +47,7 @@ void fragment() {
     if (trail_opacity == 0.0) boundary = head;
     float outline_width = clamp(head_radius * 0.09, 1.0, 4.0);
     float outline = smoothstep(-outline_width - aa, -outline_width + aa, boundary);
-    float head_accent = 1.0 - smoothstep(-aa, aa, head + head_radius * 0.5);
+    float head_accent = 1.0 - smoothstep(-aa, aa, head + head_radius * (1.0 - head_core_fraction));
     float tail_accent = (1.0 - smoothstep(-aa, aa, ribbon_inside)) * trail_opacity;
     // Merge both accent masks without selecting a foreground surface at the join.
     float accent = max(head_accent, tail_accent);

@@ -21,6 +21,7 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Relics;
+using MegaCrit.Sts2.Core.Models.Cards;
 
 using MegaCrit.Sts2.Core.Saves.Runs;
 
@@ -309,9 +310,9 @@ public sealed class SnailShell : ChronoskimmerRelic
         Flash();
         await PowerCmd.Apply<StrengthPower>(context, Owner.Creature, 2, Owner.Creature, null);
         if (!CombatManager.Instance.IsInProgress) return;
-        for (int i = 0; i < 2; i++)
-            await CardPileCmd.AddGeneratedCardToCombat(combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
-                PileType.Draw, creator: Owner, position: CardPilePosition.Random);
+        var cards = new[] { combat.CreateCard<Slimed>(Owner), combat.CreateCard<Slimed>(Owner) };
+        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardsToCombat(cards,
+            PileType.Draw, Owner, CardPilePosition.Random));
     }
 }
 

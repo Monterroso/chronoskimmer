@@ -12,7 +12,7 @@
   "CHRONOSKIMMER-CLOCKWORK_GEARS.description": "The first time you draw an unplayable card each combat, draw 2 cards.",
   "CHRONOSKIMMER-CLOCKWORK_GEARS.flavor": "",
   "CHRONOSKIMMER-TEMPORITE.title": "Temporite",
-  "CHRONOSKIMMER-TEMPORITE.description": "Once per combat, if you would take damage and have [gold]Delayed Block[/gold], consume it to block damage for the rest of the turn.",
+  "CHRONOSKIMMER-TEMPORITE.description": "Once per combat, if you would take damage and have [gold]Delayed Block[/gold], use as much as needed to block damage for the rest of the turn.",
   "CHRONOSKIMMER-TEMPORITE.flavor": "",
   "CHRONOSKIMMER-RUNIC_SPHERE.title": "Runic Sphere",
   "CHRONOSKIMMER-RUNIC_SPHERE.description": "The first time each turn you have a full hand, gain 1 {energyPrefix:energyIcons(1)}.",
@@ -24,6 +24,6 @@
   "CHRONOSKIMMER-MOONDIAL.description": "Every 2 shuffles of your draw pile, choose 1 card to discard from it for each act traveled.",
   "CHRONOSKIMMER-MOONDIAL.flavor": "",
   "CHRONOSKIMMER-SNAIL_SHELL.title": "Snail Shell",
-  "CHRONOSKIMMER-SNAIL_SHELL.description": "Every 12 cards played, gain 2 [gold]Strength[/gold] and shuffle 2 [gold]Slimed[/gold] into your draw pile.",
+  "CHRONOSKIMMER-SNAIL_SHELL.description": "Every 12 cards played, gain 2 [gold]Strength[/gold] and add 2 [gold]Slimed[/gold] into your draw pile.",
   "CHRONOSKIMMER-SNAIL_SHELL.flavor": ""
 }

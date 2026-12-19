@@ -201,12 +201,12 @@ public sealed class Realization() : ChronoskimmerCard(1, CardType.Skill, CardRar
 public sealed class ChaptersEnd() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 19)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Attack(context, play, Scale(14, 18));
+        await Attack(context, play, Value(1));
     }
 }
 

@@ -52,6 +52,8 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 
     internal Task Settle(int amount)
     {
+        bool trace = ChronoskimmerConfig.TraceDeferredDamage;
+        int before = trace ? PendingDamage : 0;
         while (amount > 0 && _debts.Count > 0)
         {
             var debt = _debts[0];
@@ -65,6 +67,8 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
                 DelayedOrbFx.Replace(visual, debt.Visual);
             }
         }
+        if (trace)
+            MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} block_paid={before - PendingDamage} debt_after={PendingDamage}");
         return Task.CompletedTask;
     }
 
@@ -92,8 +96,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
                 if (debt.Visual is { } visual) DelayedOrbFx.BeginStrike(Owner, visual, waitForImpact: false);
             _debts.RemoveRange(0, due.Length);
         }
-        if (ChronoskimmerConfig.TraceDeferredDamage)
-            MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
+        MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
         await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
         await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
     }
@@ -169,12 +172,22 @@ internal static class DeferHpLoss
             int before = borrowed?.PendingDamage ?? 0;
             bool deferred = borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
                 result.Props.HasFlag(ValueProp.Move)) == true;
-            if (ChronoskimmerConfig.TraceDeferredDamage && target.IsPlayer)
+            if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
                 MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
-            if (!deferred) continue;
-            SetUnblocked(result, 0);
-            SetOverkill(result, 0);
-            SetKilled(result, false);
+            if (deferred)
+            {
+                SetUnblocked(result, 0);
+                SetOverkill(result, 0);
+                SetKilled(result, false);
+            }
+            else if (target.GetPower<QuantumEntanglementPower>() is { } entanglement)
+            {
+                int local = entanglement.ProtectFromLethalHit(result, damage);
+                if (local == damage) continue;
+                SetUnblocked(result, Math.Min(local, target.CurrentHp));
+                SetOverkill(result, Math.Max(0, local - target.CurrentHp));
+                SetKilled(result, local >= target.CurrentHp);
+            }
         }
     }
 }
