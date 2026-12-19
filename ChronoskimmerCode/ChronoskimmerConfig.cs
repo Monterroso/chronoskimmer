@@ -56,8 +56,8 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(50, 100, 1, Format = "{0:0}%")]
     public static float ClusterSpeedInfluence { get; set; } = 80f;
 
-    [ConfigSlider(0, 45, 1)]
-    public static float OrbitTilt { get; set; } = 15f;
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float OrbitTiltPercent { get; set; } = 10f;
 
     [ConfigIgnore]
     public static float OrbJumpAcceleration => 90f * OrbJumpAccelerationPercent;

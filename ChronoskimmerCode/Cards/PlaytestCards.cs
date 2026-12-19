@@ -13,6 +13,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-TEMPORAL_WAVE")]
 public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
     protected override int BlockDisplayValue => 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int DamageDisplayValue => 1;

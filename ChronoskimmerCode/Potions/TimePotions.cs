@@ -32,27 +32,33 @@ public sealed class BottledIdeas : ChronoskimmerPotion
 {
     public override PotionRarity Rarity => PotionRarity.Uncommon;
     public override PotionUsage Usage => PotionUsage.CombatOnly;
-    public override TargetType TargetType => TargetType.Self;
+    public override TargetType TargetType => TargetType.AnyPlayer;
 
     protected override async Task OnUse(PlayerChoiceContext context, Creature? target)
     {
+        AssertValidForTargetedPotion(target);
+        if (target.Player is not { } player) return;
         for (int i = 0; i < 2; i++)
-            await DiscoverySelection.Run(context, Owner, _ => true, int.MaxValue);
+            await DiscoverySelection.Run(context, player, _ => true, int.MaxValue);
     }
 }
 
 [CustomID("CHRONOSKIMMER-LIQUID_LUCK")]
 public sealed class LiquidLuck : ChronoskimmerPotion
 {
+    public override string? CustomPackedImagePath => "res://Chronoskimmer/images/potions/vision_extract.png";
+    public override string? CustomPackedOutlinePath => "res://Chronoskimmer/images/potions/outline/vision_extract.png";
     public override PotionRarity Rarity => PotionRarity.Rare;
     public override PotionUsage Usage => PotionUsage.CombatOnly;
-    public override TargetType TargetType => TargetType.Self;
+    public override TargetType TargetType => TargetType.AnyPlayer;
 
     protected override async Task OnUse(PlayerChoiceContext context, Creature? target)
     {
-        var discarded = (await OrderedScry.Execute(context, Owner, 7))
+        AssertValidForTargetedPotion(target);
+        if (target.Player is not { } player) return;
+        var discarded = (await OrderedScry.Execute(context, player, 7))
             .Where(card => card.Pile?.Type == PileType.Discard && !card.Keywords.Contains(CardKeyword.Unplayable)).ToArray();
         if (discarded.Length > 0)
-            await CardCmd.AutoPlay(context, Owner.RunState.Rng.CombatCardSelection.NextItem(discarded)!, null);
+            await CardCmd.AutoPlay(context, player.RunState.Rng.CombatCardSelection.NextItem(discarded)!, null);
     }
 }

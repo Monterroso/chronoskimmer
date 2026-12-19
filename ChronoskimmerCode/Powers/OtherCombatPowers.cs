@@ -97,6 +97,9 @@ public sealed class EchoingDamagePower : ChronoskimmerPower
 [CustomID("CHRONOSKIMMER-CHAOS_FORM_POWER")]
 public sealed class ChaosFormPower : ChronoskimmerBuff
 {
+    private int _discoveryStacks;
+    internal void AddDiscoveryStack() => _discoveryStacks++;
+
     public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
     {
         if (player.Creature != Owner) return;
@@ -105,7 +108,8 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
         for (int i = 0; i < Amount; i++)
         {
             await OrbCmd.Channel(context, OrbModel.GetRandomOrb(player.RunState.Rng.CombatOrbGeneration).ToMutable(), player);
-            await Mechanics.DiscoverySelection.Run(context, player, card => card is not ChaosForm, 0, randomOnly: true, anyColor: true);
+            await Mechanics.DiscoverySelection.Run(context, player, card => card is not ChaosForm, 0,
+                randomOnly: i >= _discoveryStacks, anyColor: true);
         }
     }
 }

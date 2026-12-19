@@ -1,9 +1,9 @@
 {
   "CHRONOSKIMMER-DELAYED_POTION.title": "Delayed Potion",
-  "CHRONOSKIMMER-DELAYED_POTION.description": "Apply {Block} [gold]Delayed Block[/gold]. Deal {Damage} [gold]Delayed damage[/gold] to all enemies.",
+  "CHRONOSKIMMER-DELAYED_POTION.description": "Gain {Block} [gold]Delayed Block[/gold]. Deal {Damage} [gold]Delayed damage[/gold] to all enemies.",
   "CHRONOSKIMMER-BOTTLED_IDEAS.title": "Bottled Ideas",
   "CHRONOSKIMMER-BOTTLED_IDEAS.description": "[gold]Discover[/gold] twice. Chosen cards cost 0 until played.",
-  "CHRONOSKIMMER-LIQUID_LUCK.title": "Liquid Luck",
+  "CHRONOSKIMMER-LIQUID_LUCK.title": "Vision Extract",
   "CHRONOSKIMMER-LIQUID_LUCK.description": "[gold]Scry[/gold] 7. Randomly play one of the discarded cards for free.",
   "CHRONOSKIMMER-TEMPORAL_FLEX.title": "Temporal Flex",
   "CHRONOSKIMMER-TEMPORAL_FLEX.description": "Gain {StrengthPower} [gold]Strength[/gold] until the start of your next turn."
