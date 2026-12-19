@@ -37,7 +37,10 @@ public sealed class InstantGratificationPower : ChronoskimmerBuff
             : Task.CompletedTask;
 }
 [CustomID("CHRONOSKIMMER-TIME_LOOP_POWER")]
-public sealed class TimeLoopPower : ChronoskimmerBuff;
+public sealed class TimeLoopPower : ChronoskimmerBuff
+{
+    internal int CappedAmount => Math.Min(99, Amount);
+}
 
 [CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER")]
 public sealed class MomentaryInsightPower : ChronoskimmerBuff, IAfterScryed

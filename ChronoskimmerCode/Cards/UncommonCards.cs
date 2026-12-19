@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
@@ -339,7 +340,8 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
         if (alive && !target.IsAlive)
         {
             await PlayerCmd.GainEnergy(Value(2), Owner);
-            await Discover(context, _ => true);
+            if (!CombatManager.Instance.IsOverOrEnding && CombatState is { } combat && combat.HittableEnemies.Any())
+                await Discover(context, _ => true);
         }
     }
 }

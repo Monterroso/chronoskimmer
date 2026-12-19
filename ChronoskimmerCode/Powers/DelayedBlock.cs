@@ -72,7 +72,7 @@ internal static class DelayedBlock
             : CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
 
     private static Task Repeat(PlayerChoiceContext context, Creature target, int amount)
-        => Enqueue(context, target, amount * target.GetPowerAmount<TimeLoopPower>() / 100, source: null);
+        => Enqueue(context, target, amount * Math.Min(99, target.GetPowerAmount<TimeLoopPower>()) / 100, source: null);
 
     [HarmonyPatch(typeof(BlockNextTurnPower), nameof(BlockNextTurnPower.AfterBlockCleared))]
     private static class RepeatNativeBlock

@@ -79,6 +79,8 @@ internal sealed partial class DelayedOrbFx : Control
 
     private static readonly Color Attack = new("ff0000");
     private static readonly Color Ability = new("d8d800");
+    private static readonly Color AreaDamage = new("ff8000");
+    internal static Color Accent(DelayedAttack entry) => entry.IsArea ? AreaDamage : entry.IsAttack ? Attack : Ability;
     private static readonly ConditionalWeakTable<NCombatUi, DelayedOrbFx> Layers = new();
     private readonly List<Orb> _orbs = [];
     private readonly List<(Creature? Target, DelayedAttack Entry, Creature? BorrowedFrom)> _waiting = [];
@@ -249,14 +251,14 @@ internal sealed partial class DelayedOrbFx : Control
         }
     }
 
-    internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false)
+    internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false, float launchDelay = 0)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
         // Multiplayer impacts follow the local damage callback without waiting on graphics.
         bool followDamage = waitForImpact && RunManager.Instance.NetService.Type.IsMultiplayer();
         if (entry.IsArea && entry.AreaGroup is { } area)
-            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly);
+            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly, launchDelay);
 
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
             && orb.Phase == Motion.Orbit);
@@ -265,7 +267,7 @@ internal sealed partial class DelayedOrbFx : Control
             : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly)
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
             return existing.Callbacks.GetValueOrDefault(target);
@@ -299,7 +301,8 @@ internal sealed partial class DelayedOrbFx : Control
             parent.Target = target;
             parent.Entry = entry;
             parent.FireworkOnImpact = true;
-            if (ChronoskimmerConfig.OrbJumpAcceleration > 0) PlayFireworkSound("launch");
+            parent.StartDelay = launchDelay;
+            if (ChronoskimmerConfig.OrbJumpAcceleration > 0) ScheduleFireworkSound("launch", launchDelay);
             return callbacks[target] = StartStrike(parent, branch.Center, wait);
         }
 
@@ -308,8 +311,9 @@ internal sealed partial class DelayedOrbFx : Control
         if (_dragged == parent) _dragged = null;
         float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale;
         float delay = lift > 0 ? AreaJumpTime : 0;
-        if (delay > 0) PlayFireworkSound("launch");
+        if (delay > 0) ScheduleFireworkSound("launch", launchDelay);
         parent.Phase = Motion.AreaLift;
+        parent.StrikeElapsed = -launchDelay;
         parent.StartDelay = delay;
         parent.AreaLiftAcceleration = lift;
         var apex = parent.Position + new Vector3(0, AreaLiftOffset(delay, lift), 0);
@@ -317,7 +321,7 @@ internal sealed partial class DelayedOrbFx : Control
         foreach (var (enemy, branch) in branches)
         {
             var child = Create(branch.Entry, enemy, apex);
-            child.StartDelay = delay;
+            child.StartDelay = delay + launchDelay;
             _orbs.Add(child);
             callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
         }
@@ -382,6 +386,7 @@ internal sealed partial class DelayedOrbFx : Control
     // The area orb accelerates upwards, then brakes to exactly zero vertical speed.
     private static float AreaLiftOffset(float elapsed, float acceleration)
     {
+        elapsed = Math.Max(0, elapsed);
         float rising = Math.Min(elapsed, AreaRiseTime);
         float braking = Math.Max(0, elapsed - AreaRiseTime);
         return acceleration * (-rising * rising * 0.5f - rising * braking + braking * braking * 0.25f);
@@ -985,7 +990,7 @@ internal sealed partial class DelayedOrbFx : Control
         material.SetShaderParameter("head_stretch", stretch);
         material.SetShaderParameter("head_core_fraction",
             orb.Target is null && orb.Entry.IsArea ? AreaCoreRadius(orb.Age) : 0.5f);
-        material.SetShaderParameter("accent_color", orb.Entry.IsAttack ? Attack : Ability);
+        material.SetShaderParameter("accent_color", Accent(orb.Entry));
         material.SetShaderParameter("solid_attack", orb.Borrowed);
         material.SetShaderParameter("trail_opacity", opacity);
         view.SetBounds(bounds.Grow(2));

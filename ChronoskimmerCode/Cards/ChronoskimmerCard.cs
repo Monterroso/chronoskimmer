@@ -122,9 +122,10 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         if (CombatState is not { } combat) return;
         var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
             .Append(Owner.Creature).Distinct().ToArray();
+        await DelayedDamagePower.ResolveCombat(context, combat, creatures,
+            consume, ownerOnly ? Owner : null, restoreArea: false);
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
         {
-            await DelayedDamagePower.Resolve(context, creature, consume, ownerOnly ? Owner : null, restoreArea: false);
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
                 await borrowed.Resolve(consume);
         }

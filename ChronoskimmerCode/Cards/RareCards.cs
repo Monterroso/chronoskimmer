@@ -81,8 +81,9 @@ public sealed class FutureMesProblem() : ChronoskimmerCard(3, CardType.Power, Ca
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
+        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem played slot={Owner.Creature.CombatId}");
         var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
-        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem played slot={Owner.Creature.CombatId} power_applied={power is not null}");
+        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem applied slot={Owner.Creature.CombatId} power_applied={power is not null}");
     }
 }
 

@@ -1,5 +1,6 @@
 {
   "CHRONOSKIMMER-BASIC.title": "Basic",
+  "CHRONOSKIMMER-SCRY.title": "Scry",
   "CHRONOSKIMMER-DELAYED_DAMAGE_VFX.title": "Delayed Damage VFX",
   "CHRONOSKIMMER-TRACE_DEFERRED_DAMAGE.title": "Log deferred player damage",
   "CHRONOSKIMMER-TRACE_DEFERRED_DAMAGE.hover.desc": "Record player HP loss and Future Me’s Problem debt in godot.log for multiplayer troubleshooting.",
@@ -37,6 +38,14 @@
   "CHRONOSKIMMER-AREA_ORB_HEIGHT_OFFSET.hover.desc": "Move the area orbit above the damage readout. Negative values move it down.",
   "CHRONOSKIMMER-ORB_DEPTH_PERCENT.title": "Orb depth influence",
   "CHRONOSKIMMER-ORB_DEPTH_PERCENT.hover.desc": "Adjust how strongly depth changes orb diameter.",
+  "CHRONOSKIMMER-SCRY_TOP_OFFSET_X.title": "Top icon X offset",
+  "CHRONOSKIMMER-SCRY_TOP_OFFSET_X.hover.desc": "Move the Top marker horizontally as a percentage of the card size.",
+  "CHRONOSKIMMER-SCRY_TOP_OFFSET_Y.title": "Top icon Y offset",
+  "CHRONOSKIMMER-SCRY_TOP_OFFSET_Y.hover.desc": "Move the Top marker vertically as a percentage of the card size.",
+  "CHRONOSKIMMER-SCRY_BOTTOM_OFFSET_X.title": "Bottom icon X offset",
+  "CHRONOSKIMMER-SCRY_BOTTOM_OFFSET_X.hover.desc": "Move the Bottom marker horizontally as a percentage of the card size.",
+  "CHRONOSKIMMER-SCRY_BOTTOM_OFFSET_Y.title": "Bottom icon Y offset",
+  "CHRONOSKIMMER-SCRY_BOTTOM_OFFSET_Y.hover.desc": "Move the Bottom marker vertically as a percentage of the card size.",
   "CHRONOSKIMMER-DRAGGABLE_ORBS.title": "Drag and throw orbs",
   "CHRONOSKIMMER-DRAGGABLE_ORBS.hover.desc": "Use the mouse to drag or throw queued damage orbs."
 }

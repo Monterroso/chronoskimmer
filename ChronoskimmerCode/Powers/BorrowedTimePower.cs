@@ -150,44 +150,53 @@ internal static class RecordDeferredDamageDealer
 [HarmonyPatch(typeof(CreatureCmd), "ApplyDamageResults")]
 internal static class DeferHpLoss
 {
-    private static readonly Action<DamageResult, int> SetUnblocked =
-        AccessTools.MethodDelegate<Action<DamageResult, int>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.UnblockedDamage)));
-    private static readonly Action<DamageResult, int> SetOverkill =
-        AccessTools.MethodDelegate<Action<DamageResult, int>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.OverkillDamage)));
-    private static readonly Action<DamageResult, bool> SetKilled =
-        AccessTools.MethodDelegate<Action<DamageResult, bool>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.WasTargetKilled)));
+            // DamageResult properties are init-only, so use reflection setters directly.
+        private static readonly System.Reflection.PropertyInfo UnblockedProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.UnblockedDamage))!;
+        private static readonly System.Reflection.PropertyInfo OverkillProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.OverkillDamage))!;
+        private static readonly System.Reflection.PropertyInfo KilledProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.WasTargetKilled))!;
 
-    private static void Prefix(ICombatState? combatState, DamageResults results)
-    {
-        if (combatState is null) return;
-        foreach (var result in results.AllResults())
+        private static void SetUnblocked(DamageResult result, int value) => UnblockedProp.SetValue(result, value);
+        private static void SetOverkill(DamageResult result, int value) => OverkillProp.SetValue(result, value);
+        private static void SetKilled(DamageResult result, bool value) => KilledProp.SetValue(result, value);
+
+        private static bool Prefix(ICombatState? combatState, DamageResults results)
         {
-            int damage = result.UnblockedDamage + result.OverkillDamage;
-            if (damage <= 0) continue;
-            var target = result.Receiver;
-            var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
-            int before = borrowed?.PendingDamage ?? 0;
-            bool deferred = borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
-                result.Props.HasFlag(ValueProp.Move)) == true;
-            if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
-                MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
-            if (deferred)
+            if (combatState is null) return true;
+            bool trace = ChronoskimmerConfig.TraceDeferredDamage;
+            if (trace)
             {
-                SetUnblocked(result, 0);
-                SetOverkill(result, 0);
-                SetKilled(result, false);
+                var summary = string.Join(",", results.AllResults().Select(r => (r.Receiver.IsPlayer ? "player" : "other") + ":" + (r.UnblockedDamage + r.OverkillDamage)));
+                MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} ApplyDamageResults patch enter results={summary}");
             }
-            else if (target.GetPower<QuantumEntanglementPower>() is { } entanglement)
+            foreach (var result in results.AllResults())
             {
-                int local = entanglement.ProtectFromLethalHit(result, damage);
-                if (local == damage) continue;
-                SetUnblocked(result, Math.Min(local, target.CurrentHp));
-                SetOverkill(result, Math.Max(0, local - target.CurrentHp));
-                SetKilled(result, local >= target.CurrentHp);
+                int damage = result.UnblockedDamage + result.OverkillDamage;
+                if (damage <= 0) continue;
+                var target = result.Receiver;
+                var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
+                int before = borrowed?.PendingDamage ?? 0;
+                bool deferred = borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
+                    result.Props.HasFlag(ValueProp.Move)) == true;
+                if (target.IsPlayer && (borrowed is not null || trace))
+                    MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+                if (deferred)
+                {
+                    SetUnblocked(result, 0);
+                    SetOverkill(result, 0);
+                    SetKilled(result, false);
+                }
+                else if (target.GetPower<QuantumEntanglementPower>() is { } entanglement)
+                {
+                    int local = entanglement.ProtectFromLethalHit(result, damage);
+                    if (local == damage) continue;
+                    SetUnblocked(result, Math.Min(local, target.CurrentHp));
+                    SetOverkill(result, Math.Max(0, local - target.CurrentHp));
+                    SetKilled(result, local >= target.CurrentHp);
+                }
             }
+            return true;
         }
-    }
 }

@@ -26,6 +26,7 @@ internal sealed partial class DelayedOrbFx
     private static readonly Color FireworkTeal = new("00ffc6");
     private static readonly Dictionary<string, AudioStream> FireworkSounds = new();
     private readonly List<Firework> _fireworks = [];
+    private readonly List<(string Name, float Delay)> _pendingSounds = [];
     private readonly Vector2[] _star = new Vector2[8];
     private Node2D? _fireworkLayer;
 
@@ -37,7 +38,7 @@ internal sealed partial class DelayedOrbFx
         if (!IsVisibleInTree()) return;
         _fireworkLayer ??= CreateFireworkLayer();
         var firework = new Firework { HasTwinkled = !fullBurst };
-        Color accent = orb.Entry.IsAttack ? Attack : Ability;
+        Color accent = Accent(orb.Entry);
         float radius = Radius(orb, origin.Z) * 0.5f;
         int damage = orb.Entry.Total;
         for (int i = 0, count = fullBurst ? SparkCount(damage) : 4; i < count; i++)
@@ -67,6 +68,17 @@ internal sealed partial class DelayedOrbFx
 
     private void AdvanceFireworks(float dt)
     {
+        for (int i = _pendingSounds.Count - 1; i >= 0; i--)
+        {
+            var (name, delay) = _pendingSounds[i];
+            delay -= dt;
+            if (delay <= 0)
+            {
+                _pendingSounds.RemoveAt(i);
+                PlayFireworkSound(name);
+            }
+            else _pendingSounds[i] = (name, delay);
+        }
         if (_fireworks.Count == 0) return;
         foreach (var firework in _fireworks)
         {
@@ -110,6 +122,12 @@ internal sealed partial class DelayedOrbFx
         }
     }
 
+    private void ScheduleFireworkSound(string name, float delay)
+    {
+        if (delay <= 0) PlayFireworkSound(name);
+        else _pendingSounds.Add((name, delay));
+    }
+
     private void PlayFireworkSound(string name)
     {
         if (!IsVisibleInTree()) return;
@@ -134,6 +152,7 @@ internal sealed partial class DelayedOrbFx
 
     private void ClearFireworks()
     {
+        _pendingSounds.Clear();
         _fireworks.Clear();
         _fireworkLayer?.QueueRedraw();
     }
