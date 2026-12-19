@@ -2,7 +2,7 @@
 set -euo pipefail
 
 archive=$1
-branch="codex/issue-$ISSUE"
+branch="claude/issue-$ISSUE"
 tag="playtest-issue-$ISSUE"
 run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
@@ -63,7 +63,7 @@ else
   gh release create "$tag" "$archive" --repo "$GITHUB_REPOSITORY" --target "$commit" \
     --title "Chronoskimmer playtest for issue #$ISSUE" --notes-file "$notes" --prerelease
 fi
-marker='<!-- chronoskimmer-codex-playtest -->'
+marker='<!-- chronoskimmer-claude-playtest -->'
 comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
   --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
 if [[ "$comments" != *"$marker"* ]]; then

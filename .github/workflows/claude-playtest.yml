@@ -1,4 +1,4 @@
-name: Codex playtest issue
+name: Claude playtest issue
 
 on:
   issues:
@@ -7,7 +7,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: codex-playtest-${{ github.event.issue.number }}
+  group: claude-playtest-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
@@ -15,7 +15,8 @@ jobs:
     # The numeric account ID stays the same if the reporter changes their login.
     if: github.repository == 'Monterroso/chronoskimmer' && github.event.issue.user.id == 357551306 && github.event.sender.id == 357551306
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Claude runs without a turn limit; this is the backstop.
+    timeout-minutes: 180
     permissions:
       contents: read
     outputs:
@@ -48,22 +49,25 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 9.0.x
-      - name: Restore project dependencies for Codex
+      - name: Restore project dependencies for Claude
         working-directory: source
         run: dotnet restore Chronoskimmer.sln -p:UseSts2ReferencePackage=true
       - name: Prepare issue and screenshots
         id: issue
         run: python3 control/.github/chronoskimmer/prepare-issue.py
       - name: Implement the playtest request
-        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          codex-version: '0.174.0'
-          allow-users: ${{ github.event.issue.user.login }}
-          working-directory: ${{ github.workspace }}/source
-          permission-profile: ':workspace'
-          prompt-file: ${{ steps.issue.outputs.prompt }}
-          codex-args: ${{ steps.issue.outputs.args }}
+          # Subscription auth: generate with `claude setup-token` and store as a repo secret.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # This job's token is read-only; the publish job opens the PR.
+          github_token: ${{ github.token }}
+          allowed_non_write_users: ${{ github.event.issue.user.login }}
+          prompt: |
+            Read ${{ steps.issue.outputs.prompt }} and complete the task it describes.
+          # All tools, no permission prompts, no turn limit.
+          claude_args: --permission-mode bypassPermissions
+          display_report: true
       - name: Capture source changes
         id: patch
         working-directory: source
