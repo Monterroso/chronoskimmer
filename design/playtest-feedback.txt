@@ -1,0 +1,43 @@
+Delayed damage is affected by status effects applied to the player after the damage was applies.
+For example, dealing 15 Delayed damage and them becoming Weakened results in the damage being lowered.
+The Delayed damage also triggers after the enemies lose their debuff stacks, meaning the enemy could lose Vulnerable and take less damage than expected.
+All Delayed damage should be set in place the moment it's applied, unless an effect specifically changes the delayed damage. It should also trigger at the end of the enemy's turn, before they lose debuff stacks.
+
+Delayed damage doesn't seem to account for the Vigorous enchantment which makes the card deal extra damage the first time it's played. The enchantment gets consumed, but the damage is not increased.
+
+For clarity, show any additional multipliers next to Delayed damage entries. For example, write x1.5 if it was applied while the enemy is vulnerable, and show the Vulnerable icon next to the multiplier. Do the same for the Wrath stance, showing its effect icon next to the multiplier.
+If possible, generalize this functionality to any buff in the game -- showing a multiplier it provides next to its source icon, whether it's a card, status, or relic.
+
+Delayed damage currently doesn't account for the Hard to Kill X status some enemies have. This status makes it so the enemy can't take more than X damage in a single hit. The Delayed damage health bar preview and calculation should reflect this.
+
+Instead of rendering the text "Delayed", render a placeholder icon for this effect.
+Also use icons for enemy block and player attacks, using the game's Block and enemy attack intent icons respectively.
+
+The top card of the deck preview doesn't show the card artwork, instead showing its name.
+The top card should be rendered in the same way cards are rendered in hand. Same thing should apply to the Bottom card or Scried cards.
+Instead of having a button that says "Play top card" and having a prompt asking for the target, the player should be able to drag the card just like those they have in hand.
+The cards in-between should similarly be rendered like blank silhouettes of actual cards.
+If you don't have access to functions or references that you need to write such code, specify so in the output.
+The preview should be located a little higher to allow space for the bow that is rendered when Arrow or Melody cards from the Fool are played.
+
+The custom keywords should be formatted like vanilla keywords, using yellow letters. Currently this isn't the case for Delayed, Discover, and Scry.
+Any mention of Energy should be replaced with the energy icon, like for Vanilla characters.
+
+Premeditated Murder doesn't increase its damage text when retained, though the effect works correctly.
+This is likely the issue for other similar cards, such as Delayed Gratification.
+
+Discovering a card, unless otherwise specified, should take cards from the character's own pool.
+This is currently an issue for Wanderlust as it gives card choices from all colors.
+
+Effects that make cards free until played should remove all costs, not just energy. This is relevant for the Regent's cards which may contain star costs.
+
+The Stance cards have been adjusted, now requiring that a different stance is played to exit them and gain any on-exit effects. Add the following keyword:
+# Stance
+"You can have one stance effect active at a time."
+
+Lessons of the Past has Buried written twice, one of which is keyworded.
+Even though it's unplayable, it has a cost of 0. Typically unplayable cards have no cost at all, like many status or curse cards in the base game, but the current implementation makes it look like it was made unplayable by some effect.
+
+Once per combat relics should be only grayed out when used; current implementation adds the text "this relic is all used up" which is reserved for relics that activate once per run.
+
+Other card and relic changes have been made, adjust them in accordance to the new version of Cards-1.csv and Relics-1.csv

@@ -1,0 +1,139 @@
+Create a mod for Slay the Spire 2. You can use libraries BaseLib and RitsuLib.
+
+The mod adds a character named "The Chronoskimmer". You need to implement the keywords, mechanics, cards, and relics for the character.
+The cards are listed in the Cards.csv file; relics are listed in the Relics.csv file.
+
+Use the game's template files for the card artwork, character artwork, energy icon, and status effect icons.
+
+The character must have 75 health, start with 99 gold, 5 strikes, 5 defends, and the two cards of the Starter rarity listed in the Cards.csv file. Its card border color should be purple.
+
+Implement the following mechanics to be used for the character's cards:
+# Scrying
+The Scry keyword means that the player is shown the top X cards of their draw pile where X is the number next to the Scry keyword. The pop-up must use the same interface as the one used to view the player's deck, with the following changes:
+1. The cards being Scried are shown above the cards the order of which is unknown, separated by a line.
+1a. The cards with unknown positions will be ordered using the same logic as how they're usually ordered when viewing the draw pile.
+2. The scried cards can be dragged between each other to change their relative positions.
+3. There should be interface elements indicating that the rightmost card will be put on top of the draw pile, the card left of it would be under the first, etc.
+4. Clicking any of the cards selects them to be discarded.
+5. Clicking the "confirm" button at the bottom of the screen will apply the changes. Use the same interface interface elements as those used to confirm other actions in the game, such as discarding a card with the vanilla card Acrobatics.
+6. Once the player confirms the selection, all cards that were scried and remained in the draw pile will be revealed whenever the players views the draw pile.
+6a. If an effect shuffles the draw pile, the order of all cards should be hidden again, meaning that the interface should revert to its default vanilla behavior.
+
+# Topdeck / bottomdeck viewing
+The starter relic allows the player to view the top card of the deck and gives them the option to play it once per combat. Its improved version, categorized as Ancient in Relics.csv, replaces the original when the player picks up the relic Touch of Oraboras from the base game. Implement the following:
+1. Using the code from the base game that upgrades the starting relic for vanilla characters as a template, implement the upgrading of Chronoskimmer's starting relic.
+2. Implement a GUI element that always shows the top card of the player's deck. The card shown should hover abive the player's energy GUI element.
+3. Add the capability for the element to also show the bottom card of the player's deck in a similar manner for the upgraded version of the starter relic.
+3a. To show that one of the card is at the top, and another is at the bottom, render the top card in front of the bottom one, and position the bottom card higher on the Y axis and shifted a little to the left along the X axis.
+3b. If there are cards in-between, render them as foggy silhouettes. This should result in a "stack" of cards where only the top and bottom are rendered.
+3c. Limit the number of these silhouettes that can be rendered to 6, rendering them as a single thick shadowy block.
+3d. If any of these cards were revealed using Scry, they are also fully rendered in the stack.
+3e. To save space, make sure that the card's names and energy costs are clearly visible while the other elements can be obscured by the stack.
+3f. When hovered over, the cards should show a full-size tooltip to the right, the same one used by the base game when examining cards that create tokens (see Cloak and Dagger)
+
+# Delayed keyword
+Implement the following:
+1. Create keyword description: "Delayed block is applied to you at the start of your next turn. Delayed damage is dealt to enemies at the end of their turn. Delayed damage is affected by everything that affects attack damage and triggers all corresponding effects. All instances of Delayed damage are separate for the purposes of triggered effects."
+2. Implement Delayed block using the same code used by the base game characters where it's referred to as "Block next turn." Essentially, Delayed Block is only used as a shorthand; it should function identically to and stack with vanilla Block next turn effects such as Dodge and Roll.
+3. Implement Delayed damage as a new mechanic
+3a. Create a Gui element that appears to the right of the enemy affected by Delayed damage
+3b. The GUI element is a list of Delayed attacks played against that enemy. It should use a custom icon (use the template icon initially) under which a history of Delayed attacks is displayed as a vertical list of numbers.
+3c. Each entry on the list should correspond to a specific attack that was played against that enemy, including multi-hit cards. For those, list the attacks as (damge)x(number of hits), for example Future Pummel would be listed as 5x3.
+3d. Whenever a new instance of Delayed damage is applied, append the list by adding that damage value to the bottom of it.
+3e. Hovering over each instance should show a card tooltip displaying the source of the damage.
+3f. If the list grows too large to display, the elements near the bottom of the screen should become increasingly more transparent; scrolling when hovering over the list should scroll through the elements. Create a template reference to a sound effect to be played when scrolling.
+3g. If the enemy intends to block, the amount blocked should be shown at the very top of the list since blocking occurs before Delayed damage. Add the functionality to display block gained by enemies as a result of being hit by Delayed attacks. For example, Louse Progenitor gains block the first time it's hit with attack damage. This should result in a display where the top entry is the Delayed damage, followed by the block it would gain, followed by future instances of Delayed damage.
+3h. If at any point such block-gaining effects would be triggered before the Delayed damage would begin resolving, remove them from the list. In the prior example, Louse Progenitor is hit with Delayed damage, creating a queue that looks like "Delayed damage (line break) Block (line break) Delayed damage". If it is then hit with normal damage, remove the Block line.
+3i. In multiplayer, if several players have applied Delayed damage to a single enemy, color all instances of Delayed damage in the color of that player's character. This same color is used in the base game to draw on the map.
+3i-a. If several players are using the same color, additionally write an abbreviation of that player's username next to damage entries that belong to them. For example, if Alice and Bob are playing the Chronoskimmer, both of their colors would be purple. If Alice and Bob play Future Strike, the Delayed damage list would be appended with "A: 15", and Bob's as "B: 15".
+3i-b. If the players share the same first few letters of their name, display up to 3 first letters next to their damage entries. For example, Alice and Alex would be displayed as "Ali: 15", "Ale: 15"
+3j. The sum total of Delayed damage should be displayed at the top of the list, next to its icon. If triggered block effects, such as one described in 3g and 3h, would subtract from this total, the tooltip should reflect this as an equation. For example, two Future Strike cards are played against Louse Progenitor. The first deals 15 damage, then Louse blocks for 14, then 15 more Delayed damage is triggered. The top of the tooltip should display this as "30 - 14 = 16"
+3j-a. Make sure not to subtract the block that isn't broken through. If in the prior example both instances of Delayed damage were 10, then the tooltip should show "20 - 10 = 10" because the remaining 4 block went unused.
+3k. The sum total of Delayed damage from 3j should also be used as an indicator on the enemy's health bar, similar to how Poison and Doom in the base game are displayed. Use those effects as a template to display Delayed damage.
+3l. When hovering over an enemy with a card that would deal Delayed damage, including from triggered effects, create a custom tooltip near the mouse pointer that calculates how much Delayed damage would be dealt; also add a faint slowly-blinking entry to the Delayed damage list to indicate that Delayed damage is about to be appended to the queue
+3l-a. There's a blinking animation used by the game to highlight relics that are about to trigger. Re-use it here if applicable.
+
+# Buried keyword
+Implement the following:
+1. Create keyword description: "This card is always shuffled at the bottom of your deck."
+2. Implement this as a mechanic.
+2a. If more than one Buried card is in the deck when it's shuffled, all buried cards are shuffled among each other.
+
+# Discover keyword
+Implement the following:
+1. Create keyword description: "Choose 1 of 3 random cards to add to your hand. Vanilla cards with this effect count as having this keyword."
+2. Use the vanilla cards "Discovery," "Quasar," "Abundance," and "Splash" as a template when creating this keyword.
+3. Make sure it's easy to create cards with the keyword by specifying the card pool they're selecting from.
+3a. For example, Splash discovers cards from the pool of attack cards of other characters, and Abundance discovers from the pool of Powers available to the character currently being played.
+3b. In Cards.csv, Discovering cards from other characters may be referred to as "from other colors". In this context, "colors" and "characters" are interchangeable, except that "colors" also includes colorless cards.
+4. For the purposes of triggered effects, such as "Curiosity" and "Multiple Timelines" in Cards.csv, make sure that cards from point 2 are affected, even though they technically do not include the keyword
+
+# Stances
+Implement the following:
+1. Each card with "Stance" in its name should have its own status effect.
+2. This status effect must always be displayed first in the list of status effects.
+3. When the player has a Stance card selected, and they already have a Stance effect, highlight the current Stance status effect to show that it's about to be replaced.
+
+# Relics
+Implement the relics listed in Relics.csv
+1. For relics that are about to trigger, highlight them using the same mechanism as vanilla relics
+2. For relics that are triggered once per combat, gray them out to show that they're inactive, similarly to vanilla relics
+
+# Cards
+As mentioned above, implement all the cards from Cards.csv
+The table contains the following Columns:
+- Card name
+- Card rarity
+- Card type
+- Cost
+- Text
+- Additional keywords
+Implement the cards with the following conditions:
+1. If any part of the card is in parenthesis, it means that the text in parenthesis supersedes the text that came before it when the card is upgraded.
+1a. For example, "Deal 15 (20) Delayed damage." means that the base version deals 15 damage, and the upgraded version deals 20.
+2. If instead the text in parenthesis repeats a keyword, that means that the keyword should be removed in the upgraded version of the card.
+2a. For example, "Exhaust. Buried (Buried)" means that the Buried keyword is removed from the upgraded version.
+3. If the parenthesis contain a keyword that isn't found on the card, that means that the upgrade gains that keyword.
+3a. For example, "Exhaust (Retain)" means that the card should gain the Retain keyword when upgraded.
+4. When writing card text, use the vanilla cards as a template for keyword order. For example, Innate always comes at the start of the text, exhaust always comes at the end. Buried should come before exhaust.
+5. If there are any issues with the formatting, document them as a comment within the code. If an error is obvious, implement a change and document it.
+5a. For example, if a card lists keywords as "Retain, Exhaust", use a period instead of a comma.
+6. Token cards can only be generated by other cards and can not be drafted
+
+
+
+# Shape Reality
+This unique card is acquirable via the Dusty Tome relic. Implement the following:
+1. Create an interface that allows the player to select any number shown on the screen. This should include the following:
+1a. Buff and debuff stacks on the player and the enemies
+1b. Numerical values on the cards in hand
+1c. Player HP
+1c-a. Player block
+1d. Monster HP
+1d-a. Monster block
+1e. Monster attack intents
+1e-a. When the monster multi-attacks, the attack damage and the number of attacks can be edited separately
+1e-b. If the attack damage is reduced or increased, the monster should gain or lose that much strength
+1f. Number of cards in the discard pile
+1f-a. If this number is decreased, prompt the player to choose and add a card from the discard pile to their hand
+1f-b. If this number is increased, prompt the player to choose and discard a card from their hand
+1g. Number of cards in the draw pile
+1g-a. If this number is decreased, prompt the player to choose and add a card from the draw pile to their hand
+1g-b. If this number is increased, prompt the player to choose and put a card from their hand on top of the draw pile
+1g. Number of cards in the exhaust pile
+1g-a. If this number is decreased, prompt the player to choose and add a card from the exhaust pile to their hand
+1g-b. If this number is increased, prompt the player to choose and exhaust a card from their hand
+1h. Any number counter displayed next to relics
+1h-a. If the relic has a trigger that relies on its counter, it triggers immediately, if possible. For example, Stone Calendar triggers on turn 7. If it's currently turn 5, increasing the value to 6 will make the relic run its check and fizzle. If it's turn 6, increasing it by 1 will make it trigger. If it's turn 8, reducing it by 1 will also trigger the effect.
+1i. The amount of current energy
+1j. The maximum energy
+1j-a. Changing this does not increase the current energy, instead changing how much energy is gained at the start of the turn, similar to the vanilla card Pyre.
+1k. Any number listed in the Delayed damage queue
+1l. The cost of any card in hand.
+2. While the selection interface is open, the screen should change to greyscale.
+3. There should be a "Cancel" button that cancels the selection, simply letting the card exhaust.
+4. Any of the numbers that can be changed should be highlighted and bloom when the mouse pointer approaches them.
+
+# Guidelines
+Whenever possible, try to re-use existing code, whether from the base game or mod libraries, to minimize the code complexity of the project.
+The mod is currently in the concept phase, so it's missing art and sound effect assets. Do not generate any assets; instead use template assets found within the game, and mark them in code so that it's easy to iterate on the project and add the assets later.

@@ -1,0 +1,82 @@
+# Scry GUI & topdeck preview
+
+The last patch didn't fully address the request to use the game's existing card rendering in the Scry screen and Topdeck preview. Most of the effort should be dedicated to these two parts of the mod as they're the biggest hurdles left before a Beta release can be made.
+
+## Scry GUI
+
+Let's make a fresh attempt at implementing this, discarding the previous code. As a reminder, the mechanic must meet the following criteria:
+- Using native deck view elements for rendering cards
+- Modify this native view to show 3 sections,
+- - The cards being scried
+- - The cards with known positions on top of the deck
+- - The cards with unknown positions on top of the deck
+- Modify the native view to allow for Scried cards to be rearranged with drag & drop functionality.
+- - When the cards are being dragged, make sure to use their native rendering, just how they show up in the deck preview before being dragged
+- - While a card is being dragged, the other cards should shift underneath it to make space where it's about to be place, similar to dragging icons on a mobile phone desktop interface
+To emphasize, the goal is to modify the existing interface with this functionality rather than create new interface elements.
+
+An image is attached to this prompt showing the expected behavior, "scry-mockup.webp".
+
+## Topdeck preview
+
+The last patch made a minor improvement for dragging the top card, but most of the other issues have remained, including being unable to play the card despite it being dragged into play.
+
+Let's make a fresh attempt at implementing this, discarding the previous code. Here are the criteria for this mechanic:
+- Use native code for rendering cards in hand to display the top card of the deck
+- - This includes using the native functionality of the card growing in size when hovered over, and the ability to drag the card or its targeting arrow
+- If the player has an upgraded version of the starting relic, also render the bottom card of the deck behind the top one, shifted up and to the left
+- Use native code used for cards in hand to play these cards
+- Don't render blank cards behind the top one as that functionality is no longer needed
+
+A series of images is attached to this prompt showing the expected behavior:
+- topdeck-mockup-single.webp shows a single card visible with the starting relic.
+- topdeck-mockup-two.webp shows two cards visible with the upgraded relic, with the bottom card of the deck rendered behind the top.
+- topdeck-mockup-selected-back.webp shows two cards, with the back one being hovered over. Copying the native behavior of cards in hand, it is enlarged and rendered in front.
+topdeck-mockup-selected-front.webp shows two cards, with the front one being hovered over. Copying the native behavior of cards in hand, it is enlarged and rendered in front.
+
+Instead of attempting to replicate or reimplement this, use as much native code for rendering the player's hand as possible.
+
+# Potions
+
+Three character-specific potions have been added and are listed in Potions.csv.
+These potions should only appear when playing as the Chronoskimmer.
+
+# Cards
+
+Block on cards still doesn't reflect status effects like Dexterity and Frail. Use base game cards as a reference on how to achieve this.
+
+Mechanics-wise, Shape Reality should have the following additional functionality:
+- Lowering or increasing the enemy attack values would give it or remove 1 stack of Strength
+- Lowering or increasing player's gold or hp would undo these changes at the end of combat
+
+Trigger points damage shows up unformatted as "Deal {Value:diff()}"
+
+Lessons of the past has Unplayable in its description twice. One formatted as a keyword, and another as part of the text. Remove the latter.
+
+Some of the base game cards feature Discover-like mechanics without using it as a keyword. Without modifying them, add them as edge cases for any of the Chronoskimmer's cards that influence or are triggered by Discover effects.
+For example, Quasar from the Regent lets the player choose 1 of 3 colorless cards to add to their hand, effectively acting as a Discover effect.
+The cards that should be treated as having Discover include:
+Quasar, Discovery, Seeker Strike, Splash, Abundance.
+Additionally, treat potions that give the player a choice of 3 cards as being Discover effects.
+The potions that are affected by this include:
+Attack Potion, Colorless Potion, Power Potion, Skill Potion.
+If possible, generalize this behavior for all base game cards that use the wording "Choose 1 of 3"
+Adjust the Discover keyword to say "Choose one of three random cards to add to your hand. Similar effects from the base game count as having this keyword for the purposes of triggered effects."
+
+When Conjure Blade creates the Expunger, the X on the Expunger should update to match the energy spent to play Conjure Blade. The card effect implementation is correct and doesn't need to be changed.
+A typo was fixed in the Expunger card entry; it should cost 1 to play.
+
+Glimpse is a new card replacing Foreign Influence.
+Glimpse should discover a card of the same type and from the same pool as the top card of the deck.
+If there are no cards on top of the deck, it should discover a card from all card pools, including other characters, ancient cards, curses, and status effects. It should only discover multiplayer cards if the game is in multiplayer.
+
+There was a typo in the card list for Vivid Visions, and the typo was replicated in the game code referencing the card. Rename the card from CHRONOSKIMMER-VIVVID-VISIONS to CHRONOSKIMMER-VIVID-VISIONS
+
+Chronology replaces Temporal Research
+
+## Shape Reality
+
+The latest implementation is an improvement and has better performance, but still isn't quite what is planned.
+Currently, it still creates custom elements, reading the data on the screen and overlaying text on top of it.
+The goal is to use the existing elements themselves and allow them to be selected. For example, hovering over Strike while in the overlay should behave as normal, without any extra text elements being created in the overlay. All the numeric values on Strike, including its energy and damage, would be highlighted and glow when the cursor approaches them. Clicking on these values would then create the arrows above and below the selected number.
+An image mockup of the mechanic is attached with this prompt, "shape-reality-mockup.webp".

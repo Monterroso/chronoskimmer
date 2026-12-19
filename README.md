@@ -1,0 +1,37 @@
+# The Chronoskimmer
+
+Native UI follow-up build for a Slay the Spire 2 character mod. The branch contains the project, the 88 card and nine relic models from the design, the character and starter deck, and English localization. Some models use interim implementations. Review the gaps below before treating this as a playable release.
+
+## Build on a machine with the game
+
+This branch was compiled against the shipped **v0.114.0** Linux game assemblies. The game manifest requires at least 0.114.0. Verify the installed Steam beta before loading the package. Later game builds and stable are unverified. The project pins BaseLib 3.4.9 and uses Godot .NET SDK 4.5.1 and .NET 9. RitsuLib is not a dependency.
+
+1. Select the beta in Steam and record its version and build ID. Install BaseLib 3.4.9 and its BaseLib Compatibility Helper from the same release.
+2. Install the .NET SDK and the game's matching MegaDot or Godot .NET version with export templates.
+3. If needed, copy `local.props.example` to `local.props` and set `Sts2Path` to the install folder and `GodotPath` to the engine executable. Override `Sts2DataDir` if Steam uses a different data layout.
+4. Run `dotnet build Chronoskimmer.sln`. Resolve any differences with that beta's assemblies before packaging.
+5. Run `dotnet publish Chronoskimmer.csproj` to produce the mod in `artifacts/Chronoskimmer/`. Copy the resulting `.dll`, `.json`, and `.pck` into a `Chronoskimmer` subfolder under the game's mods folder. The publish command can also install directly with `-p:InstallMod=true`.
+6. Launch the beta, check that the mod loads, and start a Chronoskimmer run. Confirm 75 HP, 99 gold, five Chronoskimmer Strikes, five Chronoskimmer Defends, Future Strike, Third Eye, and Sands of Time.
+
+## Build without installing the game
+
+Use `dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true` to compile against the pinned [Book.StS2.RefLib](https://www.nuget.org/packages/Book.StS2.RefLib) package. To reproduce the test package, import the project with Godot 4.5.1, then run `dotnet publish Chronoskimmer.csproj -c Release -p:UseSts2ReferencePackage=true -p:GodotPath="/path/to/Godot"`. On macOS, `GodotPath` points at the executable inside the app bundle. .NET and the game reference assemblies are build inputs. The zip contains only the mod DLL, manifest, and PCK.
+
+## Review notes
+
+| Feature | Behavior to playtest |
+|---|---|
+| Delayed damage | Live modifiers apply when the hit resolves, with Slow captured when queued. The preview includes supported Weak, Shrink, and Strength loss intents in v0.114.0. Test a Future Strike before and after killing a Shrinker Beetle. Thorns uses the game's normal retaliation. |
+| Borrowed Time and Time Loop | Borrowed Time shows pending HP loss in the queue and health bar. Check that damage animates only when due or triggered by Stuck on Replay. Test Time Loop with Instant Gratification and verify the diminishing hits. |
+| Scry and deck edges | The native selection screen handles Scry discard, confirmation, card inspection, and peeking. Its footer uses native arrow buttons and card holders to reorder and display known and unknown cards. Deck-edge play uses the hand’s mouse controller, holder, and targeting. Test Sands of Time and Aeondust with cancellation, a drag into the play area, and multiplayer targeting. |
+| Card numbers | Immediate attack values use the native damage preview. Temporal Research uses native Fatal eligibility and saves the increase on the original deck card. Check Rewind after ending a turn with Block, and confirm Echoing Damage only uses contributions from the current fight. |
+| Shape Reality | The native overlay stack, Back button, and arrows handle the edit flow. The controls sit beside the game’s HP, Block, power, and card-cost displays where available. Test cancellation, an edit, and a pile adjustment using the native selector. |
+| Hand and pile selection | Card effects choose through the native hand, draw, discard, or exhaust picker. Check Vivid Visions can skip its discard selection, and test effects that select multiple hand cards. |
+
+## Verification and references
+
+The Release package was built against the shipped beta DLL with zero warnings or errors. Checks cover the card and relic data, Harmony signatures, damage forecasts, Time Loop arithmetic, and the packaged PCK. The latest brief is in [playtest 4.1 feedback](design/playtest-4.1-feedback.txt).
+
+Enemy intent previews cover known deterministic moves. Artifact and interactions that depend on future actions or target changes can require a live check. Docker reached Steam initialization without reaching the main menu. Native screen layout, combat behavior, multiplayer targeting, and the intermittent card reward overlap still need a live beta session.
+
+The project scaffold and unchanged placeholder art come from [Alchyr's character template](https://github.com/Alchyr/ModTemplate-StS2/tree/48151e01a97be713286f27c7f00511d4dc1cacec/content/CharacterModTemplate). Keep the art paths centralized when replacing placeholders. The source uses [BaseLib](https://github.com/Alchyr/BaseLib-StS2/tree/ded1337ad1f43acbc37331a438cfff9f6408a0a8), the [mod setup guide](https://github.com/Alchyr/ModTemplate-StS2/wiki/Setup), and the [commands cookbook](https://github.com/Alchyr/ModTemplate-StS2/wiki/Common-Commands-Cookbook) as references. The design inputs are preserved under [design](design/), with the [card coverage index](design/card-coverage.md) and [third playtest feedback](design/third-playtest-feedback.txt).

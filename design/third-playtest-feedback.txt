@@ -1,0 +1,112 @@
+# Starting cards
+
+The starting Strikes and Defends are currently using Ironclad cards which leads to some undesirable interactions. Change the starting cards to strikes and defends unique to the character, but copy the artwork from Ironclad's strikes and defends as temporary art. This change was reflected in the latest Cards.csv.
+
+# Topdeck preview
+
+The topdeck preview is much better, but it still uses custom rendering for both the cards and the playing animation. If possible, use the same logic as what's used for the cards in the player's hand in vanilla where dragging a card results in a targeting arrow being dragged around to be pointed at the target of the card. Reuse as much logic and code from the base game as possible.
+Additionally, the current implementation makes is so the top card is sometimes not rendered, instead showing up blank like the ones in the middle. Possibly, this is due to the blank cards being overlayed on top of it.
+The preview shows a star cost for cards that don't have any star costs.
+
+# Delayed damage
+
+## Delayed attack animation
+
+The first version of the mod had the character play an attack animation when Delayed damage resolved. It would be good to return that behavior, with the added documentation in the code to use a custom animation for this behavior. This animation should only be used if the source is an attack; an animation for Delayed non-attack damage will be added later.
+
+## Delayed damage preview
+
+In the Delayed damage queue, show the icons of multipliers after the multipliers themselves. For example, currently it shows [damage × icon multiplier], but it should be [damage × multiplier icon]
+Render the Delayed damage queue on a layer above all monsters since currently it can be obscured by other enemy sprites.
+Add a black outline to the Delayed damage queue text to make it stand out against all backgrounds.
+Add a thin separating line underneath the sum of the Delayed damage to make it stand out from the queue.
+Add an effect that gives the queue a slight passive floating motion.
+Adjust this effect so that the motion of the queue text slows around the mouse cursor, and the text increases in size.
+When Delayed damage triggers, make it so each line in the queue flies to the side, fading in opacity, and the remaining items next in queue float up to fill the created empty space.
+When hovering directly over a Delayed damage queue entry, show the card that originated it. Use the same logic as in vanilla where hovering over a status effect shows its origin card.
+If an enemy dies before the Delayed damage, remove its damage queue.
+
+Currently, Delayed damage preview shows that the enemy's current block would be subtracted from it, even though the enemy block disappears at the start of the enemy turn, meaning that it wouldn't apply to the delayed damage.
+
+If Delayed damage would trigger any damaging effects, such as Thorns, create a Delayed damage entry for the player.
+
+## Delayed Keyword
+
+Separate the Delayed Block and Delayed Damage into two keywords.
+
+Change the Delayed Damage keyword wording to say "Effects that deal Delayed damage are resolved at the end of the enemy turn, and are influenced by any effects (except Slowed) that would be gained or lost before being resolved. Slowed multiplier is applied the moment the card is played instead of when it is resolved."
+
+## Delayed Area Damage
+
+Delayed area damage should be applied to all enemies, including those that are summoned after the Delayed damage effect is first queued. Show this by having a separate Area queue that is placed underneath all enemies and add the Delayed area damage to the queue of all enemies that get summoned. Use an explosion icon to represent area damage.
+
+## Delayed Damage Logic
+
+Delayed damage should not be categorized as a debuff to avoid being blocked by Artifact stacks.
+
+As a correction to my prior instructions, Delayed damage should reflect the damage not at the time of application, but at the time of resolution, similar to how it was before. Any effects the enemy gains during its turn and any effects applied to the player before the damage resolves should influence the Delayed damage.
+As explained in the new description, Slowed should be an exception to this rule.
+Here are several examples:
+- If the player becomes Weak, the Delayed damage should be reduced. If it can be determined that the player would become Weakened before Delayed damage is resolved, such as by getting Weak from the enemy, the queue should reflect this immediately. If the player becomes Weakened during their own turn, retroactively apply the Weak calculations to their Delayed damage.
+- Delayed Damage that doesn't come from attacks should be indicated with a fire icon instead of the sword icon to show that it doesn't trigger on attack effects.
+If the enemy gains an effect that would reduce their damage intake, such as Flutter which reduces incoming damage by 50%, this should also be reflected in the calculations.
+- If the enemy would lose such an effect in-between Delayed damage resolutions, the following Delayed damage entries should reflect that. For example, hitting an enemy with Flutter enough times causes it to lose the Flutter effect. Meaning that the first several hits would be affected by Flutter, and the last few wouldn't.
+If the calculations change during the turn, the queue should reflect this immediately. As with the prior example, Flutter stacks can be decreased during a player's turn.
+So, the enemy could have Flutter 3, and be hit with Delayed damage instances 5x3 and 10. 5x3 would make it lose 3 Flutter stacks, with the damage being halved, and the 10 would be dealt in full. If during the turn, the enemy is hit once, then two of the 5x3 hits would deal half damage, the 3rd would deal 5, and the 10 would be dealt in full.
+For multi-attacks like the one above, such behavior should be reflected in parenthesis. In the prior example, this would look like this: (5x2 × [multipliers only applied to 5×2] + 5) × [multipliers applied to the entire attack].
+If possible, generalize this behavior by simulating Delayed damage on the enemy so that it can handle any future added effects. Simulating it this way should be done to avoid lengthy conditional statements and needing to manually add new conditions for future effects.
+
+# Scrying
+
+Improve the Scrying interface to show the cards in the deck that aren't being scried by the current effect.
+For example, if the deck has 5 cards, and the player uses a Scry 2 effect, the top two cards should show up at the top of the screen with the option to discard them, as is currently possible. The remaining 3 cards should show up underneath the cards being scried, separated with a line (there will be a visual effect added later for the line, make a plain line for now).
+If the order of some of the cards is already known, they should get their own row in the middle. In total, there should be 3 sections:
+1. Cards being currently scried
+2. Cards the location of which is known, but are not being scried
+3. Cards the location of which is unknown
+The second line should only show up when needed. For example, if the player uses Scry 3 twice, there is no need to show the 2nd line because all the cards fit in either line 1 or 3.
+For example, if the player has 5 cards in the draw pile and uses Scry 3, they would be shown 3 cards at the top section and the remaining 2 at the bottom. If the player uses Scry 1 afterwards, they would be shown 1 card in the Scry area, 2 cards in the Known area, and 2 cards in the Unknown area.
+
+# Card descriptions
+
+For cards that have (s) in their description, the (s) is meant to apply to the upgraded version to match a numeric change on the card.
+
+Toll of Time now includes a text in parenthesis showing how much total damage it should deal when played. For future reference, parenthesis preceded by \ should be included in the card's text without the \ symbol.
+
+Change the location of the Buried keyword to be at the start of the card description for all cards, at the same priority as Innate.
+
+Lessons of the Past has the Buried keyword written twice, the second being part of the text effect. Remove the second instance.
+
+Cards that generate Token cards, such as Perfection Takes should show a preview of the card they're generating.
+
+All instances of "Queue Delayed damage" should say "Deal Delayed damage."
+
+# Bugs
+
+The mod seems to introduce a bug where all cards in a card reward screen are shown in the same location, making them overlay one another, or show none at all. Exiting and starting the run seems to fix this.
+The mod shouldn't affect the card reward screen at all. Perhaps this is related to the Discover keyword's implementation?
+
+Using the starting relic to play the top card doesn't seem to work in multiplayer. This is likely related to the custom logic used for playing the top card, as mentioned in # Topdeck Preview
+
+Echoing strike debuff should disappear if its player dies.
+Debuff applied by Echoing Strike should be equal to the damage dealt by the card after any modifiers.
+
+Getting Large Capsule doesn't give the character the Strike and Defend, possibly because it's currently using Ironclad's Strike and Defend cards.
+
+Branching Paths and Improvised Weapon cards should upgrade to discover from different pools. The unupgraded versions should discover from common cards, and upgraded -- from uncommon cards. Reflect this by removing the (uncommon) from the card description.
+
+# Card changes
+
+Some of the cards have been adjusted, renamed, or deleted. Adjust them accordingly. Some specifics are listed  below:
+
+Borrowed time should also immediately apply all delayed block to reduce the player's Delayed damage.
+
+Prevent cards like Contingency and One with Everything (cards that restore HP or generate Gold) from being generated through Discover or other generation effects. There should be a list of such cards in the base game with Not Yet and The Hunt being in that list.
+
+Vivid Visions card is changed to give the option not to put a card on top of the deck. One of the playtesters also reported it gave him a window-like popup that shouldn't have been there; investigate if this is an issue with the card.
+
+Keepsake has a cost of 0 even though it is unplayable and shouldn't have a cost. Its effect was also changed in the new Cards.csv.
+
+The stance mechanic was removed from the character, you may delete any code associated with it.
+
+Current implementation of Shape Reality creates a custom window popup. If possible, try to implement an overlay that highlights each valid number on the screen and has triangular buttons that allow them to be adjusted up or down by 1.
