@@ -3,58 +3,79 @@ name: Claude playtest issue
 on:
   issues:
     types: [opened]
+  # Manual retry from the Actions tab for an existing issue (repo owner only).
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to implement
+        required: true
+        type: number
 
 permissions: {}
 
 concurrency:
-  group: claude-playtest-${{ github.event.issue.number }}
+  group: claude-playtest-${{ github.event.issue.number || inputs.issue }}
   cancel-in-progress: false
 
 jobs:
   implement:
-    # The numeric account ID stays the same if the reporter changes their login.
-    if: github.repository == 'Monterroso/chronoskimmer' && github.event.issue.user.id == 357551306 && github.event.sender.id == 357551306
+    # Numeric account IDs stay the same if someone changes their login.
+    # 357551306 = Valdicu3 (opens issues), 10663114 = Monterroso (manual runs).
+    if: >-
+      github.repository == 'Monterroso/chronoskimmer' && (
+        (github.event_name == 'issues' && github.event.issue.user.id == 357551306 && github.event.sender.id == 357551306) ||
+        (github.event_name == 'workflow_dispatch' && github.event.sender.id == 10663114)
+      )
     runs-on: ubuntu-24.04
     # Claude runs without a turn limit; this is the backstop.
     timeout-minutes: 180
     permissions:
       contents: read
+      issues: read
     outputs:
       base: ${{ steps.base.outputs.branch }}
       commit: ${{ steps.base.outputs.commit }}
       changed: ${{ steps.patch.outputs.changed }}
       missing: ${{ steps.issue.outputs.missing }}
     steps:
-      - name: Check out workflow scripts
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: control
-          persist-credentials: false
+      # The project is the workspace root so Claude's working folder is the git repo
+      # it edits. Scripts and issue inputs sit inside it but are excluded from git.
       - name: Check out current playtest source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ vars.CHRONOSKIMMER_PLAYTEST_BASE || 'review/chronoskimmer-playtest-13' }}
-          path: source
+          persist-credentials: false
+      - name: Check out workflow scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: .playtest-control
           persist-credentials: false
       - name: Record the build base
         id: base
-        working-directory: source
         env:
           BASE_BRANCH: ${{ vars.CHRONOSKIMMER_PLAYTEST_BASE || 'review/chronoskimmer-playtest-13' }}
         run: |
           git check-ref-format "refs/heads/$BASE_BRANCH"
           test "$(git branch --show-current)" = "$BASE_BRANCH"
           test -f Chronoskimmer.csproj
+          printf '/.playtest-control/\n/.playtest-input/\n' >> .git/info/exclude
           printf 'branch=%s\ncommit=%s\n' "$BASE_BRANCH" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 9.0.x
       - name: Restore project dependencies for Claude
-        working-directory: source
         run: dotnet restore Chronoskimmer.sln -p:UseSts2ReferencePackage=true
-      - name: Prepare issue and screenshots
+      - name: Fetch the issue for a manual run
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+      - name: Prepare issue, screenshots and attachments
         id: issue
-        run: python3 control/.github/chronoskimmer/prepare-issue.py
+        env:
+          ISSUE_JSON: ${{ runner.temp }}/issue.json
+        run: python3 .playtest-control/.github/chronoskimmer/prepare-issue.py
       - name: Implement the playtest request
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
@@ -62,26 +83,23 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # This job's token is read-only; the publish job opens the PR.
           github_token: ${{ github.token }}
-          allowed_non_write_users: ${{ github.event.issue.user.login }}
-          prompt: |
-            Read ${{ steps.issue.outputs.prompt }} and complete the task it describes.
+          allowed_non_write_users: ${{ github.event.issue.user.login || '' }}
+          prompt: ${{ steps.issue.outputs.prompt }}
           # All tools, no permission prompts, no turn limit.
-          claude_args: --permission-mode bypassPermissions
+          claude_args: --dangerously-skip-permissions --model claude-opus-5-5
           display_report: true
       - name: Capture source changes
         id: patch
-        working-directory: source
         run: |
           git add -A
-          python3 ../control/.github/chronoskimmer/check-patch.py
+          python3 .playtest-control/.github/chronoskimmer/check-patch.py
           if git diff --cached --quiet; then
-            echo 'Codex produced no source changes.' >> "$GITHUB_STEP_SUMMARY"
-            echo 'changed=false' >> "$GITHUB_OUTPUT"
-          else
-            git diff --cached --check
-            git diff --cached --binary --full-index > "$RUNNER_TEMP/changes.patch"
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            echo '::error::Claude produced no source changes. See the "Implement the playtest request" step and the run summary.'
+            exit 1
           fi
+          git diff --cached --check
+          git diff --cached --binary --full-index > "$RUNNER_TEMP/changes.patch"
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.patch.outputs.changed == 'true'
         with:
@@ -172,7 +190,7 @@ jobs:
         working-directory: source
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
           BASE_BRANCH: ${{ needs.implement.outputs.base }}
           MISSING_ATTACHMENTS: ${{ needs.implement.outputs.missing }}
         run: |

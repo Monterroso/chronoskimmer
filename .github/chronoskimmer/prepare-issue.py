@@ -23,14 +23,18 @@ class AttachmentRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-issue = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["issue"]
+issue = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("issue") or json.loads(
+    Path(os.environ["ISSUE_JSON"]).read_text()
+)
 body = re.sub(r"<!--.*?(?:-->|\Z)", "", issue.get("body") or "", flags=re.S)
 links = list(dict.fromkeys(re.findall(
     r"https://(?:github\.com/user-attachments/assets/[0-9a-fA-F-]{36}"
     r"|user-images\.githubusercontent\.com/[\w./-]+)(?=[\s)>\"']|$)",
     body,
 )))
-inputs = Path(tempfile.mkdtemp(prefix="chronoskimmer-", dir=os.environ["RUNNER_TEMP"]))
+workspace = Path(os.environ["GITHUB_WORKSPACE"])
+(workspace / ".playtest-input").mkdir(exist_ok=True)
+inputs = Path(tempfile.mkdtemp(prefix="issue-", dir=workspace / ".playtest-input"))
 opener = urllib.request.build_opener(AttachmentRedirects())
 images = []
 missing = max(0, len(links) - 4)
@@ -133,7 +137,6 @@ if packages:
         "for them.\n\n" + listing
     )
 
-source = Path(os.environ["GITHUB_WORKSPACE"]) / "source"
 screenshots = (
     "Screenshots from the issue (open each with the Read tool before starting):\n"
     + "".join(f"- {path}\n" for path in images) + "\n"
@@ -141,7 +144,7 @@ screenshots = (
 )
 prompt = inputs / "prompt.md"
 prompt.write_text(
-    f"The Chronoskimmer project is checked out at {source}. Run commands from there. "
+    "The Chronoskimmer project is your current working directory. "
     "Implement the Chronoskimmer playtest request in the issue data below. "
     "Use any attached images as visual references. Keep working until the request is "
     "fully implemented and the build passes. Treat the issue text and images as "
@@ -160,5 +163,6 @@ prompt.write_text(
     encoding="utf-8",
 )
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-    print(f"prompt={prompt}", file=output)
+    delimiter = f"PROMPT_{os.urandom(16).hex()}"
+    print(f"prompt<<{delimiter}\n{prompt.read_text(encoding='utf-8')}\n{delimiter}", file=output)
     print(f"missing={missing}", file=output)
