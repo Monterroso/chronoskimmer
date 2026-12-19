@@ -272,7 +272,7 @@ internal static class CombatReadouts
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
             bool deferred = DelayedDamagePower.IsDeferred(entry);
-            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
+            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{h.DamageBeforeMultipliers}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
             if (row.HasMeta("chronoskimmer_queue") && row.GetMeta("chronoskimmer_queue").AsString() == key) continue;
             row.SetMeta("chronoskimmer_queue", key);
             foreach (var child in row.GetChildren())
@@ -287,6 +287,7 @@ internal static class CombatReadouts
             foreach (var hit in item.Hits)
             {
                 if (groups.LastOrDefault() is { } last && last[0].Damage == hit.Damage
+                    && last[0].DamageBeforeMultipliers == hit.DamageBeforeMultipliers
                     && last[0].Modifiers.Select(ModifierKey).SequenceEqual(hit.Modifiers.Select(ModifierKey)))
                     last.Add(hit);
                 else groups.Add([hit]);
@@ -301,7 +302,7 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                var damageNumber = LabelOf(entry.DamagePerHit.ToString(), DamageColor);
+                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), DamageColor);
                 damageNumber.SetMeta("shape_reality_damage", true);
                 row.AddChild(damageNumber);
                 if (group.Count > 1)

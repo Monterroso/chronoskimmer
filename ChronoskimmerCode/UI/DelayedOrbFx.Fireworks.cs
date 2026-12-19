@@ -32,15 +32,15 @@ internal sealed partial class DelayedOrbFx
     private static int SparkCount(int damage)
         => Mathf.RoundToInt(Mathf.Lerp(7, 30, Mathf.Clamp(damage / 100f, 0, 1)));
 
-    private void BurstFirework(Orb orb, Vector3 origin)
+    private void BurstFirework(Orb orb, Vector3 origin, bool fullBurst = true)
     {
         if (!IsVisibleInTree()) return;
         _fireworkLayer ??= CreateFireworkLayer();
-        var firework = new Firework();
+        var firework = new Firework { HasTwinkled = !fullBurst };
         Color accent = orb.Entry.IsAttack ? Attack : Ability;
-        float radius = Radius(orb, origin.Z) * 0.2f;
+        float radius = Radius(orb, origin.Z) * 0.5f;
         int damage = orb.Entry.Total;
-        for (int i = 0, count = SparkCount(damage); i < count; i++)
+        for (int i = 0, count = fullBurst ? SparkCount(damage) : 4; i < count; i++)
         {
             firework.Sparks.Add(new Spark
             {
@@ -54,7 +54,7 @@ internal sealed partial class DelayedOrbFx
             });
         }
         _fireworks.Add(firework);
-        PlayFireworkSound(damage < 30 ? "blast" : "large-blast");
+        if (fullBurst) PlayFireworkSound(damage < 30 ? "blast" : "large-blast");
     }
 
     private Node2D CreateFireworkLayer()
@@ -115,18 +115,22 @@ internal sealed partial class DelayedOrbFx
         if (!IsVisibleInTree()) return;
         var settings = SaveManager.Instance.SettingsSave;
         float volume = settings.VolumeMaster * settings.VolumeSfx;
-        if (volume <= 0) return;
+        float gain = FireworkGain(volume, ChronoskimmerConfig.FireworkVolumePercent);
+        if (gain <= 0) return;
         if (!FireworkSounds.TryGetValue(name, out var stream))
         {
             stream = GD.Load<AudioStream>($"{MainFile.ResPath}/sounds/firework-{name}.ogg");
             if (stream is null) return;
             FireworkSounds[name] = stream;
         }
-        var player = new AudioStreamPlayer { Stream = stream, VolumeDb = Mathf.LinearToDb(volume * volume * 0.65f) };
+        var player = new AudioStreamPlayer { Stream = stream, VolumeDb = Mathf.LinearToDb(gain) };
         player.Finished += player.QueueFree;
         AddChild(player);
         player.Play();
     }
+
+    private static float FireworkGain(float gameVolume, float percentage)
+        => gameVolume * gameVolume * 5.2f * Mathf.Clamp(percentage / 100f, 0, 1);
 
     private void ClearFireworks()
     {

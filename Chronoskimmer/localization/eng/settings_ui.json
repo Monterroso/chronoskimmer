@@ -19,6 +19,8 @@
   "CHRONOSKIMMER-AREA_ORBS.hover.desc": "Limit the number of visible attacks orbiting the enemy group.",
   "CHRONOSKIMMER-ORB_SPEED.title": "Orb speed",
   "CHRONOSKIMMER-ORB_SPEED.hover.desc": "Base pixels per second at 1920 × 1080 before launch and damage multipliers.",
+  "CHRONOSKIMMER-FIREWORK_VOLUME.title": "Firework volume",
+  "CHRONOSKIMMER-FIREWORK_VOLUME.hover.desc": "Adjust firework sound volume. The game’s master and sound effects levels still apply.",
   "CHRONOSKIMMER-ORB_TRAIL_OPACITY.title": "Orb trail opacity",
   "CHRONOSKIMMER-ORB_TRAIL_OPACITY.hover.desc": "Set trail opacity as a percentage. Set it to 0 to hide trails.",
   "CHRONOSKIMMER-ORB_ACCELERATION_PERCENT.title": "Orb acceleration",

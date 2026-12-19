@@ -64,14 +64,12 @@ public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarit
         description.Add("Stars", 1);
     }
 
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
-    protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Ethereal];
-
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<StrengthPower>(context, Owner.Creature, 2);
         await Apply<DexterityPower>(context, Owner.Creature, 2);
-        await Apply<ChaosFormPower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<ChaosFormPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (IsUpgraded) power?.AddDiscoveryStack();
     }
 }
 
@@ -83,7 +81,8 @@ public sealed class FutureMesProblem() : ChronoskimmerCard(3, CardType.Power, Ca
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
+        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem played slot={Owner.Creature.CombatId} power_applied={power is not null}");
     }
 }
 
@@ -153,9 +152,17 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
     {
         foreach (var card in await Select(context, PileType.Draw))
         {
-            await CardCmd.AutoPlay(context, card, null);
-            if (card.Pile?.Type != PileType.Exhaust) await CardCmd.AutoPlay(context, card, null);
-            if (card.Pile?.Type != PileType.Exhaust) await CardCmd.Exhaust(context, card);
+            // An existing Exhaust would prevent the second play.
+            bool alreadyExhausts = card.Keywords.Contains(CardKeyword.Exhaust);
+            if (alreadyExhausts) card.RemoveKeyword(CardKeyword.Exhaust);
+            try { await CardCmd.AutoPlay(context, card, null); }
+            finally
+            {
+                if (!card.Keywords.Contains(CardKeyword.Exhaust))
+                    card.AddKeyword(CardKeyword.Exhaust);
+            }
+            if (card.Pile?.Type is not (null or PileType.Exhaust))
+                await CardCmd.AutoPlay(context, card, null);
         }
     }
 }
@@ -225,8 +232,8 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
         if (CombatState is not { } combat || !CombatManager.Instance.IsInProgress) return;
         var expunger = combat.CreateCard<NowToken>(Owner);
         expunger.Hits = amount;
-        await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Play, creator: Owner);
-        await CardPileCmd.Add(expunger, PileType.Draw, CardPilePosition.Random, this);
+        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(expunger,
+            PileType.Draw, creator: Owner, position: CardPilePosition.Random));
     }
 }
 
@@ -275,9 +282,7 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Attack, CardRarity.
             .OfType<MonsterPerformedMoveEntry>().LastOrDefault(entry => entry.Monster == monster) is { } previous)
             monster.SetMoveImmediate(previous.Move, forceTransition: true);
         if (!CombatManager.Instance.IsInProgress) return;
-        var hand = PileType.Hand.GetPile(Owner);
-        foreach (var card in hand.Cards.Reverse().ToArray())
-            await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top, this);
+        await UI.OrderedHandSelection.MoveToTop(context, this, required: true);
     }
 }
 

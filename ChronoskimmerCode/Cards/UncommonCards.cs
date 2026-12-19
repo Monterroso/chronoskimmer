@@ -140,8 +140,8 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
 {
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new CalculationBaseVar(0), new ExtraDamageVar(5),
-            new CalculatedDamageVar(ValueProp.Move).WithMultiplier((card, _) => card.CombatState is not null
-                ? card.Owner.PlayerCombatState?.TurnNumber ?? 0 : 0)];
+            new CalculatedDamageVar(ValueProp.Move).WithMultiplier((card, _) => card.IsMutable
+                ? card.Owner?.PlayerCombatState?.TurnNumber ?? 0 : 0)];
 
     protected override void OnUpgrade()
     {
@@ -171,6 +171,7 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
 [CustomID("CHRONOSKIMMER-PREMONITION")]
 public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromKeyword(CardKeyword.Retain)];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
@@ -228,8 +229,8 @@ public sealed class PerfectionTakes() : ChronoskimmerCard(2, CardType.Attack, Ca
     {
         await Attack(context, play, Scale(10, 15));
         if (CombatState is { } combat)
-            await CardPileCmd.AddGeneratedCardToCombat(combat.CreateCard<Patience>(Owner),
-                PileType.Draw, creator: Owner, position: CardPilePosition.Bottom);
+            CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(combat.CreateCard<Patience>(Owner),
+                PileType.Draw, creator: Owner, position: CardPilePosition.Bottom));
     }
 }
 
@@ -316,10 +317,8 @@ public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, 
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        var cards = await Select(context, PileType.Hand, 0, int.MaxValue);
-        foreach (var card in cards.Reverse())
-            await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top);
-        if (cards.Count > 0) await Block(play, Scale(5, 7) * cards.Count);
+        int count = await UI.OrderedHandSelection.MoveToTop(context, this, required: false);
+        if (count > 0) await Block(play, Value(1) * count);
     }
 }
 
