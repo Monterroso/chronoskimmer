@@ -98,9 +98,21 @@ internal static class DiscoverySelection
         if (player.Creature.CombatState is null) return;
         var top = PileType.Draw.GetPile(player).Cards.FirstOrDefault();
         bool IsOther(CardModel card) => card.Id != source.Id;
-        var matching = top is null ? [] : GetPool(player, card => IsOther(card) && card.Type == top.Type);
-        var pool = matching.Length > 0 ? matching : GetPool(player, IsOther, anyColor: true);
-        var options = Roll(player, pool, 3 + ExtraOptions(player));
+        int count = 3 + ExtraOptions(player);
+        List<CardModel> options;
+        if (top is null)
+        {
+            // The empty-pile exception can generate types normally excluded from Discover.
+            var combat = player.Creature.CombatState;
+            options = ModelDb.AllCards.Where(card => IsOther(card) && card.IsAllowedInRun(player.RunState))
+                .TakeRandom(count, player.RunState.Rng.CombatCardGeneration)
+                .Select(card => combat.CreateCard(card, player)).ToList();
+        }
+        else
+        {
+            var matching = GetPool(player, card => IsOther(card) && card.Type == top.Type);
+            options = Roll(player, matching.Length > 0 ? matching : GetPool(player, IsOther, anyColor: true), count);
+        }
         await Choose(context, player, options, int.MaxValue);
     }
 

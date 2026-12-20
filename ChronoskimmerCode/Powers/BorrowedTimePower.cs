@@ -1,3 +1,7 @@
+using System.Runtime.CompilerServices;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Hooks;
+using Chronoskimmer.ChronoskimmerCode.UI;
 using BaseLib.Hooks;
 using BaseLib.Utils;
 using BaseLib.Utils.Attributes;
@@ -17,38 +21,54 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 [CustomID("CHRONOSKIMMER-FUTURE_MES_PROBLEM_POWER")]
 public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 {
-    private SortedDictionary<int, int> _dueByTurn = [];
-    internal int PendingDamage => _dueByTurn.Values.Sum();
+    private sealed class Debt(int turn, int amount, DelayedAttack? visual)
+    {
+        internal int Turn { get; } = turn;
+        internal int Amount { get; set; } = amount;
+        internal DelayedAttack? Visual { get; set; } = visual;
+    }
+
+    private List<Debt> _debts = [];
+    internal int PendingDamage => _debts.Sum(debt => debt.Amount);
 
     protected override void DeepCloneFields()
     {
         base.DeepCloneFields();
-        _dueByTurn = [];
+        _debts = [];
     }
 
-    internal void Defer(int damage)
+    internal bool Defer(int damage, Creature? dealer, bool attack)
     {
-        if (damage <= 0 || Owner.Player?.PlayerCombatState is not { } combat) return;
-        // Use this player's turns so extra turns also advance the debt.
-        int due = combat.TurnNumber + 1;
-        _dueByTurn[due] = _dueByTurn.GetValueOrDefault(due) + damage;
+        if (damage <= 0 || Owner.Player is not { PlayerCombatState: { } combat } player) return false;
+        // Track the debtor's turns so extra turns advance the debt too.
+        DelayedAttack? visual = attack && dealer?.Side == CombatSide.Enemy
+            ? new(null, damage, 1, null, IsAttack: true, DebugOwner: player) : null;
+        _debts.Add(new Debt(combat.TurnNumber + 1, damage, visual));
+        if (visual is not null) DelayedOrbFx.QueuedDebt(Owner, dealer!, visual);
+        return true;
     }
 
-    public override Task BeforeBlockGained(Creature creature, decimal amount, ValueProp props, MegaCrit.Sts2.Core.Models.CardModel? cardSource)
-        => creature == Owner && amount > 0
-            ? Settle((int)amount)
-            : Task.CompletedTask;
+    internal bool Tracks(DelayedAttack entry) => _debts.Any(debt => ReferenceEquals(debt.Visual, entry));
 
     internal Task Settle(int amount)
     {
-        foreach (int turn in _dueByTurn.Keys.ToArray())
+        bool trace = ChronoskimmerConfig.TraceDeferredDamage;
+        int before = trace ? PendingDamage : 0;
+        while (amount > 0 && _debts.Count > 0)
         {
-            int prevented = Math.Min(amount, _dueByTurn[turn]);
-            _dueByTurn[turn] -= prevented;
+            var debt = _debts[0];
+            int prevented = Math.Min(amount, debt.Amount);
+            debt.Amount -= prevented;
             amount -= prevented;
-            if (_dueByTurn[turn] == 0) _dueByTurn.Remove(turn);
-            if (amount == 0) break;
+            if (debt.Amount == 0) _debts.RemoveAt(0);
+            else if (debt.Visual is { } visual)
+            {
+                debt.Visual = visual with { DamagePerHit = debt.Amount };
+                DelayedOrbFx.Replace(visual, debt.Visual);
+            }
         }
+        if (trace)
+            MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} block_paid={before - PendingDamage} debt_after={PendingDamage}");
         return Task.CompletedTask;
     }
 
@@ -67,14 +87,71 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 
     internal async Task Resolve(bool consume, int throughTurn = int.MaxValue)
     {
-        var due = _dueByTurn.Keys.TakeWhile(turn => turn <= throughTurn).ToArray();
-        int total = due.Sum(turn => _dueByTurn[turn]);
-        if (consume)
-            foreach (int turn in due) _dueByTurn.Remove(turn);
+        var due = _debts.TakeWhile(debt => debt.Turn <= throughTurn).ToArray();
+        int total = due.Sum(debt => debt.Amount);
         if (total <= 0 || !Owner.IsAlive) return;
+        if (consume)
+        {
+            foreach (var debt in due)
+                if (debt.Visual is { } visual) DelayedOrbFx.BeginStrike(Owner, visual, waitForImpact: false);
+            _debts.RemoveRange(0, due.Length);
+        }
+        MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
         await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
+        if (SharedHpPool.Absorbing(Owner) is { } pool)
+        {
+            // Settled debt is HP loss too, so a linked player pays it from the shared pool.
+            int own = pool.Absorb(Owner, total);
+            if (own > 0) await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - own));
+            var victims = pool.TakeCollapseVictims();
+            if (victims.Count > 0) await CreatureCmd.Kill(victims);
+            return;
+        }
         await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
     }
+}
+
+// The native block command uses the fully modified amount for conversion, while the
+// preview hook still presents this character as gaining no regular Block.
+[HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.GainBlock),
+    [typeof(Creature), typeof(decimal), typeof(ValueProp), typeof(CardPlay), typeof(bool)])]
+internal static class PayDebtWithBlock
+{
+    private static bool Prefix(Creature creature, decimal amount, ValueProp props, CardPlay? cardPlay,
+        ref Task<decimal> __result)
+    {
+        if (creature.GetPower<ChronoskimmerBorrowedTimePower>() is not { } debt
+            || creature.CombatState is not { } combat || creature.IsDead || CombatManager.Instance.IsOverOrEnding)
+            return true;
+        __result = ConvertBlock(combat, debt, creature, amount, props, cardPlay);
+        return false;
+    }
+
+    private static async Task<decimal> ConvertBlock(ICombatState combat, ChronoskimmerBorrowedTimePower debt,
+        Creature target, decimal amount, ValueProp props, CardPlay? play)
+    {
+        await Hook.BeforeBlockGained(combat, target, amount, props, play?.Card);
+        int converted = DelayedBlock.Calculate(combat, target, amount, props, play?.Card, play, out var modifiers);
+        await Hook.AfterModifyingBlockAmount(combat, 0, play?.Card, play, modifiers);
+        await debt.Settle(Math.Max(0, converted));
+        await Hook.AfterBlockGained(combat, target, 0, props, play?.Card);
+        return 0;
+    }
+}
+
+[HarmonyPatch(typeof(CreatureCmd), "GetDamageResults")]
+internal static class RecordDeferredDamageDealer
+{
+    private static readonly ConditionalWeakTable<DamageResult, Creature> Dealers = new();
+
+    private static void Postfix(Creature? dealer, DamageResults __result)
+    {
+        if (dealer?.Side != CombatSide.Enemy) return;
+        foreach (var result in __result.AllResults())
+            Dealers.TryAdd(result, dealer);
+    }
+
+    internal static Creature? GetDealer(DamageResult result) => Dealers.TryGetValue(result, out var dealer) ? dealer : null;
 }
 
 // At this point the game has calculated the hit and redirects. Update the actual results before
@@ -82,28 +159,66 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 [HarmonyPatch(typeof(CreatureCmd), "ApplyDamageResults")]
 internal static class DeferHpLoss
 {
-    private static readonly Action<DamageResult, int> SetUnblocked =
-        AccessTools.MethodDelegate<Action<DamageResult, int>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.UnblockedDamage)));
-    private static readonly Action<DamageResult, int> SetOverkill =
-        AccessTools.MethodDelegate<Action<DamageResult, int>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.OverkillDamage)));
-    private static readonly Action<DamageResult, bool> SetKilled =
-        AccessTools.MethodDelegate<Action<DamageResult, bool>>(
-            AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.WasTargetKilled)));
+            // DamageResult properties are init-only, so use reflection setters directly.
+        private static readonly System.Reflection.PropertyInfo UnblockedProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.UnblockedDamage))!;
+        private static readonly System.Reflection.PropertyInfo OverkillProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.OverkillDamage))!;
+        private static readonly System.Reflection.PropertyInfo KilledProp =
+            typeof(DamageResult).GetProperty(nameof(DamageResult.WasTargetKilled))!;
 
-    private static void Prefix(ICombatState? combatState, DamageResults results)
-    {
-        if (combatState is null) return;
-        foreach (var result in results.AllResults())
+        private static void SetUnblocked(DamageResult result, int value) => UnblockedProp.SetValue(result, value);
+        private static void SetOverkill(DamageResult result, int value) => OverkillProp.SetValue(result, value);
+        private static void SetKilled(DamageResult result, bool value) => KilledProp.SetValue(result, value);
+
+        private static bool Prefix(ICombatState? combatState, DamageResults results)
         {
-            if (result.Receiver.GetPower<ChronoskimmerBorrowedTimePower>() is not { } borrowed) continue;
-            int damage = result.UnblockedDamage + result.OverkillDamage;
-            if (damage <= 0) continue;
-            borrowed.Defer(damage);
-            SetUnblocked(result, 0);
-            SetOverkill(result, 0);
-            SetKilled(result, false);
+            if (combatState is null) return true;
+            bool trace = ChronoskimmerConfig.TraceDeferredDamage;
+            if (trace)
+            {
+                var summary = string.Join(",", results.AllResults().Select(r => (r.Receiver.IsPlayer ? "player" : "other") + ":" + (r.UnblockedDamage + r.OverkillDamage)));
+                MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} ApplyDamageResults patch enter results={summary}");
+            }
+            foreach (var result in results.AllResults())
+            {
+                int damage = result.UnblockedDamage + result.OverkillDamage;
+                if (damage <= 0) continue;
+                var target = result.Receiver;
+                var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
+                int before = borrowed?.PendingDamage ?? 0;
+                bool deferred = borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
+                    result.Props.HasFlag(ValueProp.Move)) == true;
+                if (target.IsPlayer && (borrowed is not null || trace))
+                    MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+                if (deferred)
+                {
+                    SetUnblocked(result, 0);
+                    SetOverkill(result, 0);
+                    SetKilled(result, false);
+                }
+                else if (SharedHpPool.Absorbing(target) is { } pool)
+                {
+                    // The pool takes the loss. The player only loses HP if this empties the pool.
+                    int own = pool.Absorb(target, damage);
+                    SetUnblocked(result, Math.Min(own, target.CurrentHp));
+                    SetOverkill(result, Math.Max(0, own - target.CurrentHp));
+                    SetKilled(result, own > 0 && own >= target.CurrentHp);
+                }
+            }
+            return true;
         }
-    }
+
+        // When the shared pool empties, every other linked player dies with the one who was hit.
+        private static void Postfix(ICombatState? combatState, ref Task __result)
+        {
+            if (SharedHpPool.For(combatState) is { Collapsed: true } pool) __result = Collapse(__result, pool);
+        }
+
+        private static async Task Collapse(Task original, SharedHpPool pool)
+        {
+            await original;
+            var victims = pool.TakeCollapseVictims();
+            if (victims.Count > 0) await CreatureCmd.Kill(victims);
+        }
 }

@@ -1,0 +1,15 @@
+Playtest 15.3 card wording parity
+
+Compared the supplied Cards-15-3.csv with the English in-game card descriptions and keyword display. Values shown by dynamic variables, normal keyword styling, energy icons, punctuation, and capitalization are treated as equivalent unless they change the meaning or make a discrepancy visible to a player.
+
+- Clarity. The CSV allows choosing a card in the draw pile without a qualification. The game now excludes cards with Unplayable.
+- Glimpse Chaos. The CSV lists Exhaust for both versions. The game removes it on upgrade, following the written playtest 15.2 instructions. Both instances of Discover are bold in-game.
+- Adaptive Riposte. The CSV gives the no-damage branch first. The game describes the damage branch first. Both give Delayed Block if you take damage and deal area Delayed Damage otherwise.
+- Time To End This! The CSV says “Deal 5 damage and Delayed damage X times.” The game shows both amounts independently and specifies X + 1 on the upgraded card. Both sources classify it as an Attack.
+- Reverberations. The CSV spells the title “Reverbarations.” The game uses “Reverberations.”
+- Chaos Form. The CSV says “add a random card” and lists Ethereal on both versions. The game explicitly allows any color and removes Ethereal on upgrade, following the written playtest 15 instructions. The game uses a Star icon and hover tips for Strength, Dexterity, and Summon.
+- Chronology. The CSV groups both damage amounts and both Block amounts at 5. The game uses the current persistent values and shows the Delayed amounts separately if preview modifiers make them unequal. Exhaust is displayed as a keyword.
+- Prophecy Fulfilled. The CSV says “each for each time you’ve Scried this combat.” The game says “each time you Scry” and applies the reduction until played.
+- Lessons of the Past. The CSV includes Unplayable in the description and says “gain” Strength and Dexterity. The game displays Buried and Unplayable together on a keyword line, and says you “have” extra Strength and Dexterity while the card is in hand or discard.
+- Phaser. The CSV describes X hits. The game shows the actual hit count on the generated card.
+- Minor phrasing. Branching Paths lists “between” instead of “from.” Curiosity says “have … more options to choose from” instead of “see … more options.” Echoing Strike says “every turn” instead of “each turn.” Rewind says “deck” where the game specifies the draw pile. Wanderlust’s upgrade says “Reduce its cost by 1” in the CSV and “It costs 1 less” in-game. These descriptions have the same effects.

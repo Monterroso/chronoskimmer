@@ -9,13 +9,45 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.ValueProps;
+using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
 [CustomID("CHRONOSKIMMER-ON_A_TIMER_POWER")]
 public sealed class OnATimerPower : ChronoskimmerBuff
 {
+    private CardPile? _drawPile;
+    private bool _pulsing;
+
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        _drawPile = Owner.Player?.PlayerCombatState?.DrawPile;
+        if (_drawPile is not null)
+        {
+            _drawPile.ContentsChanged += UpdatePulse;
+            UpdatePulse();
+        }
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        if (_drawPile is not null) _drawPile.ContentsChanged -= UpdatePulse;
+        _drawPile = null;
+        if (_pulsing) StopPulsing();
+        _pulsing = false;
+        return Task.CompletedTask;
+    }
+
+    private void UpdatePulse()
+    {
+        bool shouldPulse = _drawPile is { } pile && pile.Cards.Count <= 6 && pile.Cards.Any(card => card is OnATimer);
+        if (shouldPulse == _pulsing) return;
+        _pulsing = shouldPulse;
+        if (_pulsing) StartPulsing();
+        else StopPulsing();
+    }
+
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player.Creature == Owner ? count + Amount : count;
 }
@@ -23,12 +55,26 @@ public sealed class OnATimerPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER")]
 public sealed class LessonsOfThePastPower : ChronoskimmerBuff
 {
-    public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
-        => (dealer ?? cardSource?.Owner.Creature) == Owner && props.IsPoweredAttack() ? Amount : 0;
+    private int _granted;
 
-    public override decimal ModifyBlockAdditive(Creature target, decimal block, ValueProp props, CardModel? source, CardPlay? play)
-        => (source?.Owner.Creature ?? target) == Owner && props.IsPoweredCardOrMonsterMoveBlock() ? Amount : 0;
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+        => Reconcile(Owner, Amount, new ThrowingPlayerChoiceContext());
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
+        Creature? applier, CardModel? cardSource)
+        => power == this ? Reconcile(Owner, Amount, context) : Task.CompletedTask;
+
+    public override Task AfterRemoved(Creature oldOwner)
+        => Reconcile(oldOwner, 0, new ThrowingPlayerChoiceContext());
+
+    private async Task Reconcile(Creature owner, int desired, PlayerChoiceContext context)
+    {
+        int change = desired - _granted;
+        if (change == 0 || owner.CombatState is null || !owner.IsAlive) return;
+        _granted = desired;
+        await PowerCmd.Apply<StrengthPower>(context, owner, change, owner, null, silent: true);
+        await PowerCmd.Apply<DexterityPower>(context, owner, change, owner, null, silent: true);
+    }
 }
 
 internal static class PilePassives

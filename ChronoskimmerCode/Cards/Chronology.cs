@@ -19,7 +19,8 @@ public sealed class Chronology() : ChronoskimmerCard(2, CardType.Attack, CardRar
     gainsBlock: true)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords
-        => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage, ChronoskimmerKeywords.DelayedBlock];
+        => [CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage];
+    protected override CardKeyword[] AddOnUpgrade => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         base.ExtraHoverTips.Append(HoverTipFactory.Static(StaticHoverTip.Fatal));
@@ -65,7 +66,7 @@ public sealed class Chronology() : ChronoskimmerCard(2, CardType.Attack, CardRar
         bool fatal = countsForFatal && attack.Results.SelectMany(hits => hits).Any(hit => hit.WasTargetKilled);
         await Delay(context, play, target, value);
         await Block(play, value);
-        await DelayBlock(context, play, value);
+        if (IsUpgraded) await DelayBlock(context, play, value);
         if (fatal) Improve();
     }
 

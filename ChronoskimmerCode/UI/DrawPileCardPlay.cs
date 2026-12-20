@@ -13,6 +13,10 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -35,10 +39,27 @@ internal static class DrawPileCardPlay
         AccessTools.FieldRefAccess<NPlayerHand, NCardPlay?>("_currentCardPlay");
     private static readonly AccessTools.FieldRef<NPlayerHand, HashSet<NHandCardHolder>> AwaitingQueue =
         AccessTools.FieldRefAccess<NPlayerHand, HashSet<NHandCardHolder>>("_holdersAwaitingQueue");
+    private static readonly AccessTools.FieldRef<NMouseCardPlay, bool> ShortcutPlay =
+        AccessTools.FieldRefAccess<NMouseCardPlay, bool>("_skipStartCardDrag");
     private static readonly Action<NHandCardHolder> StopAnimations =
         AccessTools.MethodDelegate<Action<NHandCardHolder>>(AccessTools.Method(typeof(NHandCardHolder), "StopAnimations"));
     private static readonly Action<NPlayerHand, NCardHolder> OnHolderPressed =
         AccessTools.MethodDelegate<Action<NPlayerHand, NCardHolder>>(AccessTools.Method(typeof(NPlayerHand), "OnHolderPressed"));
+
+    private static readonly Func<NPlayerHand, bool> CanPlayCards =
+        AccessTools.MethodDelegate<Func<NPlayerHand, bool>>(AccessTools.Method(typeof(NPlayerHand), "CanPlayCards"));
+    private static readonly Action<NPlayerHand, NHandCardHolder, bool> StartCardPlay =
+        AccessTools.MethodDelegate<Action<NPlayerHand, NHandCardHolder, bool>>(AccessTools.Method(typeof(NPlayerHand), "StartCardPlay"));
+
+    internal static bool TryShortcut(NHandCardHolder? holder)
+    {
+        if (holder is null || !IsLive(holder) || !holder.IsVisibleInTree() || !Edges.TryGetValue(holder, out var edge)
+            || holder.CardModel is not { } card || !edge.Relic.CanPlayEdge(card, edge.Bottom)
+            || NPlayerHand.Instance is not { } hand || hand.CurrentMode != NPlayerHand.Mode.Play
+            || NOverlayStack.Instance?.ScreenCount > 0 || !CanPlayCards(hand)) return false;
+        StartCardPlay(hand, holder, true);
+        return true;
+    }
 
     internal static void Attach(NPlayerHand hand, NHandCardHolder holder, Control preview, DrawPileRelic relic, bool bottom)
     {
@@ -58,7 +79,14 @@ internal static class DrawPileCardPlay
         {
             if (!RealityCardPin.IsPinned(holder) && !IsBeingPlayed(holder) && !hand.InCardPlay)
             {
-                holder.ZIndex = 3;
+                if (IsMultiplayer)
+                {
+                    // The preview sits under the multiplayer player list. Raise only the
+                    // drawing order: the list keeps its input so players stay targetable.
+                    holder.ZAsRelative = false;
+                    holder.ZIndex = HoverAbovePlayerListZ;
+                }
+                else holder.ZIndex = 3;
                 holder.SetAngleInstantly(0);
                 holder.SetTargetScale(HoverScale);
             }
@@ -75,6 +103,7 @@ internal static class DrawPileCardPlay
     internal static void ResetHover(NHandCardHolder holder)
     {
         if (RealityCardPin.IsPinned(holder) || IsBeingPlayed(holder) || !Edges.TryGetValue(holder, out var edge)) return;
+        holder.ZAsRelative = true;
         holder.ZIndex = edge.Bottom ? 0 : 1;
         holder.SetTargetAngle(edge.Angle);
         holder.SetTargetScale(RestScale);
@@ -147,6 +176,7 @@ internal static class DrawPileCardPlay
         holder.CancelDrag();
         if (holder.GetParent() != edge.Preview) holder.Reparent(edge.Preview, false);
         holder.Position = edge.Position;
+        holder.ZAsRelative = true;
         holder.ZIndex = edge.Bottom ? 0 : 1;
         holder.SetAngleInstantly(edge.Angle);
         holder.SetScaleInstantly(RestScale);
@@ -185,9 +215,27 @@ internal static class DrawPileCardPlay
     {
         private static void Postfix(NMouseCardPlay __instance, ref bool __result)
         {
-            if (__result && __instance.Holder is { } holder && Edges.TryGetValue(holder, out var edge))
-                __result = !edge.ReturnZone.HasPoint(edge.Preview.GetGlobalMousePosition());
+            if (__result && __instance.Holder is { } holder && Edges.TryGetValue(holder, out var edge)
+                && !ShortcutPlay(__instance))
+            {
+                var mouse = edge.Preview.GetGlobalMousePosition();
+                // The preview overlaps the multiplayer player list. A name there is a valid
+                // target, so hovering it must not count as returning the card.
+                __result = !edge.ReturnZone.HasPoint(mouse) || IsOverPlayerList(mouse);
+            }
         }
+    }
+
+    private const int HoverAbovePlayerListZ = 20;
+
+    private static bool IsMultiplayer => RunManager.Instance.NetService.Type.IsMultiplayer();
+
+    internal static bool IsOverPlayerList(Vector2 globalPoint)
+    {
+        if (!IsMultiplayer || NRun.Instance?.GlobalUi.MultiplayerPlayerContainer is not { } list
+            || !list.IsVisibleInTree()) return false;
+        return list.FindChildren("*", nameof(NMultiplayerPlayerState), true, false).OfType<NMultiplayerPlayerState>()
+            .Any(state => state.IsVisibleInTree() && state.GetGlobalRect().HasPoint(globalPoint));
     }
 
     [HarmonyPatch(typeof(NPlayerHand), "ReturnHolderToHand")]

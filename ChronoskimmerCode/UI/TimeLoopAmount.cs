@@ -11,6 +11,6 @@ internal static class TimeLoopAmount
     private static void Postfix(NPower __instance)
     {
         if (__instance.Model is TimeLoopPower loop)
-            __instance.GetNode<MegaLabel>("%AmountLabel").SetTextAutoSize($"{loop.DisplayAmount}%");
+            __instance.GetNode<MegaLabel>("%AmountLabel").SetTextAutoSize($"{Math.Min(99, loop.DisplayAmount)}%");
     }
 }
