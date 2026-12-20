@@ -8,15 +8,15 @@ public class ChronoskimmerCardPool : CustomCardPoolModel
 {
     public override string Title => ChronoskimmerCharacter.CharacterId; //This is not a display name.
 
-    public override string BigEnergyIconPath => "charui/big_energy.png".ImagePath();
-    public override string TextEnergyIconPath => "charui/text_energy.png".ImagePath();
+    public override string BigEnergyIconPath => "charui/energy/energy-small.png".ImagePath();
+    public override string TextEnergyIconPath => "charui/energy/energy-tiny.png".ImagePath();
 
 
     /* These HSV values will determine the color of your card back.
     They are applied as a shader onto an already colored image,
     so it may take some experimentation to find a color you like.
     Generally they should be values between 0 and 1. */
-    public override float H => 0.76f; //Hue; changes the color.
+    public override float H => 0.4451f; //Hue; changes the color.
     public override float S => 1f; //Saturation
     public override float V => 1f; //Brightness
 

@@ -19,12 +19,14 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
 [Pool(typeof(TokenCardPool))]
-[CustomID("CHRONOSKIMMER-PHASER")]
-public sealed class Phaser() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-NOW_TOKEN")]
+public sealed class NowToken() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
     protected override int[] RealityValueIndices => [2];
+    protected override int DelayedDamageDisplayValue => 3;
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 15), (-1, -1)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (-1, -1), (7, 10)];
     internal int Hits
     {
         get => DynamicVars["Value2"].IntValue;
@@ -36,7 +38,9 @@ public sealed class Phaser() : ChronoskimmerCard(1, CardType.Attack, CardRarity.
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (Hits > 0) await Attack(context, play, Scale(9, 15), Hits);
+        if (Hits <= 0 || play.Target is not { } target) return;
+        await Attack(context, play, Value(1), Hits);
+        if (target.IsHittable) await Delay(context, play, target, Value(3), Hits);
     }
 }
 

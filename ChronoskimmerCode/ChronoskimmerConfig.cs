@@ -1,0 +1,86 @@
+using BaseLib.Config;
+
+namespace Chronoskimmer.ChronoskimmerCode;
+
+[ConfigHoverTipsByDefault]
+internal sealed class ChronoskimmerConfig : SimpleModConfig
+{
+    [ConfigSection("Basic")]
+    public static bool TraceDeferredDamage { get; set; }
+
+    public static bool StatIcons { get; set; } = true;
+
+    [ConfigTextInput(MaxLength = 32)]
+    public static string TopdeckShortcut { get; set; } = "Shift+1";
+
+    [ConfigTextInput(MaxLength = 32)]
+    public static string BottomdeckShortcut { get; set; } = "Shift+2";
+
+    [ConfigSection("Scry")]
+    [ConfigSlider(-50, 50, 1, Format = "{0:0}%")]
+    public static float ScryTopOffsetX { get; set; }
+
+    [ConfigSlider(-50, 50, 1, Format = "{0:0}%")]
+    public static float ScryTopOffsetY { get; set; }
+
+    [ConfigSlider(-50, 50, 1, Format = "{0:0}%")]
+    public static float ScryBottomOffsetX { get; set; }
+
+    [ConfigSlider(-50, 50, 1, Format = "{0:0}%")]
+    public static float ScryBottomOffsetY { get; set; }
+
+    [ConfigSection("DelayedDamageVfx")]
+    public static bool DelayedDamageEffects { get; set; } = true;
+
+    public static bool OrbPhysicsLogging { get; set; }
+
+    public static bool DraggableOrbs { get; set; } = true;
+
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float FireworkVolumePercent { get; set; } = 50f;
+
+    [ConfigSlider(0, 25)]
+    public static int OrbsPerEnemy { get; set; } = 5;
+
+    [ConfigSlider(0, 25)]
+    public static int AreaOrbs { get; set; } = 5;
+
+    [ConfigSlider(5, 500, 1)]
+    public static float OrbSpeed { get; set; } = 100f;
+
+    [ConfigSlider(0.5, 4, 0.1)]
+    public static float OrbSizeMultiplier { get; set; } = 2f;
+
+    [ConfigSlider(-200, 200, 1)]
+    public static float AreaOrbHeightOffset { get; set; }
+
+    [ConfigSlider(0, 400, 5, Format = "{0:0}%")]
+    public static float OrbDepthPercent { get; set; } = 100f;
+
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float OrbTrailOpacity { get; set; } = 100f;
+
+    [ConfigSlider(10, 315, 5, Format = "{0:0}%")]
+    public static float OrbAccelerationPercent { get; set; } = 100f;
+
+    [ConfigSlider(0, 180, 1, Format = "{0:0}%")]
+    public static float OrbJumpAccelerationPercent { get; set; } = 100f;
+
+    [ConfigSlider(50, 100, 1, Format = "{0:0}%")]
+    public static float ClusterSpeedInfluence { get; set; } = 80f;
+
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float OrbitTiltPercent { get; set; } = 10f;
+
+    [ConfigIgnore]
+    public static float OrbJumpAcceleration => 90f * OrbJumpAccelerationPercent;
+
+    [ConfigIgnore]
+    public static float OrbAcceleration => 1.6f * OrbAccelerationPercent;
+
+    [ConfigIgnore]
+    public static float OrbDepthInfluence => OrbDepthPercent / 200f;
+
+    [ConfigIgnore]
+    public static float AreaOrbHeight => AreaOrbHeightOffset - 105;
+}

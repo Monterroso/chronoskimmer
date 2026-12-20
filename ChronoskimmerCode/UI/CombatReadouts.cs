@@ -20,6 +20,9 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
@@ -48,8 +51,8 @@ internal static class CombatReadouts
         ExtraCombatUi.RegisterCombatUiElement((ui, player, combat) =>
         {
             if (!combat.Players.Any(p => p.Character is ChronoskimmerCharacter || p.Relics.OfType<DrawPileRelic>().Any())) return;
-            var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 50 };
-            ui.AddChild(layer);
+            var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            AddAtHandOrder(ui, layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
             var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
@@ -88,7 +91,7 @@ internal static class CombatReadouts
 
             timer.Timeout += () =>
             {
-                if (!CombatManager.Instance.IsInProgress)
+                if (!CanShow())
                 {
                     if (layer.Visible && area.Visible) NHoverTipSet.Remove(area);
                     layer.Hide();
@@ -157,11 +160,7 @@ internal static class CombatReadouts
                 {
                     string text = $"[color=#00ffc6]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
                     if (areaText.Text != text) areaText.Text = text;
-                    var inventory = NRun.Instance?.GlobalUi.RelicInventory;
-                    var bar = inventory?.GetGlobalRect() ?? default;
-                    float relicBottom = inventory?.RelicNodes.Where(relic => relic.IsVisibleInTree())
-                        .Select(relic => relic.GetGlobalRect().End.Y).DefaultIfEmpty(bar.Position.Y + 48).Max() ?? 64;
-                    areaPhase = FloatReadout(area, new Vector2(ui.GetViewportRect().Size.X * 0.57f, relicBottom + 14),
+                    areaPhase = FloatReadout(area, AreaAnchor(ui.GetViewportRect().Size),
                         mouse, areaPhase, targeting);
                 }
                 tick++;
@@ -178,6 +177,29 @@ internal static class CombatReadouts
                 return $"[color={color}]{($"{owner} {entry.DamagePerHit}{hits}").TrimStart()}[/color]";
             }
         });
+    }
+
+    internal static void AddAtHandOrder(NCombatUi ui, Control layer)
+    {
+        var hand = ui.Hand;
+        var parent = hand.GetParent();
+        parent.AddChild(layer);
+        parent.MoveChild(layer, hand.GetIndex());
+        layer.ZIndex = hand.ZIndex;
+    }
+
+    internal static bool CanShow() => CombatManager.Instance.IsInProgress
+        && NCapstoneContainer.Instance?.CurrentCapstoneScreen is null
+        && NMapScreen.Instance?.IsOpen != true
+        && NOverlayStack.Instance?.Peek() is null or RealityOverlay;
+
+    internal static Vector2 AreaAnchor(Vector2 viewportSize)
+    {
+        var inventory = NRun.Instance?.GlobalUi.RelicInventory;
+        var bar = inventory?.GetGlobalRect() ?? default;
+        float bottom = inventory?.RelicNodes.Where(relic => relic.IsVisibleInTree())
+            .Select(relic => relic.GetGlobalRect().End.Y).DefaultIfEmpty(bar.Position.Y + 48).Max() ?? 64;
+        return new Vector2(viewportSize.X * 0.57f, bottom + 14);
     }
 
     private static void SetHover(Control control, bool targeting)
@@ -250,7 +272,7 @@ internal static class CombatReadouts
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
             bool deferred = DelayedDamagePower.IsDeferred(entry);
-            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
+            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{h.DamageBeforeMultipliers}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
             if (row.HasMeta("chronoskimmer_queue") && row.GetMeta("chronoskimmer_queue").AsString() == key) continue;
             row.SetMeta("chronoskimmer_queue", key);
             foreach (var child in row.GetChildren())
@@ -265,6 +287,7 @@ internal static class CombatReadouts
             foreach (var hit in item.Hits)
             {
                 if (groups.LastOrDefault() is { } last && last[0].Damage == hit.Damage
+                    && last[0].DamageBeforeMultipliers == hit.DamageBeforeMultipliers
                     && last[0].Modifiers.Select(ModifierKey).SequenceEqual(hit.Modifiers.Select(ModifierKey)))
                     last.Add(hit);
                 else groups.Add([hit]);
@@ -279,7 +302,7 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                var damageNumber = LabelOf(entry.DamagePerHit.ToString(), DamageColor);
+                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), DamageColor);
                 damageNumber.SetMeta("shape_reality_damage", true);
                 row.AddChild(damageNumber);
                 if (group.Count > 1)

@@ -1,3 +1,4 @@
+using BaseLib.Config;
 using System.Reflection;
 using Chronoskimmer.ChronoskimmerCode.UI;
 using HarmonyLib;
@@ -24,6 +25,7 @@ public static class MainFile
         Harmony harmony = new(ModId);
 
         harmony.PatchAll(assembly);
+        ModConfigRegistry.Register(ModId, new ChronoskimmerConfig());
         CombatReadouts.Register();
     }
 }

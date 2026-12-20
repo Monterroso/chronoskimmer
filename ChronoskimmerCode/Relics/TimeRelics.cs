@@ -1,3 +1,7 @@
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Models.Powers;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using System.Runtime.CompilerServices;
 using BaseLib.Commands;
@@ -17,6 +21,9 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Relics;
+using MegaCrit.Sts2.Core.Models.Cards;
+
+using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace Chronoskimmer.ChronoskimmerCode.Relics;
 
@@ -48,6 +55,14 @@ public abstract class DrawPileRelic : ChronoskimmerRelic, IAfterScryed
     {
         States.Remove(this);
         State.StartingHp = Owner.Creature.CurrentHp;
+        Status = RelicStatus.Normal;
+        InvokeDisplayAmountChanged();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCombatEnd(CombatRoom room)
+    {
+        States.Remove(this);
         Status = RelicStatus.Normal;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
@@ -145,6 +160,8 @@ public sealed class MercuryKnuckles : ChronoskimmerRelic
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Common;
 
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
+
     public override Task BeforeCombatStart()
     {
         _used = false;
@@ -168,6 +185,8 @@ public sealed class ClockworkGears : ChronoskimmerRelic
 {
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Uncommon;
+
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
 
     public override Task BeforeCombatStart()
     {
@@ -208,11 +227,14 @@ public sealed class RunicSphere : ChronoskimmerRelic
     }
 }
 
-[CustomID("CHRONOSKIMMER-DECREPIT_MAP")]
+[CustomID("CHRONOSKIMMER-TREASURE_MAP")]
 public sealed class DecrepitMap : ChronoskimmerRelic
 {
+    protected override string ArtName => "treasure_map";
     private bool _used;
     public override RelicRarity Rarity => RelicRarity.Rare;
+
+    public override Task AfterCombatEnd(CombatRoom room) => BeforeCombatStart();
 
     public override Task BeforeCombatStart()
     {
@@ -231,60 +253,66 @@ public sealed class DecrepitMap : ChronoskimmerRelic
     }
 }
 
-[CustomID("CHRONOSKIMMER-LIGHTCONE")]
-public sealed class Lightcone : ChronoskimmerRelic
+[CustomID("CHRONOSKIMMER-MOONDIAL")]
+public sealed class Moondial : ChronoskimmerRelic
 {
-    private bool _opening;
+    private int _shuffles;
+    protected override string ArtName => "moondial";
     public override RelicRarity Rarity => RelicRarity.Rare;
+    public override bool ShowCounter => true;
+    public override int DisplayAmount => _shuffles;
 
     public override Task BeforeCombatStart()
     {
-        _opening = true;
+        _shuffles = 1; // The opening deck shuffle precedes the first turn.
+        InvokeDisplayAmountChanged();
         return Task.CompletedTask;
     }
 
-    public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
+    public override async Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
     {
-        if (player != Owner || !_opening) return Task.CompletedTask;
-        _opening = false;
-        return Trigger(context);
+        if (shuffler != Owner) return;
+        _shuffles = (_shuffles + 1) % 2;
+        InvokeDisplayAmountChanged();
+        if (_shuffles != 0) return;
+        var pile = PileType.Draw.GetPile(Owner);
+        int count = Math.Min(pile.Cards.Count(CanDiscard), Owner.RunState.CurrentActIndex + 1);
+        if (count == 0) return;
+        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-MOONDIAL.prompt");
+        var prefs = new CardSelectorPrefs(prompt, count, count) { RequireManualConfirmation = true };
+        var selected = (await CardSelectCmd.FromCombatPile(context, pile, Owner, prefs, CanDiscard)).ToList();
+        if (selected.Count > 0)
+        {
+            Flash();
+            await CardCmd.Discard(context, selected);
+        }
     }
 
-    public override Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
-        => shuffler == Owner && !_opening ? Trigger(context) : Task.CompletedTask;
-
-    private Task Trigger(PlayerChoiceContext context)
-    {
-        Flash();
-        return OrderedScry.Execute(context, Owner, 3);
-    }
+    private static bool CanDiscard(CardModel card) => card is not OnATimer;
 }
 
 [CustomID("CHRONOSKIMMER-SNAIL_SHELL")]
 public sealed class SnailShell : ChronoskimmerRelic
 {
-    private bool _opening;
+    [SavedProperty]
+    public int CardsPlayed { get; set; }
     public override RelicRarity Rarity => RelicRarity.Shop;
+    public override bool ShowCounter => true;
+    public override int DisplayAmount => CardsPlayed;
 
-    public override Task BeforeCombatStart()
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        _opening = true;
-        return Task.CompletedTask;
-    }
+        if (play.Card.Owner != Owner || Owner.Creature.CombatState is not { } combat) return;
+        CardsPlayed = (CardsPlayed + 1) % 12;
+        InvokeDisplayAmountChanged();
+        if (CardsPlayed != 0) return;
 
-    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
-    {
-        if (player != Owner) return;
-        if (_opening && Owner.Creature.CombatState is { } combat)
-        {
-            _opening = false;
-            for (int i = 0; i < 3; i++)
-                await CardPileCmd.AddGeneratedCardToCombat(
-                    combat.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Slimed>(Owner),
-                    PileType.Draw, creator: null, position: CardPilePosition.Random);
-        }
         Flash();
-        await CardPileCmd.Draw(context, 1, Owner);
+        await PowerCmd.Apply<StrengthPower>(context, Owner.Creature, 2, Owner.Creature, null);
+        if (!CombatManager.Instance.IsInProgress) return;
+        var cards = new[] { combat.CreateCard<Slimed>(Owner), combat.CreateCard<Slimed>(Owner) };
+        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardsToCombat(cards,
+            PileType.Draw, Owner, CardPilePosition.Random));
     }
 }
 

@@ -68,13 +68,13 @@ public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardR
 {
     protected override int BlockDisplayValue => 1;
     protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6), (9, 12)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 6), (7, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Value(1));
         await DelayAll(context, play, Value(2));
+        await Block(play, Value(1));
     }
 }
 
@@ -201,12 +201,12 @@ public sealed class Realization() : ChronoskimmerCard(1, CardType.Skill, CardRar
 public sealed class ChaptersEnd() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 19)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Attack(context, play, Scale(14, 18));
+        await Attack(context, play, Value(1));
     }
 }
 
@@ -285,7 +285,7 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
         if (play.Target is null) return;
         await Block(play, Scale(8, 10));
         await Apply<WeakPower>(context, play.Target!, Scale(1, 2));
-        await Apply<WeakPower>(context, Owner.Creature, 2);
+        await Apply<WeakPower>(context, Owner.Creature, 1);
     }
 }
 
@@ -293,12 +293,12 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
 public sealed class TemporalWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 9)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Attack(context, play, Scale(8, 9));
+        await Attack(context, play, Value(1));
         await DiscoverySelection.Run(context, Owner, card => card.Type == CardType.Attack &&
             card.Rarity == (IsUpgraded ? CardRarity.Uncommon : CardRarity.Common), 0, exhaust: true, source: this);
     }

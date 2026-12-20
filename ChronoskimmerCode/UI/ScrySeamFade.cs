@@ -12,6 +12,8 @@ internal sealed class ScrySeamFade(bool upper)
     private static readonly Dictionary<Shader, Shader?> ShaderVariants = [];
     private readonly Dictionary<CanvasItem, AppliedMaterial> _applied = [];
     private readonly HashSet<CanvasItem> _visible = [];
+    private ShaderMaterial? _plainFade;
+    private float _seam = float.NaN;
 
     private const string FadeUniforms = """
         uniform bool chronoskimmer_scry_upper;
@@ -51,34 +53,38 @@ internal sealed class ScrySeamFade(bool upper)
         if (viewport.Size.Y <= 0) return;
         var rect = grid.GetGlobalRect();
         float seam = ((upper ? rect.End.Y : rect.Position.Y) - viewport.Position.Y) / viewport.Size.Y;
+        bool moved = seam != _seam;
+        _seam = seam;
+        if (moved) _plainFade?.SetShaderParameter("chronoskimmer_scry_seam", seam);
         foreach (var holder in grid.CurrentlyDisplayedCardHolders)
-            if (holder.CardNode is { } card) Visit(card, seam);
+            if (holder.CardNode is { Model: { Affliction: null } } card) Visit(card, moved);
 
         foreach (var item in _applied.Keys.Where(item => !_visible.Contains(item)).ToArray())
             Restore(item);
     }
 
-    private void Visit(Node node, float seam)
+    private void Visit(Node node, bool moved)
     {
         if (node is CanvasGroup group)
         {
-            Apply(group, seam);
+            Apply(group, moved);
             return;
         }
 
         if (node is TextureRect or Label or RichTextLabel or NinePatchRect or ColorRect or Sprite2D
             or AnimatedSprite2D or Polygon2D or Panel or PanelContainer)
-            Apply((CanvasItem)node, seam);
+            Apply((CanvasItem)node, moved);
 
-        foreach (var child in node.GetChildren()) Visit(child, seam);
+        foreach (var child in node.GetChildren()) Visit(child, moved);
     }
 
-    private void Apply(CanvasItem item, float seam)
+    private void Apply(CanvasItem item, bool moved)
     {
         _visible.Add(item);
         if (_applied.TryGetValue(item, out var existing) && item.Material == existing.Faded)
         {
-            existing.Faded.SetShaderParameter("chronoskimmer_scry_seam", seam);
+            if (moved && existing.Faded != _plainFade)
+                existing.Faded.SetShaderParameter("chronoskimmer_scry_seam", _seam);
             return;
         }
 
@@ -93,7 +99,8 @@ internal sealed class ScrySeamFade(bool upper)
         var shader = original is ShaderMaterial material && material.Shader is { } native
             ? VariantFor(native) : item is CanvasGroup ? CanvasGroupDefault : Plain;
         if (shader is null) return;
-        var fade = new ShaderMaterial { Shader = shader };
+        var fade = shader == Plain ? _plainFade ??= new ShaderMaterial { Shader = shader }
+            : new ShaderMaterial { Shader = shader };
         if (original is ShaderMaterial nativeMaterial && nativeMaterial.Shader is { } originalShader)
             foreach (var uniform in originalShader.GetShaderUniformList())
             {
@@ -102,7 +109,7 @@ internal sealed class ScrySeamFade(bool upper)
                 if (value.VariantType != Variant.Type.Nil) fade.SetShaderParameter(name, value);
             }
         fade.SetShaderParameter("chronoskimmer_scry_upper", upper);
-        fade.SetShaderParameter("chronoskimmer_scry_seam", seam);
+        fade.SetShaderParameter("chronoskimmer_scry_seam", _seam);
         _applied.Add(item, new(original, fade, item.UseParentMaterial));
         item.UseParentMaterial = false;
         item.Material = fade;

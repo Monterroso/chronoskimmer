@@ -7,13 +7,14 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
-internal readonly record struct EnemyDebuffForecast(bool Weak, bool Shrink, int StrengthLoss)
+internal readonly record struct EnemyDebuffForecast(bool Weak, bool Shrink, int StrengthLoss, int TenderRecovery)
 {
     public static EnemyDebuffForecast For(Creature player)
     {
-        if (player.CombatState is not { CurrentSide: CombatSide.Player } combat || !player.IsPlayer
-            || player.GetPowerAmount<ArtifactPower>() > 0)
+        if (player.CombatState is not { CurrentSide: CombatSide.Player } combat || !player.IsPlayer)
             return default;
+        int tenderRecovery = player.GetPower<TenderPower>()?.DisplayAmount ?? 0;
+        if (player.GetPowerAmount<ArtifactPower>() > 0) return new(false, false, 0, tenderRecovery);
 
         bool weak = false, shrink = false;
         int strengthLoss = 0;
@@ -46,7 +47,7 @@ internal readonly record struct EnemyDebuffForecast(bool Weak, bool Shrink, int 
             }
         }
         return new(weak && player.GetPower<WeakPower>() is null,
-            shrink && player.GetPower<ShrinkPower>() is null, strengthLoss);
+            shrink && player.GetPower<ShrinkPower>() is null, strengthLoss, tenderRecovery);
     }
 
     public decimal WeakMultiplier(Creature dealer, CardModel source)

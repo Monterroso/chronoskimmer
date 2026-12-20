@@ -28,6 +28,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-TIME_WALK")]
 public sealed class TimeWalk() : ChronoskimmerCard(4, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override int CostUpgrade => -1;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -52,13 +53,23 @@ public sealed class InstantGratification() : ChronoskimmerCard(2, CardType.Power
 [CustomID("CHRONOSKIMMER-CHAOS_FORM")]
 public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, ChronoskimmerKeywords.Discover];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([
+        HoverTipFactory.FromPower<StrengthPower>(), HoverTipFactory.FromPower<DexterityPower>(),
+        HoverTipFactory.Static(StaticHoverTip.SummonStatic)
+    ]);
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        base.AddExtraArgsToDescription(description);
+        description.Add("Stars", 1);
+    }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<StrengthPower>(context, Owner.Creature, 2);
         await Apply<DexterityPower>(context, Owner.Creature, 2);
-        await Apply<ChaosFormPower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<ChaosFormPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (IsUpgraded) power?.AddDiscoveryStack();
     }
 }
 
@@ -70,7 +81,9 @@ public sealed class FutureMesProblem() : ChronoskimmerCard(3, CardType.Power, Ca
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1);
+        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem played slot={Owner.Creature.CombatId}");
+        var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
+        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem applied slot={Owner.Creature.CombatId} power_applied={power is not null}");
     }
 }
 
@@ -140,9 +153,17 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
     {
         foreach (var card in await Select(context, PileType.Draw))
         {
-            await CardCmd.AutoPlay(context, card, null);
-            if (card.Pile?.Type != PileType.Exhaust) await CardCmd.AutoPlay(context, card, null);
-            if (card.Pile?.Type != PileType.Exhaust) await CardCmd.Exhaust(context, card);
+            // An existing Exhaust would prevent the second play.
+            bool alreadyExhausts = card.Keywords.Contains(CardKeyword.Exhaust);
+            if (alreadyExhausts) card.RemoveKeyword(CardKeyword.Exhaust);
+            try { await CardCmd.AutoPlay(context, card, null); }
+            finally
+            {
+                if (!card.Keywords.Contains(CardKeyword.Exhaust))
+                    card.AddKeyword(CardKeyword.Exhaust);
+            }
+            if (card.Pile?.Type is not (null or PileType.Exhaust))
+                await CardCmd.AutoPlay(context, card, null);
         }
     }
 }
@@ -203,17 +224,17 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override bool HasEnergyCostX => true;
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<Phaser>())];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard(ModelDb.Card<NowToken>())];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int amount = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
+        int amount = ResolveEnergyXValue() + (IsUpgraded ? 2 : 1);
         await Attack(context, play, Scale(9, 15));
         if (CombatState is not { } combat || !CombatManager.Instance.IsInProgress) return;
-        var expunger = combat.CreateCard<Phaser>(Owner);
+        var expunger = combat.CreateCard<NowToken>(Owner);
         expunger.Hits = amount;
-        await CardPileCmd.AddGeneratedCardToCombat(expunger, PileType.Play, creator: Owner);
-        await CardPileCmd.Add(expunger, PileType.Draw, CardPilePosition.Random, this);
+        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(expunger,
+            PileType.Draw, creator: Owner, position: CardPilePosition.Random));
     }
 }
 
@@ -262,9 +283,7 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Attack, CardRarity.
             .OfType<MonsterPerformedMoveEntry>().LastOrDefault(entry => entry.Monster == monster) is { } previous)
             monster.SetMoveImmediate(previous.Move, forceTransition: true);
         if (!CombatManager.Instance.IsInProgress) return;
-        var hand = PileType.Hand.GetPile(Owner);
-        foreach (var card in hand.Cards.Reverse().ToArray())
-            await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top, this);
+        await UI.OrderedHandSelection.MoveToTop(context, this, required: true);
     }
 }
 
@@ -273,11 +292,10 @@ public sealed class Wanderlust() : ChronoskimmerCard(2, CardType.Power, CardRari
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Innate];
-
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<WanderlustPower>(context, Owner.Creature, 1);
+        var power = await PowerCmd.Apply<WanderlustPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (IsUpgraded) power?.AddDiscountedStack();
     }
 }
 
@@ -305,9 +323,12 @@ public sealed class DoubleTime() : ChronoskimmerCard(1, CardType.Skill, CardRari
     }
 }
 
+[Pool(typeof(MegaCrit.Sts2.Core.Models.CardPools.TokenCardPool))]
 [CustomID("CHRONOSKIMMER-DEJA_VU_STRIKE")]
 public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy)
 {
+    public override bool CanBeGeneratedInCombat => false;
+    public override bool CanBeGeneratedByModifiers => false;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
     protected override int DamageDisplayValue => 1;
 
@@ -348,9 +369,15 @@ public sealed class OnATimer() : ChronoskimmerCard(2, CardType.Skill, CardRarity
 
         private static void Postfix(CardModel __instance, ref string __result)
         {
-            if (__instance is not OnATimer) return;
+            CardKeyword otherKeyword = __instance switch
+            {
+                OnATimer => CardKeyword.Retain,
+                LessonsOfThePast => CardKeyword.Unplayable,
+                _ => CardKeyword.None
+            };
+            if (otherKeyword == CardKeyword.None) return;
             string buried = CardText(ChronoskimmerKeywords.Buried);
-            string retain = CardText(CardKeyword.Retain);
+            string retain = CardText(otherKeyword);
             var lines = __result.Split('\n').ToList();
             int a = lines.IndexOf(buried), b = lines.IndexOf(retain);
             if (a < 0 || b < 0) return;
