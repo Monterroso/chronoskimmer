@@ -107,8 +107,8 @@
   "CHRONOSKIMMER-TEMPORAL_FLEX_POWER.description": "This Strength expires at the start of your next turn.",
   "CHRONOSKIMMER-TEMPORAL_FLEX_POWER.smartDescription": "Lose {Amount} [gold]Strength[/gold] at the start of your next turn.",
   "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT_POWER.title": "Quantum Entanglement",
-  "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT_POWER.description": "Linked allies absorb damage that would be lethal, using their spare HP.",
-  "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT_POWER.smartDescription": "Linked allies absorb damage that would be lethal, using their spare HP.",
+  "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT_POWER.description": "Linked allies share an HP pool. Remaining debt is divided among surviving linked players when combat ends.",
+  "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT_POWER.smartDescription": "Linked allies share an HP pool. Remaining debt is divided among surviving linked players when combat ends.",
   "CHRONOSKIMMER-THE_OTHER_YOU_POWER.title": "The Other You",
   "CHRONOSKIMMER-THE_OTHER_YOU_POWER.description": "Instant damage is duplicated as Delayed damage for the rest of this turn.",
   "CHRONOSKIMMER-THE_OTHER_YOU_POWER.smartDescription": "Instant damage is duplicated as Delayed damage for the rest of this turn."

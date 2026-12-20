@@ -26,6 +26,8 @@ public static class MainFile
 
         harmony.PatchAll(assembly);
         ModConfigRegistry.Register(ModId, new ChronoskimmerConfig());
+        if (ChronoskimmerConfig.TraceDeferredDamage)
+            Powers.ChronoskimmerBorrowedTimePower.Trace("damage tracing enabled");
         CombatReadouts.Register();
     }
 }

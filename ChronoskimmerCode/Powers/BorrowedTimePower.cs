@@ -31,6 +31,8 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
     private List<Debt> _debts = [];
     internal int PendingDamage => _debts.Sum(debt => debt.Amount);
 
+    internal static void Trace(string message) => GD.Print($"[Chronoskimmer Deferred HP] {message}");
+
     protected override void DeepCloneFields()
     {
         base.DeepCloneFields();
@@ -68,7 +70,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             }
         }
         if (trace)
-            MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} block_paid={before - PendingDamage} debt_after={PendingDamage}");
+            Trace($"slot={Owner.CombatId} block_paid={before - PendingDamage} debt_after={PendingDamage}");
         return Task.CompletedTask;
     }
 
@@ -96,7 +98,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
                 if (debt.Visual is { } visual) DelayedOrbFx.BeginStrike(Owner, visual, waitForImpact: false);
             _debts.RemoveRange(0, due.Length);
         }
-        MainFile.Logger.Info($"[Deferred HP] slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
+        Trace($"slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
         await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
         await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
     }
@@ -166,23 +168,23 @@ internal static class DeferHpLoss
         foreach (var result in results.AllResults())
         {
             int damage = result.UnblockedDamage + result.OverkillDamage;
-            if (damage <= 0) continue;
             var target = result.Receiver;
             var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
             int before = borrowed?.PendingDamage ?? 0;
-            bool deferred = borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
+            bool deferred = damage > 0 && borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
                 result.Props.HasFlag(ValueProp.Move)) == true;
             if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
-                MainFile.Logger.Info($"[Deferred HP] round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+                ChronoskimmerBorrowedTimePower.Trace($"round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} blocked={result.BlockedDamage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+            if (damage <= 0) continue;
             if (deferred)
             {
                 SetUnblocked(result, 0);
                 SetOverkill(result, 0);
                 SetKilled(result, false);
             }
-            else if (target.GetPower<QuantumEntanglementPower>() is { } entanglement)
+            else if (target.IsPlayer)
             {
-                int local = entanglement.ProtectFromLethalHit(result, damage);
+                int local = QuantumEntanglementPower.Redirect(target, damage);
                 if (local == damage) continue;
                 SetUnblocked(result, Math.Min(local, target.CurrentHp));
                 SetOverkill(result, Math.Max(0, local - target.CurrentHp));

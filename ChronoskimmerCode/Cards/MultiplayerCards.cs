@@ -49,6 +49,7 @@ public sealed class QuantumEntanglement() : ChronoskimmerMultiplayerCard(3, Card
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (CombatState is not { } combat) return;
+        QuantumEntanglementPower.Start(combat);
         foreach (var player in combat.Players.Where(player => player.Creature.IsAlive))
             if (player.Creature.GetPower<QuantumEntanglementPower>() is null)
                 await Apply<QuantumEntanglementPower>(context, player.Creature, 1);

@@ -16,6 +16,13 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigTextInput(MaxLength = 32)]
     public static string BottomdeckShortcut { get; set; } = "Shift+2";
 
+    [ConfigSection("Scry")]
+    [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
+    public static float ScryIconHorizontalOffset { get; set; }
+
+    [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
+    public static float ScryIconVerticalOffset { get; set; }
+
     [ConfigSection("DelayedDamageVfx")]
     public static bool DelayedDamageEffects { get; set; } = true;
 

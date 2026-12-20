@@ -10,6 +10,7 @@ using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -339,7 +340,8 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
         if (alive && !target.IsAlive)
         {
             await PlayerCmd.GainEnergy(Value(2), Owner);
-            await Discover(context, _ => true);
+            if (!CombatManager.Instance.IsOverOrEnding)
+                await Discover(context, _ => true);
         }
     }
 }
