@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Reflection;
 using System.Reflection.Emit;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
 using Chronoskimmer.ChronoskimmerCode.UI;
@@ -170,11 +169,6 @@ internal static class DeferHpLoss
     [HarmonyPatch]
     private static class ComputeActualDamage
     {
-        private static readonly MethodInfo Native = AccessTools.Method(typeof(CreatureCmd), "GetDamageResults");
-        private static readonly Func<IRunState, ICombatState?, Creature, decimal, ValueProp, Creature?,
-            CardModel?, CardPlay?, DamageResults> Calculate = AccessTools.MethodDelegate<
-                Func<IRunState, ICombatState?, Creature, decimal, ValueProp, Creature?, CardModel?, CardPlay?, DamageResults>>(Native);
-
         private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.GetDeclaredMethods(typeof(CreatureCmd))
             .Single(method => method.Name == nameof(CreatureCmd.Damage)
                 && method.GetCustomAttribute<AsyncStateMachineAttribute>() is not null
@@ -183,24 +177,25 @@ internal static class DeferHpLoss
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var commit = AccessTools.Method(typeof(ComputeActualDamage), nameof(CalculateAndCommit));
+            var commit = AccessTools.Method(typeof(ComputeActualDamage), nameof(CommitActualDamage));
             foreach (var instruction in instructions)
             {
-                if (instruction.Calls(Native))
-                {
-                    instruction.opcode = OpCodes.Call;
-                    instruction.operand = commit;
-                }
                 yield return instruction;
+                if (instruction.operand is not MethodInfo native || native.DeclaringType != typeof(CreatureCmd)
+                    || native.Name != "GetDamageResults" || native.ReturnType != typeof(DamageResults))
+                    continue;
+
+                // Keep the native call and arguments. The beta changed its final argument,
+                // but the returned result and the actual damage coroutine are unchanged.
+                yield return new CodeInstruction(OpCodes.Dup);
+                yield return new CodeInstruction(OpCodes.Call, commit);
             }
         }
 
-        private static DamageResults CalculateAndCommit(IRunState run, ICombatState? combat, Creature target,
-            decimal damage, ValueProp props, Creature? dealer, CardModel? card, CardPlay? play)
+        private static void CommitActualDamage(DamageResults results)
         {
-            var result = Calculate(run, combat, target, damage, props, dealer, card, play);
-            Prefix(combat ?? target.CombatState, result);
-            return result;
+            var target = results.original.Receiver;
+            Prefix(target.CombatState ?? results.original.OriginalTarget?.CombatState, results);
         }
     }
 

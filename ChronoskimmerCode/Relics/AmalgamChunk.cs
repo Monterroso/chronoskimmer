@@ -37,7 +37,11 @@ public sealed class AmalgamChunk : ChronoskimmerRelic
     }
 
     public override decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
+        Creature? dealer, CardModel? cardSource
+#if STS2_115
+        , DamagePreviewTiming timing
+#endif
+        )
     {
         if (target != Owner.Creature || (_used && !_guarding) || props.HasFlag(ValueProp.Unblockable)
             || target.GetPower<BlockNextTurnPower>() is not { } power) return amount;
