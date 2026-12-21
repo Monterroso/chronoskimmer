@@ -19,6 +19,8 @@ Playtest 17.1 gives the cluster an independent rotation phase. When steering ret
 
 In multiplayer, each client shows an impact burst when combat reaches the corresponding hit. Each player can choose their own orb settings, and the damage timing stays independent of local animation. Single-player strikes retain their timed flight.
 
-Area orbs pulse quickly outward and contract more slowly, and the viewport limits their right edge. The orbit angle deviation defaults to 10%. A replaying orb returns from the impact point with an upward bounce. Area returns start at the explosion.
+Area orbs pulse quickly outward and contract more slowly, and the viewport limits their right edge. The orbit angle deviation defaults to 10%. Single-target replays bounce up from the impact point. Area replays return from the explosion without an upward bounce.
 
 Consecutive area entries launch 150 milliseconds apart in single-player before the damage queue finishes resolving the run. Each pulse uses one native area hit across its still-living recipients, and single-target entries divide consecutive runs. In multiplayer, native hit timing remains independent of each client’s orb settings. Area heads, sparks, and readouts use orange.
+
+Orb size resistance slows acceleration as diameter increases. The fifth delayed entry plays at 105% speed, increasing by five percentage points per entry to 300%. The speed applies to the current hit sequence only. Instant Gratification strikes directly. Its Time Loop repeats carry forward a local impulse in the travel direction with a small randomized angle.

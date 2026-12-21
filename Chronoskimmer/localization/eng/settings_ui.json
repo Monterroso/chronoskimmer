@@ -1,4 +1,6 @@
 {
+  "CHRONOSKIMMER-ORB_SIZE_RESISTANCE.title": "Orb size resistance",
+  "CHRONOSKIMMER-ORB_SIZE_RESISTANCE.hover.desc": "Increase this value to make larger orbs accelerate more slowly. Set it to zero to use the same acceleration for every size.",
   "CHRONOSKIMMER-SCRY.title": "Scry",
   "CHRONOSKIMMER-SCRY_ICON_HORIZONTAL_OFFSET.title": "Scry icon horizontal offset",
   "CHRONOSKIMMER-SCRY_ICON_HORIZONTAL_OFFSET.hover.desc": "Offset Top and Bottom badges by a percentage of the card frame width.",

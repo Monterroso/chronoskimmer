@@ -57,6 +57,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(10, 315, 5, Format = "{0:0}%")]
     public static float OrbAccelerationPercent { get; set; } = 100f;
 
+    [ConfigSlider(0, 200, 5, Format = "{0:0}%")]
+    public static float OrbSizeResistance { get; set; } = 100f;
+
     [ConfigSlider(0, 180, 1, Format = "{0:0}%")]
     public static float OrbJumpAccelerationPercent { get; set; } = 100f;
 

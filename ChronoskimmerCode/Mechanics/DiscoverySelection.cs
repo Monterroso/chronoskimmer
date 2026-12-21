@@ -31,7 +31,7 @@ internal static class DiscoverySelection
         "DODGE_AND_ROLL", "OUTMANEUVER",
         "CHRONOSKIMMER-NOT_NOW", "CHRONOSKIMMER-REPEAT_DEFEND",
         "CHRONOSKIMMER-EXPECT_PAIN", "CHRONOSKIMMER-ADAPTIVE_RIPOSTE",
-        "CHRONOSKIMMER-STOLEN_FUTURE", "CHRONOSKIMMER-DOPPELGANGER",
+        "CHRONOSKIMMER-STOLEN_FUTURE",
         "CHRONOSKIMMER-DOUBLE_TIME"
     };
 
@@ -104,7 +104,8 @@ internal static class DiscoverySelection
         {
             // The empty-pile exception can generate types normally excluded from Discover.
             var combat = player.Creature.CombatState;
-            options = ModelDb.AllCards.Where(card => IsOther(card) && card.IsAllowedInRun(player.RunState))
+            options = ModelDb.AllCards.Where(card => IsOther(card)
+                && card is not (Cards.Doppleganger or Cards.DejaVuStrike) && card.IsAllowedInRun(player.RunState))
                 .TakeRandom(count, player.RunState.Rng.CombatCardGeneration)
                 .Select(card => combat.CreateCard(card, player)).ToList();
         }

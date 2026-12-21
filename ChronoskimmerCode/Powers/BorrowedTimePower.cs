@@ -1,4 +1,7 @@
 using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Reflection.Emit;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
 using Chronoskimmer.ChronoskimmerCode.UI;
@@ -162,11 +165,54 @@ internal static class DeferHpLoss
         AccessTools.MethodDelegate<Action<DamageResult, bool>>(
             AccessTools.PropertySetter(typeof(DamageResult), nameof(DamageResult.WasTargetKilled)));
 
+    // Patch the actual damage coroutine, never the preview entry point. Commit as soon as
+    // final results exist so an overridden application path still sees the deferred hit.
+    [HarmonyPatch]
+    private static class ComputeActualDamage
+    {
+        private static readonly MethodInfo Native = AccessTools.Method(typeof(CreatureCmd), "GetDamageResults");
+        private static readonly Func<IRunState, ICombatState?, Creature, decimal, ValueProp, Creature?,
+            CardModel?, CardPlay?, DamageResults> Calculate = AccessTools.MethodDelegate<
+                Func<IRunState, ICombatState?, Creature, decimal, ValueProp, Creature?, CardModel?, CardPlay?, DamageResults>>(Native);
+
+        private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.GetDeclaredMethods(typeof(CreatureCmd))
+            .Single(method => method.Name == nameof(CreatureCmd.Damage)
+                && method.GetCustomAttribute<AsyncStateMachineAttribute>() is not null
+                && method.GetParameters()[1].ParameterType.GenericTypeArguments
+                    .Any(type => type.Name == "DamageTargetData")));
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var commit = AccessTools.Method(typeof(ComputeActualDamage), nameof(CalculateAndCommit));
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(Native))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = commit;
+                }
+                yield return instruction;
+            }
+        }
+
+        private static DamageResults CalculateAndCommit(IRunState run, ICombatState? combat, Creature target,
+            decimal damage, ValueProp props, Creature? dealer, CardModel? card, CardPlay? play)
+        {
+            var result = Calculate(run, combat, target, damage, props, dealer, card, play);
+            Prefix(combat ?? target.CombatState, result);
+            return result;
+        }
+    }
+
+    private sealed class ProcessedHit;
+    private static readonly ConditionalWeakTable<DamageResult, ProcessedHit> Processed = new();
+
     private static void Prefix(ICombatState? combatState, DamageResults results)
     {
         if (combatState is null) return;
         foreach (var result in results.AllResults())
         {
+            if (!Processed.TryAdd(result, new ProcessedHit())) continue;
             int damage = result.UnblockedDamage + result.OverkillDamage;
             var target = result.Receiver;
             var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
@@ -181,6 +227,7 @@ internal static class DeferHpLoss
                 SetUnblocked(result, 0);
                 SetOverkill(result, 0);
                 SetKilled(result, false);
+                result.IntendedHpLoss = 0;
             }
             else if (target.IsPlayer)
             {
