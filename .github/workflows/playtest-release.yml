@@ -1,0 +1,86 @@
+name: Playtest release
+
+# Builds claude/issue-<N> and publishes it as the playtest-issue-<N> prerelease.
+# Claude Code starts this through the API after it has built the branch and
+# opened the draft PR (it can't create releases itself). Run it by hand from the
+# Actions tab to rebuild after new commits.
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number (builds the claude/issue-<N> branch)
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: playtest-release-${{ inputs.issue }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: claude/issue-${{ inputs.issue }}
+          path: source
+          persist-credentials: false
+      - name: Record the commit
+        id: source
+        working-directory: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 9.0.x
+      - name: Install Godot 4.5.1 .NET
+        id: godot
+        run: bash control/.github/chronoskimmer/install-godot.sh
+      - name: Build and verify the playtest ZIP
+        working-directory: source
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+          ISSUE: ${{ inputs.issue }}
+        run: bash ../control/.github/chronoskimmer/build.sh "$GODOT" "$RUNNER_TEMP/Chronoskimmer-issue-$ISSUE.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playtest-zip
+          path: ${{ runner.temp }}/Chronoskimmer-issue-${{ inputs.issue }}.zip
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: .github/chronoskimmer
+          persist-credentials: false
+          path: control
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: playtest-zip
+          path: ${{ runner.temp }}/dist
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: bash control/.github/chronoskimmer/release.sh "$RUNNER_TEMP/dist/Chronoskimmer-issue-$ISSUE.zip"

@@ -1,0 +1,95 @@
+name: Playtest inputs
+
+# Claude Code cloud sessions can't download issue attachments. This copies each
+# new issue's text and attachments to a playtest-input/issue-<N> branch the
+# session can fetch, and deletes those branches once they're no longer needed.
+on:
+  issues:
+    types: [opened, closed]
+  delete:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  stage:
+    # Owner, members and collaborators, plus Valdicu3 (357551306), who files
+    # playtest issues. "[In Review]" verification issues have nothing to stage.
+    if: >-
+      github.event_name == 'issues' && github.event.action == 'opened' &&
+      !startsWith(github.event.issue.title, '[In Review]') && (
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+        github.event.issue.user.id == 357551306
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: playtest-input-${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: .github/chronoskimmer
+          persist-credentials: false
+          path: control
+      - name: Download the issue text and attachments
+        run: python3 control/.github/chronoskimmer/stage-inputs.py "$RUNNER_TEMP/input"
+      - name: Commit them to playtest-input/issue-N
+        working-directory: ${{ runner.temp }}/input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git init -q -b "playtest-input/issue-$ISSUE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "Inputs for playtest issue #$ISSUE"
+          git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" \
+            "HEAD:refs/heads/playtest-input/issue-$ISSUE"
+          echo "Staged on playtest-input/issue-$ISSUE:" >> "$GITHUB_STEP_SUMMARY"
+          ls -la >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    # Deletes playtest-input/issue-N once the issue is closed, its claude/issue-N
+    # branch is deleted, or every PR from that branch is closed or merged.
+    if: >-
+      github.event_name != 'issues' || github.event.action == 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Delete input branches that are no longer needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELETED_REF: ${{ github.event_name == 'delete' && github.event.ref || '' }}
+        run: |
+          set -euo pipefail
+          repo=$GITHUB_REPOSITORY
+          branches=$(gh api "repos/$repo/git/matching-refs/heads/playtest-input/issue-" \
+            --jq '.[].ref | sub("^refs/heads/"; "")')
+          for branch in $branches; do
+            n=${branch##*/issue-}
+            [[ "$n" =~ ^[0-9]+$ ]] || continue
+            reason=
+            if [[ "$DELETED_REF" == "claude/issue-$n" ]]; then
+              reason="claude/issue-$n was deleted"
+            elif [[ "$(gh api "repos/$repo/issues/$n" --jq .state)" == closed ]]; then
+              reason="issue #$n is closed"
+            else
+              states=$(gh api "repos/$repo/pulls?head=$GITHUB_REPOSITORY_OWNER:claude/issue-$n&state=all" --jq '.[].state')
+              if [[ -n "$states" && "$states" != *open* ]]; then
+                reason="every PR from claude/issue-$n is closed"
+              fi
+            fi
+            if [[ -n "$reason" ]]; then
+              gh api -X DELETE "repos/$repo/git/refs/heads/$branch"
+              echo "Deleted $branch: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
