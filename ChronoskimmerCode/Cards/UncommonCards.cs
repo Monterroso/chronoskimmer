@@ -105,19 +105,21 @@ public sealed class TimeDilation() : ChronoskimmerCard(0, CardType.Skill, CardRa
 }
 
 [CustomID("CHRONOSKIMMER-ADAPTIVE_RIPOSTE")]
-public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
+public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy, gainsBlock: true)
 {
-    protected override int BlockDisplayValue => 1;
-    protected override int DelayedBlockDisplayValue => 3;
-    protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(14, 18), (7, 9), (7, 9)];
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.DelayedDamage];
+    protected override int DamageDisplayValue => 1;
+    protected override int BlockDisplayValue => 2;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 9), (10, 13), (2, 3)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<VulnerablePower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Scale(14, 18));
-        var power = await PowerCmd.Apply<AdaptiveRipostePower>(context, Owner.Creature, Scale(7, 9), Owner.Creature, this);
-        if (power is not null) power.Source = this;
+        if (play.Target is not { } target) return;
+        bool attacking = target.Monster?.IntendsToAttack == true;
+        await Attack(context, play, Value(1));
+        if (CombatManager.Instance.IsOverOrEnding) return;
+        if (attacking) await Block(play, Value(2));
+        else if (target.IsAlive) await Apply<VulnerablePower>(context, target, Value(3));
     }
 }
 
@@ -125,7 +127,7 @@ public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Skill, Car
 public sealed class StolenFuture() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 5)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -172,7 +174,6 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
 [CustomID("CHRONOSKIMMER-PREMONITION")]
 public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromKeyword(CardKeyword.Retain)];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
@@ -248,9 +249,12 @@ public sealed class CarpeDiem() : ChronoskimmerCard(0, CardType.Power, CardRarit
     }
 }
 
+[Pool(typeof(MegaCrit.Sts2.Core.Models.CardPools.TokenCardPool))]
 [CustomID("CHRONOSKIMMER-DOPPELGANGER")]
 public sealed class Doppleganger() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Token, TargetType.Self)
 {
+    public override bool CanBeGeneratedInCombat => false;
+    public override bool CanBeGeneratedByModifiers => false;
     protected override bool HasEnergyCostX => true;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -353,14 +357,11 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
-    public override bool CanBeGeneratedInCombat => false;
-    public override bool CanBeGeneratedByModifiers => false;
-
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await DelayBlock(context, play, Scale(7, 10));
         var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Value(2), Owner.Creature, this);
-        if (applied is not null) applied.SetStartingHp(TimeRelic?.StartingHp ?? Owner.Creature.CurrentHp);
+        applied?.SetStartingHp(ContingencyPlanPower.StartingHpOf(Owner.Creature));
     }
 }
 
@@ -414,7 +415,7 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
 public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(25, 50)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(50, 75)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -434,6 +435,7 @@ public sealed class Inspiration() : ChronoskimmerCard(3, CardType.Attack, CardRa
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Attack(context, play, Scale(15, 20));
+        if (CombatManager.Instance.IsOverOrEnding) return;
         await Discover(context, card => !card.EnergyCost.CostsX && card.EnergyCost.Canonical >= 2, int.MaxValue, anyColor: true);
     }
 }

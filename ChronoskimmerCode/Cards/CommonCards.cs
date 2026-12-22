@@ -7,6 +7,7 @@ using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -73,8 +74,8 @@ public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardR
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Value(1));
         await DelayAll(context, play, Value(2));
+        if (!CombatManager.Instance.IsOverOrEnding) await Block(play, Value(1));
     }
 }
 
@@ -293,7 +294,7 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
 public sealed class TemporalWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

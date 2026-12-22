@@ -31,7 +31,7 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
         return damage;
     }
 
-    internal static int ReplayDamage(int damage, int percent, bool immediate)
+    internal static int ReplayDamage(int damage, int percent)
     {
         return (int)(damage * (long)Math.Clamp(percent, 0, 99) / 100);
     }

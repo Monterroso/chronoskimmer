@@ -22,6 +22,7 @@ internal sealed partial class DelayedOrbFx : Control
         internal Vector3 Velocity;
         internal Vector3 Acceleration;
         internal Motion Phase;
+        internal float PlaybackSpeed = 1f;
         internal float Age;
         internal bool LaunchPending;
         internal float LaunchSpeed;
@@ -216,6 +217,39 @@ internal sealed partial class DelayedOrbFx : Control
         layer.BounceOrb(target, entry, origin);
     }
 
+    internal static void ReboundArea(DelayedAttack entry, DelayedAttack original)
+    {
+        var layer = Layer(create: true);
+        if (layer is null) return;
+        if (original.AreaGroup is { } group && layer._areaStrikes.TryGetValue(group, out var strike))
+            layer.BounceOrb(null, entry, strike.Origin);
+        else
+            layer.QueueOrb(null, entry, borrowedFrom: null);
+    }
+
+    internal static Func<Task>? ImmediateStrike(Creature target, DelayedAttack entry, bool repeat)
+    {
+        if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: true) is not { } layer
+            || layer.CreatureBounds(target) is not { } bounds) return null;
+        var destination = bounds.GetCenter();
+        var source = layer.CreatureBounds(entry.Dealer)?.GetCenter() ?? layer.Size * new Vector2(0.22f, 0.52f);
+        var direction = (destination - source).Normalized();
+        if (direction.IsZeroApprox()) direction = Vector2.Right;
+        var origin = repeat ? destination : source;
+        var orb = layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
+        orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
+        if (repeat)
+        {
+            var velocity = direction.Rotated((float)GD.RandRange(-0.1 * Mathf.Pi, 0.1 * Mathf.Pi))
+                * (0.5f * ChronoskimmerConfig.OrbJumpAcceleration * JumpTime * layer._scale);
+            foreach (var mote in orb.Motes)
+                mote.Velocity = new Vector3(velocity.X, velocity.Y, 0);
+        }
+        layer._orbs.Add(orb);
+        bool wait = !RunManager.Instance.NetService.Type.IsMultiplayer();
+        return layer.StartStrike(orb, destination, wait, liftMultiplier: 0);
+    }
+
     private void BounceOrb(Creature? target, DelayedAttack entry, Vector3 origin)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects) return;
@@ -230,7 +264,7 @@ internal sealed partial class DelayedOrbFx : Control
         }
         var bounce = Create(entry, target, origin);
         bounce.NeedsForecast = true;
-        bounce.Velocity = new Vector3(0, -410 * _scale, 40 * _scale);
+        bounce.Velocity = new Vector3(0, target is null ? 0 : -410 * _scale, 40 * _scale);
         bounce.ReleaseAge = 0;
         _orbs.Add(bounce);
     }
@@ -259,26 +293,39 @@ internal sealed partial class DelayedOrbFx : Control
         // Multiplayer impacts follow the local damage callback without waiting on graphics.
         bool followDamage = waitForImpact && RunManager.Instance.NetService.Type.IsMultiplayer();
         if (entry.IsArea && entry.AreaGroup is { } area)
-            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly);
+            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly,
+                speed: Mechanics.DelayedPlayback.Speed);
 
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
             && orb.Phase == Motion.Orbit);
         if (orb is null) return null;
+        orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
         return followDamage ? layer.ClientImpact(orb, target, bounds.GetCenter(), firework: false)
             : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
 
-    internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay)
+    internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay, float speed)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
             || entry.AreaGroup is not { } area || Layer(create: false) is not { } layer) return;
-        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay);
+        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay, speed);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0)
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0, float speed = 1f)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
-            return existing.Callbacks.GetValueOrDefault(target);
+        {
+            if (existing.Callbacks.TryGetValue(target, out var callback)) return callback;
+            if (CreatureBounds(target) is not { } lateBounds) return null;
+            // Enemies summoned after the area split get their own visual branch.
+            var child = Create(entry, target, existing.Origin);
+            child.PlaybackSpeed = speed;
+            var center = lateBounds.GetCenter();
+            if (!followDamage) _orbs.Add(child);
+            return existing.Callbacks[target] = followDamage
+                ? ClientImpact(child, target, center, firework: true)
+                : StartStrike(child, center, wait, liftMultiplier: 0);
+        }
 
         var parent = _orbs.FirstOrDefault(orb => orb.Target is null && orb.Phase == Motion.Orbit
             && ReferenceEquals(area, orb.Entry.AreaGroup));
@@ -308,6 +355,7 @@ internal sealed partial class DelayedOrbFx : Control
             _areaStrikes.Add(area, new(callbacks, new Vector3(branch.Center.X, branch.Center.Y, 0)));
             parent.Target = target;
             parent.Entry = entry;
+            parent.PlaybackSpeed = speed;
             parent.FireworkOnImpact = true;
             parent.StartDelay = launchDelay;
             parent.LaunchDelay = launchDelay;
@@ -321,6 +369,7 @@ internal sealed partial class DelayedOrbFx : Control
         float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale;
         float delay = lift > 0 ? AreaJumpTime : 0;
         parent.Phase = Motion.AreaLift;
+        parent.PlaybackSpeed = speed;
         parent.StartDelay = delay;
         parent.LaunchDelay = launchDelay;
         parent.PlayLaunchSound = delay > 0;
@@ -331,6 +380,7 @@ internal sealed partial class DelayedOrbFx : Control
         {
             var child = Create(branch.Entry, enemy, apex);
             child.StartDelay = launchDelay + delay;
+            child.PlaybackSpeed = speed;
             _orbs.Add(child);
             callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
         }
@@ -368,7 +418,8 @@ internal sealed partial class DelayedOrbFx : Control
         var impacts = wait ? new Queue<Task>() : null;
         foreach (var mote in orb.Motes)
         {
-            mote.StrikeDuration = ImpactTime(mote.Index, ChronoskimmerConfig.ClusterSpeedInfluence);
+            mote.StrikeDuration = ImpactTime(mote.Index, ChronoskimmerConfig.ClusterSpeedInfluence)
+                / MathF.Sqrt(AccelerationFactor(orb.Size, ChronoskimmerConfig.OrbSizeResistance));
             mote.WindupOrigin = mote.Position;
             var velocity = mote.Velocity.LimitLength(1800 * _scale);
             float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale * liftMultiplier;
@@ -389,7 +440,7 @@ internal sealed partial class DelayedOrbFx : Control
         }
         Log(orb, "strike", orb.Motes[0]);
         var last = orb.Motes[^1];
-        return impacts is null ? null : WaitForImpacts(impacts, orb.StartDelay + last.WindupDuration + last.StrikeDuration);
+        return impacts is null ? null : WaitForImpacts(impacts, (orb.StartDelay + last.WindupDuration + last.StrikeDuration) / orb.PlaybackSpeed);
     }
 
     // The area orb accelerates upwards, then brakes to exactly zero vertical speed.
@@ -555,8 +606,8 @@ internal sealed partial class DelayedOrbFx : Control
             return;
         }
         _scale = Math.Max(0.1f, Math.Min(GetViewportRect().Size.X / 1920, GetViewportRect().Size.Y / 1080));
-        float dt = Math.Min(0.05f, (float)delta);
-        AdvanceFireworks(dt);
+        float frame = Math.Min(0.05f, (float)delta);
+        AdvanceFireworks(frame);
         RefillOrbs();
         if (_orbs.Count == 0)
         {
@@ -566,6 +617,7 @@ internal sealed partial class DelayedOrbFx : Control
         for (int i = _orbs.Count - 1; i >= 0; i--)
         {
             var orb = _orbs[i];
+            float dt = frame * orb.PlaybackSpeed;
             orb.Age += dt;
             if (orb.PlayLaunchSound && orb.StrikeElapsed + dt >= orb.LaunchDelay)
             {
@@ -829,7 +881,8 @@ internal sealed partial class DelayedOrbFx : Control
         // so a throw against the orbit does not acquire an immediate opposite component.
         orb.Acceleration = steering * influence * (displacement * Mathf.Lerp(10, 34, proximity)
             + (tangent - orb.Velocity) * (Mathf.Lerp(4, 10, proximity) * influence) + centripetal * proximity);
-        orb.Acceleration = orb.Acceleration.LimitLength(4800 * _scale);
+        orb.Acceleration = orb.Acceleration.LimitLength(4800 * _scale)
+            * AccelerationFactor(orb.Size, ChronoskimmerConfig.OrbSizeResistance);
         orb.Velocity += orb.Acceleration * dt;
         if (orb.LaunchSpeed > 0)
         {
@@ -838,6 +891,9 @@ internal sealed partial class DelayedOrbFx : Control
         }
         orb.Position += orb.Velocity * dt;
     }
+
+    private static float AccelerationFactor(float diameter, float percent)
+        => 1f / (1f + Math.Max(0, diameter - 10f) / 40f * Math.Max(0, percent) / 100f);
 
     private float AreaRightLimit(Orb orb)
         => Size.X - (orb.Size * 0.92f + 6) * _scale - ClusterRadius(orb);
