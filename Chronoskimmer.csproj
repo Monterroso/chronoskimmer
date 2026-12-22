@@ -11,6 +11,8 @@
         <AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
         <PathMap>$(AppOutputBase)=.\</PathMap>
         <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
+        <Sts2ApiVersion Condition="'$(Sts2ApiVersion)' == ''">0.115.0</Sts2ApiVersion>
+        <DefineConstants Condition="'$(Sts2ApiVersion)' == '0.115.0'">$(DefineConstants);STS2_115</DefineConstants>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -32,7 +34,7 @@
 
     <!-- Build server fallback. These assemblies have no runtime implementation. -->
     <ItemGroup Condition="'$(UseSts2ReferencePackage)' == 'true'">
-        <PackageReference Include="Book.StS2.RefLib" Version="0.114.0-beta" PrivateAssets="all" ExcludeAssets="runtime" />
+        <PackageReference Include="Book.StS2.RefLib" Version="$(Sts2ApiVersion)-beta" PrivateAssets="all" ExcludeAssets="runtime" />
     </ItemGroup>
 
     <ItemGroup Condition="$(Publicize)">
@@ -73,6 +75,8 @@
     </ItemGroup>
 
     <Target Name="CheckDependencyPaths" >
+        <Error Text="Sts2ApiVersion must be 0.114.0 or 0.115.0."
+               Condition="'$(Sts2ApiVersion)' != '0.114.0' And '$(Sts2ApiVersion)' != '0.115.0'" />
         <Error
                 Text=" Slay the Spire 2 data not found at path '$(Sts2DataDir)'"
                 Condition="'$(UseSts2ReferencePackage)' != 'true' And !Exists('$(Sts2DataDir)/sts2.dll')" />
@@ -102,10 +106,20 @@
                  Importance="high" />
     </Target>
 
+    <Target Name="CreateBuildManifest" BeforeTargets="CopyToModsFolderOnBuild;GodotPublish">
+        <PropertyGroup>
+            <BuildManifest>$(IntermediateOutputPath)mod/$(MSBuildProjectName).json</BuildManifest>
+            <SourceManifest>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/$(MSBuildProjectName).json"))</SourceManifest>
+            <BuildManifestContent>$([System.Text.RegularExpressions.Regex]::Replace($(SourceManifest), '("min_game_version":\s*")[^"]*', '${1}$(Sts2ApiVersion)'))</BuildManifestContent>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(BuildManifest)" Lines="$(BuildManifestContent)" Overwrite="true"
+                          WriteOnlyWhenDifferent="true" />
+    </Target>
+
     <Target Name="CopyToModsFolderOnBuild" AfterTargets="PostBuildEvent" Condition="'$(InstallMod)' == 'true'">
         <Message Text="Copying .dll .pdb and .json to mods folder." Importance="high" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
-        <Copy SourceFiles="$(AssemblyName).json" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
+        <Copy SourceFiles="$(BuildManifest)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
         <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
     </Target>
 
@@ -128,9 +142,9 @@
     <Target Name="GodotPublish" AfterTargets="Publish" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to mods folder" Importance="high"/>
         <MakeDir Directories="$(ModPackagePath)" />
-        <Copy SourceFiles="$(TargetPath);$(MSBuildProjectName).json" DestinationFolder="$(ModPackagePath)" />
+        <Copy SourceFiles="$(TargetPath);$(BuildManifest)" DestinationFolder="$(ModPackagePath)" />
         <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModPackagePath)/$(MSBuildProjectName).pck&quot;"
-              EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1"
+              EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;Sts2ApiVersion=$(Sts2ApiVersion)"
               ContinueOnError="false"/>
     </Target>
 </Project>
