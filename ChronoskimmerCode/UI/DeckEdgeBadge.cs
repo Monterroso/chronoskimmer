@@ -25,6 +25,10 @@ internal static class DeckEdgeBadge
         }
         float x = 0.01f * ChronoskimmerConfig.ScryIconHorizontalOffset;
         float y = 0.01f * ChronoskimmerConfig.ScryIconVerticalOffset;
+        // Scry refreshes every frame. Re-anchoring an unchanged badge invalidates the card layout.
+        var state = new Vector3(x, y, bottom is null ? 0 : bottom.Value ? 2 : 1);
+        if (badge.HasMeta("chronoskimmer_state") && badge.GetMeta("chronoskimmer_state").AsVector3() == state) return;
+        badge.SetMeta("chronoskimmer_state", state);
         // Move both anchors together so Godot never clamps the near edge against the old far edge.
         badge.SetAnchor(Side.Right, 1 + x, keepOffset: false, pushOppositeAnchor: true);
         badge.SetAnchor(Side.Left, 1 + x, keepOffset: false, pushOppositeAnchor: true);

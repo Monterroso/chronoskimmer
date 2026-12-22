@@ -21,7 +21,7 @@ Use `dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true` 
 
 | Feature | Behavior to playtest |
 |---|---|
-| Delayed damage | Live modifiers apply when the hit resolves, with Slow captured when queued. The preview includes supported Weak, Shrink, and Strength loss intents in v0.114.0. Test a Future Strike before and after killing a Shrinker Beetle. Thorns uses the game's normal retaliation. |
+| Delayed damage | Every damage modifier applies when the Delayed damage is applied. Only damage caps, such as Intangible, and Block apply when it resolves. Test a Future Strike, then gain Weak: the queued number must not change. Thorns uses the game's normal retaliation. |
 | Borrowed Time and Time Loop | Borrowed Time shows pending HP loss in the queue and health bar. Check that damage animates only when due or triggered by Stuck on Replay. Test Time Loop with Instant Gratification and verify the diminishing hits. |
 | Scry and deck edges | The native selection screen handles Scry discard, confirmation, card inspection, and peeking. Its footer uses native arrow buttons and card holders to reorder and display known and unknown cards. Deck-edge play uses the hand’s mouse controller, holder, and targeting. Test Sands of Time and Aeondust with cancellation, a drag into the play area, and multiplayer targeting. |
 | Card numbers | Immediate attack values use the native damage preview. Temporal Research uses native Fatal eligibility and saves the increase on the original deck card. Check Rewind after ending a turn with Block, and confirm Echoing Damage only uses contributions from the current fight. |

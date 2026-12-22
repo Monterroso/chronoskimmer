@@ -15,18 +15,17 @@ internal static class DelayedVigor
     private sealed record Snapshot(decimal Bonus);
     private static readonly ConditionalWeakTable<CardPlay, Snapshot> Plays = new();
 
-    internal static async Task<DelayedAttack> Capture(PlayerChoiceContext context, DelayedAttack entry)
+    internal static async Task<decimal> Capture(PlayerChoiceContext context, DelayedAttack entry)
     {
-        if (!entry.IsAttack || entry.FixedAmount || entry.Source is not { } card || entry.Play is not { } play)
-            return entry;
+        if (!entry.IsAttack || entry.Source is not { } card || entry.Play is not { } play) return 0;
         // Hybrid attacks may already have applied and spent Vigor on their immediate hit.
-        if (Plays.TryGetValue(play, out var saved)) return entry with { VigorBonus = saved.Bonus };
+        if (Plays.TryGetValue(play, out var saved)) return saved.Bonus;
         var power = entry.Dealer.GetPower<VigorPower>();
         decimal bonus = power?.ModifyDamageAdditive(null, entry.DamagePerHit, entry.Props, entry.Dealer, card, play) ?? 0;
         Plays.Add(play, new Snapshot(bonus));
         if (power is not null && bonus > 0)
             await PowerCmd.ModifyAmount(context, power, -bonus, entry.Dealer, card);
-        return entry with { VigorBonus = bonus };
+        return bonus;
     }
 
     [HarmonyPatch(typeof(VigorPower), nameof(VigorPower.BeforeAttack))]
@@ -46,12 +45,11 @@ internal static class DelayedVigor
     }
 
     [HarmonyPatch(typeof(VigorPower), nameof(VigorPower.ModifyDamageAdditive))]
-    private static class ExcludeLiveVigorFromQueuedHits
+    private static class ExcludeLiveVigorFromSnapshot
     {
         private static bool Prefix(Creature? target, CardModel? cardSource, CardPlay? cardPlay, ref decimal __result)
         {
-            if (!DelayedDamagePower.IsQueuedSource(cardSource, cardPlay)
-                || !DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return true;
+            if (!DelayedDamagePower.ExcludeLiveCharges(target, cardSource, cardPlay)) return true;
             __result = 0;
             return false;
         }

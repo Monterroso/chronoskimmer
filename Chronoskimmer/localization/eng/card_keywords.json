@@ -6,7 +6,7 @@
   "CHRONOSKIMMER-DISCOVER.title": "Discover",
   "CHRONOSKIMMER-DISCOVER.description": "Choose one of three random cards to add to your hand. Similar effects from the base game count as having this keyword for the purposes of triggered effects.",
   "CHRONOSKIMMER-DELAYEDDAMAGE.title": "Delayed Damage",
-  "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Delayed damage is resolved at the end of the enemy turn.\nSlow damage multiplier and effects that multiply the damage of a single attack, such as Pen Nib, are applied when the attack is played.\nEffects that apply to all attack damage, such as Weak and Vulnerable, apply when the damage is resolved.",
+  "CHRONOSKIMMER-DELAYEDDAMAGE.description": "Delayed damage is resolved at the end of the enemy turn. Damage modifiers are applied at the moment Delayed damage is applied.",
   "CHRONOSKIMMER-DELAYEDBLOCK.title": "Delayed Block",
   "CHRONOSKIMMER-DELAYEDBLOCK.description": "Gain this Block at the start of your next turn."
 }

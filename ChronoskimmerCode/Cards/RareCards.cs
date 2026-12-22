@@ -227,7 +227,7 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int amount = ResolveEnergyXValue() + (IsUpgraded ? 2 : 1);
+        int amount = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
         await Attack(context, play, Scale(9, 15));
         if (CombatState is not { } combat || !CombatManager.Instance.IsInProgress) return;
         var expunger = combat.CreateCard<NowToken>(Owner);

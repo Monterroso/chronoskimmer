@@ -48,6 +48,7 @@ public sealed class NowToken() : ChronoskimmerCard(1, CardType.Attack, CardRarit
 [CustomID("CHRONOSKIMMER-PATIENCE")]
 public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 2;
     protected override int DelayedDamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 30), (10, 15)];
