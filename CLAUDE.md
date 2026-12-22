@@ -12,7 +12,7 @@ When a session starts from a playtest issue, do the following.
    ```bash
    git ls-remote --heads origin | sed -n 's#.*refs/heads/\(review/chronoskimmer-playtest-[0-9][0-9-]*\)$#\1#p' | sort -V | tail -1
    ```
-   Create `claude/issue-<N>` from it. Push there, and open the draft PR against the base branch. This file and `.github/` exist only on `main`. You have already read this file.
+   Create `claude/issue-<N>` from it. Push there, and open the draft PR against the base branch. This file exists only on `main`. You have already read this file.
 2. **Scope:** change only the mod files: `Chronoskimmer/`, `ChronoskimmerCode/`, `design/`, `README.md`, `Chronoskimmer.csproj`, `Chronoskimmer.json`, `Chronoskimmer.sln`, `Sts2PathDiscovery.props`, `export_presets.cfg` and `project.godot`.
 3. **Build:** the environment already has `dotnet` and `godot` installed. Don't download them again. Run these from the repo root:
    ```bash
