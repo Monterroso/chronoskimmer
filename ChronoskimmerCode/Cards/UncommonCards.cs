@@ -21,8 +21,8 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
-[CustomID("CHRONOSKIMMER-STUNNING_BLOW")]
-public sealed class StunningBlow() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+[CustomID("CHRONOSKIMMER-DAZZLING_BLOW")]
+public sealed class DazzlingBlow() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
 
@@ -353,6 +353,7 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
 [CustomID("CHRONOSKIMMER-CONTINGENCY_PLAN")]
 public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];

@@ -18,10 +18,10 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     [ConfigSection("Scry")]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
-    public static float ScryIconHorizontalOffset { get; set; }
+    public static float ScryIconHorizontalOffset { get; set; } = 6f;
 
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
-    public static float ScryIconVerticalOffset { get; set; }
+    public static float ScryIconVerticalOffset { get; set; } = -16f;
 
     [ConfigSection("DelayedDamageVfx")]
     public static bool DelayedDamageEffects { get; set; } = true;
@@ -46,7 +46,7 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     public static float OrbSizeMultiplier { get; set; } = 2f;
 
     [ConfigSlider(-200, 200, 1)]
-    public static float AreaOrbHeightOffset { get; set; }
+    public static float AreaOrbHeightOffset { get; set; } = -60f;
 
     [ConfigSlider(0, 400, 5, Format = "{0:0}%")]
     public static float OrbDepthPercent { get; set; } = 100f;

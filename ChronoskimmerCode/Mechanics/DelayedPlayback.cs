@@ -11,7 +11,7 @@ internal static class DelayedPlayback
     private static readonly AsyncLocal<float> Rate = new();
     internal static float Speed => Math.Max(1, Rate.Value);
 
-    internal static float SpeedFor(int index) => Math.Min(3f, 1f + Math.Max(0, index - 3) * 0.05f);
+    internal static float SpeedFor(int index) => Math.Min(5f, 1f + Math.Max(0, index - 3) * 0.05f);
 
     internal static async Task Run(int index, Func<Task> action)
     {

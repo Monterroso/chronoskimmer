@@ -33,6 +33,11 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
     private List<Debt> _debts = [];
     internal int PendingDamage => _debts.Sum(debt => debt.Amount);
 
+    private static readonly AsyncLocal<Creature?> SettlingFor = new();
+
+    // Settled debt is dealt as an exact native hit, so it plays the damage effects without being deferred again.
+    internal static bool IsSettling(Creature? target) => target is not null && SettlingFor.Value == target;
+
     internal static void Trace(string message) => GD.Print($"[Chronoskimmer Deferred HP] {message}");
 
     protected override void DeepCloneFields()
@@ -43,7 +48,7 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
 
     internal bool Defer(int damage, Creature? dealer, bool attack)
     {
-        if (damage <= 0 || Owner.Player is not { PlayerCombatState: { } combat } player) return false;
+        if (damage <= 0 || IsSettling(Owner) || Owner.Player is not { PlayerCombatState: { } combat } player) return false;
         // Track the debtor's turns so extra turns advance the debt too.
         DelayedAttack? visual = attack && dealer?.Side == CombatSide.Enemy
             ? new(null, damage, 1, null, IsAttack: true, DebugOwner: player) : null;
@@ -101,8 +106,14 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             _debts.RemoveRange(0, due.Length);
         }
         Trace($"slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
-        await CreatureCmd.TriggerAnim(Owner, "Hit", 0f);
-        await CreatureCmd.SetCurrentHp(Owner, Math.Max(0, Owner.CurrentHp - total));
+        var previous = SettlingFor.Value;
+        SettlingFor.Value = Owner;
+        try
+        {
+            await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), Owner, total,
+                ValueProp.Unblockable | ValueProp.Unpowered, dealer: null, cardSource: null, cardPlay: null);
+        }
+        finally { SettlingFor.Value = previous; }
     }
 }
 
@@ -184,6 +195,7 @@ internal static class DeferHpLoss
                 if (instruction.operand is not MethodInfo native || native.DeclaringType != typeof(CreatureCmd)
                     || native.Name != "GetDamageResults" || native.ReturnType != typeof(DamageResults))
                     continue;
+                Transpiled = true;
 
                 // Keep the native call and arguments. The beta changed its final argument,
                 // but the returned result and the actual damage coroutine are unchanged.
@@ -195,14 +207,23 @@ internal static class DeferHpLoss
         private static void CommitActualDamage(DamageResults results)
         {
             var target = results.original.Receiver;
-            Prefix(target.CombatState ?? results.original.OriginalTarget?.CombatState, results);
+            Defer(target.CombatState ?? results.original.OriginalTarget?.CombatState, results);
         }
+    }
+
+    // When the actual damage coroutine is patched it is the only place a hit is deferred.
+    // Deferring again from ApplyDamageResults could record the same hit twice.
+    private static bool Transpiled;
+
+    private static void Prefix(ICombatState? combatState, DamageResults results)
+    {
+        if (!Transpiled) Defer(combatState, results);
     }
 
     private sealed class ProcessedHit;
     private static readonly ConditionalWeakTable<DamageResult, ProcessedHit> Processed = new();
 
-    private static void Prefix(ICombatState? combatState, DamageResults results)
+    private static void Defer(ICombatState? combatState, DamageResults results)
     {
         if (combatState is null) return;
         foreach (var result in results.AllResults())

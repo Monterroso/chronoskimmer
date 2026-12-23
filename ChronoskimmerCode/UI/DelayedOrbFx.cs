@@ -48,8 +48,15 @@ internal sealed partial class DelayedOrbFx : Control
         internal float RadiusScale;
         internal float SpeedScale;
         internal bool NeedsForecast;
+        // Time Loop re-summons this area orb when it explodes.
+        internal bool ReplayOnBurst;
+        // A re-summoned area orb that waits for its replay entry.
+        internal bool Provisional;
         internal Mote[] Motes = [];
     }
+
+    private readonly Dictionary<object, Orb> _replays = new(ReferenceEqualityComparer.Instance);
+    private static readonly ConditionalWeakTable<Creature, StrongBox<Vector3>> LastImpact = new();
 
     private sealed class Mote
     {
@@ -221,10 +228,42 @@ internal sealed partial class DelayedOrbFx : Control
     {
         var layer = Layer(create: true);
         if (layer is null) return;
+        if (original.AreaGroup is { } replayed && layer._replays.Remove(replayed, out var placeholder)
+            && layer._orbs.Contains(placeholder))
+        {
+            placeholder.Entry = entry;
+            placeholder.Provisional = false;
+            placeholder.Size = Diameter(entry.DamagePerHit);
+            layer.ResizeCluster(placeholder);
+            return;
+        }
         if (original.AreaGroup is { } group && layer._areaStrikes.TryGetValue(group, out var strike))
             layer.BounceOrb(null, entry, strike.Origin);
         else
             layer.QueueOrb(null, entry, borrowedFrom: null);
+    }
+
+    // Removes a re-summoned area orb whose replay did not happen.
+    internal static void DropReplay(object? group)
+    {
+        if (group is null || Layer(create: false) is not { } layer || !layer._replays.Remove(group, out var orb)) return;
+        if (layer._dragged == orb) layer._dragged = null;
+        layer._orbs.Remove(orb);
+    }
+
+    private void SummonReplay(Orb exploded, Vector3 origin)
+    {
+        exploded.ReplayOnBurst = false;
+        if (exploded.Entry.AreaGroup is not { } group || _replays.ContainsKey(group)) return;
+        int damage = Mechanics.DelayedForecast.ReplayDamage(exploded.Entry.DamagePerHit,
+            exploded.Entry.Dealer.GetPowerAmount<TimeLoopPower>());
+        if (damage <= 0) return;
+        var bounce = Create(exploded.Entry with { DamagePerHit = damage, Hits = 1 }, null, origin);
+        bounce.Provisional = true;
+        bounce.Velocity = new Vector3(0, 0, 40 * _scale);
+        bounce.ReleaseAge = 0;
+        _orbs.Add(bounce);
+        _replays[group] = bounce;
     }
 
     internal static Func<Task>? ImmediateStrike(Creature target, DelayedAttack entry, bool repeat)
@@ -240,6 +279,9 @@ internal sealed partial class DelayedOrbFx : Control
         orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
         if (repeat)
         {
+            // Continue in the direction the previous orb was travelling when it hit.
+            if (LastImpact.TryGetValue(target, out var impact) && !Point(impact.Value).IsZeroApprox())
+                direction = Point(impact.Value).Normalized();
             var velocity = direction.Rotated((float)GD.RandRange(-0.1 * Mathf.Pi, 0.1 * Mathf.Pi))
                 * (0.5f * ChronoskimmerConfig.OrbJumpAcceleration * JumpTime * layer._scale);
             foreach (var mote in orb.Motes)
@@ -286,7 +328,8 @@ internal sealed partial class DelayedOrbFx : Control
         }
     }
 
-    internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false)
+    internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false,
+        bool replay = false)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
@@ -294,7 +337,7 @@ internal sealed partial class DelayedOrbFx : Control
         bool followDamage = waitForImpact && RunManager.Instance.NetService.Type.IsMultiplayer();
         if (entry.IsArea && entry.AreaGroup is { } area)
             return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly,
-                speed: Mechanics.DelayedPlayback.Speed);
+                speed: Mechanics.DelayedPlayback.Speed, replay: replay);
 
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
             && orb.Phase == Motion.Orbit);
@@ -304,14 +347,15 @@ internal sealed partial class DelayedOrbFx : Control
             : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
 
-    internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay, float speed)
+    internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay, float speed, bool replay = false)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
             || entry.AreaGroup is not { } area || Layer(create: false) is not { } layer) return;
-        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay, speed);
+        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay, speed, replay);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0, float speed = 1f)
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0, float speed = 1f,
+        bool replay = false)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
         {
@@ -357,6 +401,7 @@ internal sealed partial class DelayedOrbFx : Control
             parent.Entry = entry;
             parent.PlaybackSpeed = speed;
             parent.FireworkOnImpact = true;
+            parent.ReplayOnBurst = replay;
             parent.StartDelay = launchDelay;
             parent.LaunchDelay = launchDelay;
             parent.PlayLaunchSound = ChronoskimmerConfig.OrbJumpAcceleration > 0;
@@ -369,6 +414,7 @@ internal sealed partial class DelayedOrbFx : Control
         float lift = Math.Max(0, ChronoskimmerConfig.OrbJumpAcceleration) * _scale;
         float delay = lift > 0 ? AreaJumpTime : 0;
         parent.Phase = Motion.AreaLift;
+        parent.ReplayOnBurst = replay;
         parent.PlaybackSpeed = speed;
         parent.StartDelay = delay;
         parent.LaunchDelay = launchDelay;
@@ -629,6 +675,7 @@ internal sealed partial class DelayedOrbFx : Control
                 if (AdvanceStrike(orb, dt))
                 {
                     if (orb.FireworkOnImpact) BurstFirework(orb, orb.Destination);
+                    if (orb.ReplayOnBurst) SummonReplay(orb, orb.Destination);
                     _orbs.RemoveAt(i);
                     continue;
                 }
@@ -645,6 +692,7 @@ internal sealed partial class DelayedOrbFx : Control
                     var apex = orb.Position + new Vector3(0, AreaLiftOffset(orb.StartDelay, orb.AreaLiftAcceleration) - previous, 0);
                     BurstFirework(orb, apex);
                     _orbs.RemoveAt(i);
+                    if (orb.ReplayOnBurst) SummonReplay(orb, apex);
                     continue;
                 }
                 float deltaY = AreaLiftOffset(liftTime, orb.AreaLiftAcceleration) - previous;
@@ -654,7 +702,7 @@ internal sealed partial class DelayedOrbFx : Control
             }
             else
             {
-                if (!StillQueued(orb) || OrbitBounds(orb) is not { } bounds)
+                if (!orb.Provisional && !StillQueued(orb) || OrbitBounds(orb) is not { } bounds)
                 {
                     if (_dragged == orb) _dragged = null;
                     _orbs.RemoveAt(i);
@@ -725,6 +773,7 @@ internal sealed partial class DelayedOrbFx : Control
                 allLanded = false;
                 continue;
             }
+            if (orb.Target is { } struck) LastImpact.AddOrUpdate(struck, new StrongBox<Vector3>(mote.Velocity));
             mote.Position = orb.Destination;
             mote.Landed = true;
             Log(orb, "impact", mote);
@@ -824,8 +873,7 @@ internal sealed partial class DelayedOrbFx : Control
         var target = orb.Target ?? orb.Entry.Dealer.CombatState?.HittableEnemies.FirstOrDefault();
         if (orb.NeedsForecast && target is not null)
         {
-            var multipliers = DelayedDamagePower.Project(target, [orb.Entry]).Entries
-                .SelectMany(entry => entry.Hits.Take(1)).SelectMany(hit => hit.Modifiers).Where(modifier => modifier.Additive == 0);
+            var multipliers = orb.Entry.Modifiers.Where(modifier => modifier.Additive == 0);
             foreach (var modifier in multipliers) orb.SpeedScale *= (float)modifier.Factor;
             orb.SpeedScale = Math.Clamp(orb.SpeedScale, 0.2f, 6);
             orb.NeedsForecast = false;
@@ -879,8 +927,12 @@ internal sealed partial class DelayedOrbFx : Control
         var centripetal = new Vector3(-cosine, -tilt * sine, -sine) * (desiredSpeed * Math.Abs(angularSpeed));
         // Blend force, never velocity. Tangential alignment returns more slowly than attraction
         // so a throw against the orbit does not acquire an immediate opposite component.
+        // While a thrown orb recovers, align only its on-screen velocity. Where the orbit points into
+        // the screen, a full 3D alignment turned the throw into depth motion and it appeared to stall.
+        var alignment = tangent - orb.Velocity;
+        if (orb.ReleaseAge >= 0) alignment = new Vector3(alignment.X, alignment.Y, alignment.Z * influence);
         orb.Acceleration = steering * influence * (displacement * Mathf.Lerp(10, 34, proximity)
-            + (tangent - orb.Velocity) * (Mathf.Lerp(4, 10, proximity) * influence) + centripetal * proximity);
+            + alignment * (Mathf.Lerp(4, 10, proximity) * influence) + centripetal * proximity);
         orb.Acceleration = orb.Acceleration.LimitLength(4800 * _scale)
             * AccelerationFactor(orb.Size, ChronoskimmerConfig.OrbSizeResistance);
         orb.Velocity += orb.Acceleration * dt;
@@ -1074,6 +1126,7 @@ internal sealed partial class DelayedOrbFx : Control
                 mote.Impact?.TrySetResult();
         _orbs.Clear();
         _waiting.Clear();
+        _replays.Clear();
         ClearFireworks();
         foreach (var view in _views.Values)
         {

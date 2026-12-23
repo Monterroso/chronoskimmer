@@ -20,6 +20,15 @@ internal static class DelayedBlock
 
     internal static bool IsCalculating => _calculating;
 
+    // Delayed block previews use the Delayed block calculation, which Future Me's Problem does not zero.
+    internal static void Preview(Action update)
+    {
+        bool previous = _calculating;
+        _calculating = true;
+        try { update(); }
+        finally { _calculating = previous; }
+    }
+
     internal static int Calculate(ICombatState combat, Creature owner, int amount, CardModel source, CardPlay? play)
         => Calculate(combat, owner, amount, ValueProp.Move, source, play, out _);
 

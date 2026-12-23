@@ -49,6 +49,8 @@ internal static class CardSaveMigration
             "CHRONOSKIMMER-MOMENTARY_INSIGHT" => ModelDb.Card<Manifesting>().Id,
             "CHRONOSKIMMER-TIMELINE_CROSSOVER" => ModelDb.Card<ParallelTimeline>().Id,
             "CHRONOSKIMMER-END_OF_TIME" => ModelDb.Card<NowOrNever>().Id,
+            "CHRONOSKIMMER-CONFIDENCE" => ModelDb.Card<Fear>().Id,
+            "CHRONOSKIMMER-STUNNING_BLOW" => ModelDb.Card<DazzlingBlow>().Id,
             _ => save.Id
         };
     }

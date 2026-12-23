@@ -47,6 +47,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected virtual int DelayedDamageDisplayValue => 0;
     protected virtual int BlockDisplayValue => 0;
     protected virtual int DelayedBlockDisplayValue => 0;
+    // The Block value of cards that only gain Delayed block.
+    protected virtual bool BlockIsDelayed => false;
     protected override IEnumerable<DynamicVar> CanonicalVars
         => DisplayValues.Select((value, index) => CreateDisplayValue(index + 1, value.Basic));
 
@@ -56,7 +58,9 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         if (number == DamageDisplayValue) return new DamageVar(name, value, ValueProp.Move);
         if (number == DelayedDamageDisplayValue)
             return new DelayedDamageVar(name, value, Type == CardType.Attack ? ValueProp.Move : ValueProp.Unpowered);
-        if (number == BlockDisplayValue || number == DelayedBlockDisplayValue)
+        if (number == DelayedBlockDisplayValue || number == BlockDisplayValue && BlockIsDelayed)
+            return new DelayedBlockVar(name, value, ValueProp.Move);
+        if (number == BlockDisplayValue)
             return new BlockVar(name, value, ValueProp.Move);
         return new IntVar(name, value);
     }
