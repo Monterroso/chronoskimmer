@@ -141,11 +141,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
         int remainingBlock = block;
         var rows = new List<ProjectedEntry>();
+        var areas = AreaEntries(combat);
         foreach (var entry in entries)
         {
-            // An area branch shows its final damage. The calculation is shown in the area queue.
-            var shown = entry.IsArea ? [] : entry.Modifiers;
-            int shownBase = entry.IsArea ? entry.DamagePerHit : entry.BaseDamage;
+            var (shownBase, shown) = DisplayedCalculation(entry, areas);
             var hits = new List<ProjectedHit>();
             for (int i = 0; i < entry.Hits; i++)
             {
@@ -178,6 +177,26 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         }
 
         return new(new DelayedForecast(totalDamage, blockedDamage, cappedDamage), rows);
+    }
+
+    // An area branch starts from the area queue's value and shows only the modifiers that belong to this target.
+    // The area queue shows the calculation the targets share.
+    private static (int Base, IReadOnlyList<DelayedMultiplier> Modifiers) DisplayedCalculation(DelayedAttack entry,
+        IReadOnlyList<DelayedAttack> areas)
+    {
+        if (!entry.IsArea) return (entry.BaseDamage, entry.Modifiers);
+        if (areas.FirstOrDefault(area => ReferenceEquals(area.AreaGroup, entry.AreaGroup)) is not { } shared)
+            return (entry.DamagePerHit, []);
+        var remaining = shared.Modifiers.ToList();
+        var own = new List<DelayedMultiplier>();
+        foreach (var modifier in entry.Modifiers)
+        {
+            int index = remaining.FindIndex(candidate => candidate.Name == modifier.Name
+                && candidate.Factor == modifier.Factor && candidate.Additive == modifier.Additive);
+            if (index >= 0) remaining.RemoveAt(index);
+            else own.Add(modifier);
+        }
+        return (shared.DamagePerHit, own);
     }
 
     // Applies every live damage modifier, except caps, as the Delayed damage is applied.
@@ -324,6 +343,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         }
     }
 
+    // Enemies summoned or revived after an area attack was applied join its pending hit.
+    internal static async Task JoinPendingAreas(ICombatState combat)
+    {
+        foreach (var enemy in combat.HittableEnemies.ToArray())
+            await AddAreaToSummon(enemy);
+    }
+
     public static async Task AddSnapshot(PlayerChoiceContext context, Creature target, DelayedAttack entry, DelayedAttack? reboundFrom = null,
         bool keepReadyRound = false)
     {
@@ -398,9 +424,12 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         bool consume, bool animate, bool targetOnly)
     {
         if (!target.IsHittable || !Pending.TryGetValue(target, out var queue) || !queue.Contains(entry)) return;
+        static bool instantLoop(DelayedAttack attack) => attack.Dealer.GetPowerAmount<InstantGratificationPower>() > 0
+            && LoopEntry(attack) is not null;
         if (consume && entry.IsArea && entry.AreaGroup is { } group)
             TriggeredAreaGroups.GetOrCreateValue(group);
-        var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry, areaTargetOnly: targetOnly) : null;
+        var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry, areaTargetOnly: targetOnly,
+            reuse: !entry.IsArea && (!consume || Loops(entry) || instantLoop(entry))) : null;
         if (consume) queue.Remove(entry);
         bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
         if (instant && consume)
@@ -409,6 +438,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             return;
         }
         var results = await DealAndNotify(context, target, entry, beforeHit);
+        await DelayedAttackReactions.Apply(context, entry, results);
         if (consume && target.CombatState is { } combat)
         {
             await ReapplyDejaVu(context, target, entry, combat.RoundNumber + 1, EffectiveDamage(results, target) > 0);
@@ -521,6 +551,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             return;
         }
         var results = await DealArea(context, combat, entries, waits);
+        foreach (var (target, entry) in entries)
+            await DelayedAttackReactions.Apply(context, entry,
+                results.SelectMany(hit => hit).Where(result => result.Receiver == target).ToArray());
         if (!consume) return;
         foreach (var (target, entry) in entries)
             await ReapplyDejaVu(context, target, entry, combat.RoundNumber + 1,
@@ -625,10 +658,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         {
             foreach (var enemy in wave.Keys.Where(enemy => !enemy.IsHittable).ToArray()) wave.Remove(enemy);
             if (wave.Count == 0) continue;
+            if (firstWaits is null && wave.Values.Any(entry => entry.ReplayArea)) DelayedPlayback.Accelerate();
             var waits = firstWaits ?? wave.Select(pair =>
-                UI.DelayedOrbFx.ImmediateStrike(pair.Key, pair.Value, pair.Value.ReplayArea)).OfType<Func<Task>>().ToArray();
+                UI.DelayedOrbFx.ImmediateStrike(pair.Key, pair.Value, pair.Value.ReplayArea,
+                    LoopEntry(pair.Value) is not null)).OfType<Func<Task>>().ToArray();
             firstWaits = null;
             var results = await DealArea(context, combat, wave, waits);
+            foreach (var (target, entry) in wave)
+                await DelayedAttackReactions.Apply(context, entry,
+                    results.SelectMany(hit => hit).Where(result => result.Receiver == target).ToArray());
             foreach (var hit in results)
             {
                 var branches = ReplayBranches(wave, hit);
@@ -647,8 +685,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         while (strikes.TryDequeue(out var strike) && target.IsHittable && !CombatManager.Instance.IsOverOrEnding)
         {
             var results = await DealAndNotify(context, target, strike,
-                beforeHit ?? UI.DelayedOrbFx.ImmediateStrike(target, strike, repeat));
+                beforeHit ?? UI.DelayedOrbFx.ImmediateStrike(target, strike, repeat, LoopEntry(strike) is not null));
+            await DelayedAttackReactions.Apply(context, strike, results);
             beforeHit = null;
+            // Each repeat counts as another instance of Delayed damage for the playback speed.
+            if (repeat) DelayedPlayback.Accelerate();
             repeat = true;
             foreach (var result in results.Where(result => result.Receiver == target))
                 if (LoopEntry(strike) is { } reapply) strikes.Enqueue(reapply);
@@ -710,17 +751,20 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return results;
     }
 
-    public override async Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    // Delayed damage resolves after every native end-of-turn effect, so Intangible gained at
+    // the end of the enemy turn caps it and Intangible that expires has already been removed.
+    internal static async Task ResolveTurnEnd(ICombatState combat)
     {
-        if (side != CombatSide.Enemy || Owner.CombatState is not { } combat
-            || !Entries(Owner).Any(entry => !IsDeferred(entry))) return;
+        if (CombatManager.Instance.IsOverOrEnding) return;
         var queue = Orders.GetOrCreateValue(combat);
         if (queue.ResolvingTurnEnd) return;
         queue.ResolvingTurnEnd = true;
         try
         {
-            await DelayedIntangible.TickEnemies(context, combat);
-            await ResolveCombat(context, combat, combat.HittableEnemies.ToArray(), consume: true);
+            await JoinPendingAreas(combat);
+            var targets = combat.HittableEnemies.ToArray();
+            if (targets.Any(target => Entries(target).Any(entry => !IsDeferred(entry))))
+                await ResolveCombat(new ThrowingPlayerChoiceContext(), combat, targets, consume: true);
         }
         finally { queue.ResolvingTurnEnd = false; }
     }
@@ -782,7 +826,32 @@ internal static class DelayedAreaTurnEnd
     private static async Task Clear(Task turnEnd, ICombatState combat)
     {
         await turnEnd;
+        await DelayedDamagePower.ResolveTurnEnd(combat);
         DelayedDamagePower.ClearResolvedArea(combat);
+    }
+}
+
+// Revived enemies, such as reattached Decimillipede segments, join pending area hits.
+[HarmonyPatch]
+internal static class DelayedAreaRevive
+{
+    private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Heal));
+        yield return AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.SetCurrentHp));
+    }
+
+    private static void Prefix(Creature creature, out bool __state) => __state = creature.IsDead;
+
+    private static void Postfix(Creature creature, bool __state, ref Task __result)
+    {
+        if (__state && creature.IsEnemy) __result = Join(__result, creature);
+    }
+
+    private static async Task Join(Task native, Creature creature)
+    {
+        await native;
+        if (creature.IsAlive) await DelayedDamagePower.AddAreaToSummon(creature);
     }
 }
 

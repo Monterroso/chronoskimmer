@@ -46,9 +46,11 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         _debts = [];
     }
 
+    internal bool CanDefer(int damage) => damage > 0 && !IsSettling(Owner) && Owner.Player?.PlayerCombatState is not null;
+
     internal bool Defer(int damage, Creature? dealer, bool attack)
     {
-        if (damage <= 0 || IsSettling(Owner) || Owner.Player is not { PlayerCombatState: { } combat } player) return false;
+        if (!CanDefer(damage) || Owner.Player is not { PlayerCombatState: { } combat } player) return false;
         // Track the debtor's turns so extra turns advance the debt too.
         DelayedAttack? visual = attack && dealer?.Side == CombatSide.Enemy
             ? new(null, damage, 1, null, IsAttack: true, DebugOwner: player) : null;
@@ -78,12 +80,31 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         }
         if (trace)
             Trace($"slot={Owner.CombatId} block_paid={before - PendingDamage} debt_after={PendingDamage}");
+        RefreshHealthBar(Owner);
         return Task.CompletedTask;
     }
 
-    public override decimal ModifyBlockMultiplicative(Creature target, decimal block, ValueProp props,
-        MegaCrit.Sts2.Core.Models.CardModel? cardSource, MegaCrit.Sts2.Core.Entities.Cards.CardPlay? cardPlay)
-        => target == Owner && !DelayedBlock.IsCalculating ? 0 : 1;
+    private static readonly System.Reflection.MethodInfo? RefreshStateDisplay =
+        AccessTools.Method(typeof(MegaCrit.Sts2.Core.Nodes.Combat.NCreatureStateDisplay), "RefreshValues");
+
+    // Paying debt with Block changes no native value, so the health bar forecast is refreshed here.
+    internal static void RefreshHealthBar(Creature creature)
+    {
+        var node = MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance?.GetCreatureNode(creature);
+        if (node is null || !GodotObject.IsInstanceValid(node)) return;
+        var display = node.GetNodeOrNull<MegaCrit.Sts2.Core.Nodes.Combat.NCreatureStateDisplay>("%HealthBar");
+        if (display is not null && RefreshStateDisplay is not null) RefreshStateDisplay.Invoke(display, null);
+    }
+
+    // Plays the native hit feedback, which an unpowered hit without a dealer leaves out.
+    private void PlayHitFeedback()
+    {
+        if (MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance?.GetCreatureNode(Owner) is not { } node
+            || !GodotObject.IsInstanceValid(node)) return;
+        VfxCmd.PlayOnCreatureCenter(Owner, VfxCmd.bluntPath, false);
+        node.SetAnimationTrigger(MegaCrit.Sts2.Core.Animation.CreatureAnimator.hitTrigger);
+        node.AnimShake();
+    }
 
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
         => HealthBarForecasts.Single(PendingDamage, new Color("00ffc6"), HealthBarForecastDirection.FromRight,
@@ -110,10 +131,12 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         SettlingFor.Value = Owner;
         try
         {
-            await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), Owner, total,
+            var results = await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), Owner, total,
                 ValueProp.Unblockable | ValueProp.Unpowered, dealer: null, cardSource: null, cardPlay: null);
+            if (results.Any(result => result.UnblockedDamage > 0)) PlayHitFeedback();
         }
         finally { SettlingFor.Value = previous; }
+        RefreshHealthBar(Owner);
     }
 }
 
@@ -207,36 +230,59 @@ internal static class DeferHpLoss
         private static void CommitActualDamage(DamageResults results)
         {
             var target = results.original.Receiver;
-            Defer(target.CombatState ?? results.original.OriginalTarget?.CombatState, results);
+            Prepare(target.CombatState ?? results.original.OriginalTarget?.CombatState, results);
         }
     }
 
-    // When the actual damage coroutine is patched it is the only place a hit is deferred.
-    // Deferring again from ApplyDamageResults could record the same hit twice.
+    // When the actual damage coroutine is patched, it only prepares each hit. The native coroutine can
+    // calculate a hit more than once, so the debt is recorded only for the results that are applied.
     private static bool Transpiled;
+
+    private sealed class PreparedHit
+    {
+        internal required int Damage;
+        internal required bool Deferred;
+        internal bool Committed;
+    }
+    private static readonly ConditionalWeakTable<DamageResult, PreparedHit> Prepared = new();
 
     private static void Prefix(ICombatState? combatState, DamageResults results)
     {
-        if (!Transpiled) Defer(combatState, results);
+        if (combatState is null) return;
+        if (!Transpiled) Prepare(combatState, results);
+        Commit(combatState, results.AllResults());
     }
 
-    private sealed class ProcessedHit;
-    private static readonly ConditionalWeakTable<DamageResult, ProcessedHit> Processed = new();
+    // A fallback for an application path that returns its results without ApplyDamageResults.
+    [HarmonyPatch]
+    private static class CommitReturnedResults
+    {
+        private static System.Reflection.MethodBase TargetMethod() => AccessTools.GetDeclaredMethods(typeof(CreatureCmd))
+            .Single(method => method.Name == nameof(CreatureCmd.Damage)
+                && method.GetParameters().Length > 1
+                && method.GetParameters()[1].ParameterType.GenericTypeArguments.Any(type => type.Name == "DamageTargetData"));
 
-    private static void Defer(ICombatState? combatState, DamageResults results)
+        private static void Postfix(ref Task<IEnumerable<DamageResult>> __result) => __result = Wait(__result);
+
+        private static async Task<IEnumerable<DamageResult>> Wait(Task<IEnumerable<DamageResult>> native)
+        {
+            var results = (await native).ToArray();
+            if (results.FirstOrDefault()?.Receiver.CombatState is { } combat) Commit(combat, results);
+            return results;
+        }
+    }
+
+    private static void Prepare(ICombatState? combatState, DamageResults results)
     {
         if (combatState is null) return;
         foreach (var result in results.AllResults())
         {
-            if (!Processed.TryAdd(result, new ProcessedHit())) continue;
+            if (Prepared.TryGetValue(result, out _)) continue;
             int damage = result.UnblockedDamage + result.OverkillDamage;
             var target = result.Receiver;
             var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
-            int before = borrowed?.PendingDamage ?? 0;
-            bool deferred = damage > 0 && borrowed?.Defer(damage, RecordDeferredDamageDealer.GetDealer(result),
-                result.Props.HasFlag(ValueProp.Move)) == true;
-            if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
-                ChronoskimmerBorrowedTimePower.Trace($"round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={damage} blocked={result.BlockedDamage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
+            bool deferred = borrowed?.CanDefer(damage) == true;
+            Prepared.Add(result, new PreparedHit { Damage = damage, Deferred = deferred });
             if (damage <= 0) continue;
             if (deferred)
             {
@@ -247,12 +293,30 @@ internal static class DeferHpLoss
             }
             else if (target.IsPlayer)
             {
-                int local = QuantumEntanglementPower.Redirect(target, damage);
+                int local = QuantumEntanglementPower.Remaining(target, damage);
                 if (local == damage) continue;
                 SetUnblocked(result, Math.Min(local, target.CurrentHp));
                 SetOverkill(result, Math.Max(0, local - target.CurrentHp));
                 SetKilled(result, local >= target.CurrentHp);
             }
+        }
+    }
+
+    private static void Commit(ICombatState combatState, IEnumerable<DamageResult> results)
+    {
+        foreach (var result in results)
+        {
+            if (!Prepared.TryGetValue(result, out var hit) || hit.Committed) continue;
+            hit.Committed = true;
+            var target = result.Receiver;
+            var borrowed = target.GetPower<ChronoskimmerBorrowedTimePower>();
+            int before = borrowed?.PendingDamage ?? 0;
+            if (hit.Damage > 0 && hit.Deferred)
+                borrowed?.Defer(hit.Damage, RecordDeferredDamageDealer.GetDealer(result), result.Props.HasFlag(ValueProp.Move));
+            else if (hit.Damage > 0 && target.IsPlayer)
+                QuantumEntanglementPower.Redirect(target, hit.Damage);
+            if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
+                ChronoskimmerBorrowedTimePower.Trace($"round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={hit.Damage} blocked={result.BlockedDamage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
         }
     }
 }
