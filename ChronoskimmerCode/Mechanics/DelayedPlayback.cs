@@ -13,6 +13,9 @@ internal static class DelayedPlayback
 
     internal static float SpeedFor(int index) => Math.Min(5f, 1f + Math.Max(0, index - 3) * 0.05f);
 
+    // A repeated instance of Delayed damage speeds up the rest of its sequence.
+    internal static void Accelerate() => Rate.Value = Math.Min(5f, Speed + 0.05f);
+
     internal static async Task Run(int index, Func<Task> action)
     {
         float previous = Rate.Value;

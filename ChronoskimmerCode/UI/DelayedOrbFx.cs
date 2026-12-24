@@ -12,7 +12,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 internal sealed partial class DelayedOrbFx : Control
 {
-    // Linger: an Instant Gratification strike keeps moving after its hit while Time Loop repeats it.
+    // Linger: an orb that will be reused keeps moving around its target after a hit.
     // Escape: a cleared player orb flies upwards until it leaves the screen.
     private enum Motion { Orbit, AreaLift, Strike, Linger, Escape }
 
@@ -56,6 +56,9 @@ internal sealed partial class DelayedOrbFx : Control
         internal bool Provisional;
         // A thrown area orb ignores the right screen edge until it is back inside it.
         internal bool EdgeFree;
+        // Instant Gratification, Time Loop and non-consuming triggers reuse this orb after it hits.
+        internal bool LingerOnImpact;
+        internal float LingerAge;
         internal Mote[] Motes = [];
     }
 
@@ -89,8 +92,10 @@ internal sealed partial class DelayedOrbFx : Control
     // Steering builds from zero to full strength over OrbitReturnSeconds after a throw, without a coast.
     private const float ReleaseCoast = 0;
     private const float OrbitReturnSeconds = 1;
-    // How long an Instant Gratification orb keeps moving after a hit while it waits for its Time Loop repeat.
-    private const float LingerTime = 0.6f;
+    // A reused orb gains 50% more velocity after it deals damage.
+    private const float ReboundBoost = 1.5f;
+    // How long a reused orb keeps moving around its target while it waits for the repeat that adopts it.
+    private const float LingerSeconds = 0.6f;
     private int _nextOrbId;
     private const float TrailLife = 0.38f;
 
@@ -258,22 +263,84 @@ internal sealed partial class DelayedOrbFx : Control
         layer._orbs.Remove(orb);
     }
 
-    private void SummonReplay(Orb exploded, Vector3 origin)
+    // Time Loop keeps the exploded area orb and shrinks it to the replay's damage.
+    private bool SummonReplay(Orb exploded, Vector3 origin)
     {
         exploded.ReplayOnBurst = false;
-        if (exploded.Entry.AreaGroup is not { } group || _replays.ContainsKey(group)) return;
+        if (exploded.Entry.AreaGroup is not { } group || _replays.ContainsKey(group)) return false;
         int damage = Mechanics.DelayedForecast.ReplayDamage(exploded.Entry.BaseDamage,
             exploded.Entry.Dealer.GetPowerAmount<TimeLoopPower>());
-        if (damage <= 0) return;
-        var bounce = Create(exploded.Entry with { DamagePerHit = damage, Hits = 1 }, null, origin);
-        bounce.Provisional = true;
-        bounce.Velocity = new Vector3(0, 0, 40 * _scale);
-        bounce.ReleaseAge = 0;
-        _orbs.Add(bounce);
-        _replays[group] = bounce;
+        if (damage <= 0) return false;
+        Rearm(exploded, exploded.Entry with { DamagePerHit = damage, Hits = 1 }, null, origin);
+        exploded.Provisional = true;
+        exploded.Velocity = new Vector3(0, 0, 40 * _scale * ReboundBoost);
+        exploded.ReleaseAge = 0;
+        foreach (var mote in exploded.Motes) mote.Velocity = exploded.Velocity;
+        _replays[group] = exploded;
+        return true;
     }
 
-    internal static Func<Task>? ImmediateStrike(Creature target, DelayedAttack entry, bool repeat)
+    // Puts an orb that already hit back into play for a new entry. Its trail continues.
+    private void Rearm(Orb orb, DelayedAttack entry, Creature? target, Vector3? position = null)
+    {
+        if (_dragged == orb) _dragged = null;
+        orb.Entry = entry;
+        orb.Target = target;
+        orb.Phase = Motion.Orbit;
+        orb.Size = Diameter(entry.DamagePerHit);
+        orb.StrikeElapsed = 0;
+        orb.StartDelay = 0;
+        orb.LaunchDelay = 0;
+        orb.LingerAge = 0;
+        orb.FireworkOnImpact = false;
+        orb.ReplayOnBurst = false;
+        orb.Provisional = false;
+        orb.LingerOnImpact = false;
+        orb.PlayLaunchSound = false;
+        orb.LaunchPending = false;
+        orb.LaunchSpeed = 0;
+        orb.NeedsForecast = true;
+        orb.SpeedScale = (float)GD.RandRange(0.9f, 1.1f);
+        if (position is { } at)
+        {
+            orb.Position = at;
+            orb.PlacedCenter = at;
+        }
+        foreach (var mote in orb.Motes)
+        {
+            mote.Landed = false;
+            mote.Impact?.TrySetResult();
+            mote.Impact = null;
+            if (position is { } point) mote.Position = point;
+        }
+        int count = Math.Max(1, entry.Hits);
+        if (orb.Motes.Length != count)
+        {
+            int existing = orb.Motes.Length;
+            Array.Resize(ref orb.Motes, count);
+            for (int i = existing; i < count; i++)
+                orb.Motes[i] = new Mote { Index = i, Position = orb.Position, Velocity = orb.Velocity };
+        }
+    }
+
+    private Orb? TakeLingering(Creature target)
+        => _orbs.FirstOrDefault(orb => orb.Phase == Motion.Linger && orb.Target == target);
+
+    // The orb keeps its momentum through the hit and swings around the target on a damped spring,
+    // so a repeat that reuses it continues without a pause.
+    private static void StartLinger(Orb orb)
+    {
+        orb.Phase = Motion.Linger;
+        orb.LingerAge = 0;
+        orb.StrikeElapsed = 0;
+        foreach (var mote in orb.Motes)
+        {
+            mote.Landed = false;
+            mote.Impact = null;
+        }
+    }
+
+    internal static Func<Task>? ImmediateStrike(Creature target, DelayedAttack entry, bool repeat, bool reuse = false)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: true) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
@@ -281,36 +348,30 @@ internal sealed partial class DelayedOrbFx : Control
         var source = layer.CreatureBounds(entry.Dealer)?.GetCenter() ?? layer.Size * new Vector2(0.22f, 0.52f);
         var direction = (destination - source).Normalized();
         if (direction.IsZeroApprox()) direction = Vector2.Right;
-        var origin = repeat ? destination : source;
-        // A Time Loop repeat reuses the orb that is still moving from the previous hit.
-        var lingering = repeat ? layer._orbs.FirstOrDefault(candidate => candidate.Phase == Motion.Linger && candidate.Target == target) : null;
-        var orb = lingering ?? layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
-        if (lingering is not null)
+        // A repeat reuses the orb that is still moving from the previous hit.
+        var lingering = repeat ? layer.TakeLingering(target) : null;
+        var orb = lingering;
+        if (orb is not null) layer.Rearm(orb, entry, target);
+        else
         {
-            orb.Entry = entry;
-            orb.Size = Diameter(entry.DamagePerHit);
-            orb.StrikeElapsed = 0;
-            orb.StartDelay = 0;
-            orb.LaunchDelay = 0;
-            orb.FireworkOnImpact = false;
-            orb.ReplayOnBurst = false;
-            layer.ResizeCluster(orb);
-            foreach (var mote in orb.Motes) mote.Landed = false;
+            var origin = repeat ? destination : source;
+            orb = layer.Create(entry, target, new Vector3(origin.X, origin.Y, 0));
+            layer._orbs.Add(orb);
         }
         orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
+        orb.LingerOnImpact = reuse;
         if (repeat)
         {
-            // Continue in the direction the previous orb was travelling when it hit.
+            // Continue in the direction the orb was travelling when it hit.
             if (LastImpact.TryGetValue(target, out var impact) && !Point(impact.Value).IsZeroApprox())
                 direction = Point(impact.Value).Normalized();
-            float kick = 0.5f * ChronoskimmerConfig.OrbJumpAcceleration * JumpTime * layer._scale;
+            float kick = 0.5f * ChronoskimmerConfig.OrbJumpAcceleration * JumpTime * layer._scale * ReboundBoost;
             var planar = direction.Rotated((float)GD.RandRange(-0.1 * Mathf.Pi, 0.1 * Mathf.Pi)) * kick;
             // The added velocity can also push the orb into or out of the screen.
             var added = new Vector3(planar.X, planar.Y, (float)GD.RandRange(-0.8, 0.8) * kick);
             foreach (var mote in orb.Motes)
                 mote.Velocity = (lingering is null ? Vector3.Zero : mote.Velocity) + added;
         }
-        if (lingering is null) layer._orbs.Add(orb);
         bool wait = !RunManager.Instance.NetService.Type.IsMultiplayer();
         return layer.StartStrike(orb, destination, wait, liftMultiplier: 0);
     }
@@ -327,11 +388,17 @@ internal sealed partial class DelayedOrbFx : Control
             _waiting.Add((target, entry, null));
             return;
         }
-        var bounce = Create(entry, target, origin);
+        var bounce = target is not null ? TakeLingering(target) : null;
+        if (bounce is not null) Rearm(bounce, entry, target);
+        else
+        {
+            bounce = Create(entry, target, origin);
+            _orbs.Add(bounce);
+        }
         bounce.NeedsForecast = true;
-        bounce.Velocity = new Vector3(0, target is null ? 0 : -410 * _scale, 40 * _scale);
+        bounce.Velocity = new Vector3(0, target is null ? 0 : -410 * _scale * ReboundBoost, 40 * _scale * ReboundBoost);
+        foreach (var mote in bounce.Motes) mote.Velocity = bounce.Velocity;
         bounce.ReleaseAge = 0;
-        _orbs.Add(bounce);
     }
 
     internal static void Replace(DelayedAttack original, DelayedAttack replacement)
@@ -352,7 +419,7 @@ internal sealed partial class DelayedOrbFx : Control
     }
 
     internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false,
-        bool replay = false)
+        bool replay = false, bool reuse = false)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
@@ -366,6 +433,7 @@ internal sealed partial class DelayedOrbFx : Control
             && orb.Phase == Motion.Orbit);
         if (orb is null) return null;
         orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
+        orb.LingerOnImpact = reuse && !followDamage;
         return followDamage ? layer.ClientImpact(orb, target, bounds.GetCenter(), firework: false)
             : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
     }
@@ -698,25 +766,21 @@ internal sealed partial class DelayedOrbFx : Control
                 if (AdvanceStrike(orb, dt))
                 {
                     if (orb.FireworkOnImpact) BurstFirework(orb, orb.Destination);
-                    if (orb.ReplayOnBurst) SummonReplay(orb, orb.Destination);
-                    if (ContinuesAfterImpact(orb))
+                    if (orb.ReplayOnBurst && SummonReplay(orb, orb.Destination)) continue;
+                    if (orb.LingerOnImpact)
                     {
-                        // Keep the orb moving through the target instead of removing it between repeats.
-                        orb.Phase = Motion.Linger;
-                        orb.StrikeElapsed = 0;
-                        foreach (var mote in orb.Motes) mote.Landed = false;
-                    }
-                    else
-                    {
-                        _orbs.RemoveAt(i);
+                        StartLinger(orb);
                         continue;
                     }
+                    _orbs.RemoveAt(i);
+                    continue;
                 }
                 if (orb.StrikeElapsed < orb.StartDelay) continue;
             }
             else if (orb.Phase == Motion.Linger)
             {
-                if (!AdvanceLinger(orb, dt))
+                orb.LingerAge += frame;
+                if (orb.LingerAge >= LingerSeconds || !AdvanceLinger(orb, dt))
                 {
                     _orbs.RemoveAt(i);
                     continue;
@@ -740,8 +804,8 @@ internal sealed partial class DelayedOrbFx : Control
                 {
                     var apex = orb.Position + new Vector3(0, AreaLiftOffset(orb.StartDelay, orb.AreaLiftAcceleration) - previous, 0);
                     BurstFirework(orb, apex);
+                    if (orb.ReplayOnBurst && SummonReplay(orb, apex)) continue;
                     _orbs.RemoveAt(i);
-                    if (orb.ReplayOnBurst) SummonReplay(orb, apex);
                     continue;
                 }
                 float deltaY = AreaLiftOffset(liftTime, orb.AreaLiftAcceleration) - previous;
@@ -799,17 +863,10 @@ internal sealed partial class DelayedOrbFx : Control
         UpdateViews();
     }
 
-    // Instant Gratification strikes that Time Loop will repeat keep their motion after the hit.
-    private static bool ContinuesAfterImpact(Orb orb)
-        => orb.Target is not null && !orb.FireworkOnImpact && !orb.Borrowed
-            && orb.Entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0
-            && Mechanics.DelayedForecast.ReplayDamage(orb.Entry.BaseDamage, orb.Entry.Dealer.GetPowerAmount<TimeLoopPower>()) > 0;
-
     // A damped spring around the target: the orb overshoots and swings back while the next repeat starts.
     private bool AdvanceLinger(Orb orb, float dt)
     {
-        orb.StrikeElapsed += dt;
-        if (orb.StrikeElapsed > LingerTime || orb.Target is not { IsHittable: true } target
+        if (orb.Target is not { IsHittable: true } target
             || CreatureBounds(target) is not { } bounds) return false;
         var center = bounds.GetCenter();
         orb.Destination = new Vector3(center.X, center.Y, 0);
@@ -1239,7 +1296,8 @@ internal sealed partial class DelayedOrbFx : Control
         material.SetShaderParameter("head_core_fraction",
             orb.Target is null && orb.Entry.IsArea ? AreaCoreRadius(orb.Age) : 0.5f);
         material.SetShaderParameter("accent_color", orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability);
-        material.SetShaderParameter("solid_attack", orb.Borrowed);
+        // Delayed damage on a player swaps the colors: red outside, cyan inside.
+        material.SetShaderParameter("inverted_colors", orb.Borrowed);
         material.SetShaderParameter("trail_opacity", opacity);
         view.SetBounds(bounds.Grow(2));
     }

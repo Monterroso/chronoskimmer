@@ -33,6 +33,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
     private List<int> _result = [];
     private Rect2[] _bounds = [];
     private Rect2I[] _maskRects = [];
+    private bool[] _covered = [];
     private Vector2 _glowPointer = new(float.NaN, float.NaN);
     private Image? _mask;
     private byte[] _maskPixels = [];
@@ -69,6 +70,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         AddChild(_glyphCopy);
         _bounds = new Rect2[Targets.Count];
         _maskRects = new Rect2I[Targets.Count];
+        _covered = new bool[Targets.Count];
         _back = PreloadManager.Cache.GetScene(SceneHelper.GetScenePath("ui/back_button")).Instantiate<NBackButton>();
         AddChild(_back);
         _back.ZIndex = 193;
@@ -138,6 +140,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         var pointer = GetLocalMousePosition();
         changed |= pointer != _glowPointer;
         _glowPointer = pointer;
+        var covers = HandCardRects();
         for (int index = 0; index < Targets.Count; index++)
         {
             var target = Targets[index];
@@ -154,6 +157,11 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
 
             changed |= bounds != _bounds[index];
             _bounds[index] = bounds;
+            // A number under a card in hand stays hidden, so its glow and glyph highlight are not drawn.
+            bool covered = target.Card is null && bounds.HasArea()
+                && covers.Any(cover => cover.HasPoint(bounds.GetCenter() + GlobalPosition));
+            changed |= covered != _covered[index];
+            _covered[index] = covered;
             float radius = Radius(bounds);
             var glow = bounds.HasArea() ? new Rect2(bounds.GetCenter() - Vector2.One * radius, Vector2.One * radius * 2) : default;
             _maskRects[index] = new Rect2I((Vector2I)(glow.Position / 4), (Vector2I)(glow.Size / 4) + Vector2I.One)
@@ -166,7 +174,7 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
             for (int index = 0; index < _maskRects.Length; index++)
             {
                 var region = _maskRects[index];
-                if (!region.HasArea()) continue;
+                if (!region.HasArea() || _covered[index]) continue;
                 var core = _bounds[index];
                 var center = core.GetCenter();
                 float radius = Radius(core);
@@ -193,6 +201,13 @@ internal sealed partial class RealityOverlay : Control, IOverlayScreen
         _glyphCopy.QueueRedraw();
         PositionArrows();
     }
+
+    private static Rect2[] HandCardRects()
+        => NPlayerHand.Instance is { } hand && hand.IsVisibleInTree()
+            ? hand.Holders.Select(holder => holder.CardNode?.GetNodeOrNull<Control>("%Frame"))
+                .Where(frame => frame is not null && GodotObject.IsInstanceValid(frame) && frame.IsVisibleInTree())
+                .Select(frame => frame!.GetGlobalRect()).ToArray()
+            : [];
 
     private static float Radius(Rect2 bounds) => bounds.HasArea() ? 7f * Mathf.Sqrt(Math.Max(bounds.Size.X, bounds.Size.Y)) : 0;
 

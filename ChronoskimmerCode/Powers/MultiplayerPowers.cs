@@ -51,6 +51,14 @@ public sealed class QuantumEntanglementPower : ChronoskimmerBuff
         => Pools.TryGetValue(combat, out var pool) && !pool.Settled
             ? (Math.Max(0, pool.Capacity - pool.Damage), pool.Maximum) : null;
 
+    // The damage left for the player after the shared pool, without recording it.
+    internal static int Remaining(Creature target, int damage)
+    {
+        if (damage <= 0 || target.CombatState is not { } combat || !Pools.TryGetValue(combat, out var pool)
+            || pool.Settled || !pool.Members.Contains(target)) return damage;
+        return damage - Math.Clamp(pool.Capacity - pool.Damage, 0, damage);
+    }
+
     internal static int Redirect(Creature target, int damage)
     {
         if (damage <= 0 || target.CombatState is not { } combat || !Pools.TryGetValue(combat, out var pool)
