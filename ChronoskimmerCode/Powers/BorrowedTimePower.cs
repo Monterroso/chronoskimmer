@@ -69,11 +69,16 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
             int prevented = Math.Min(amount, debt.Amount);
             debt.Amount -= prevented;
             amount -= prevented;
-            if (debt.Amount == 0) _debts.RemoveAt(0);
+            if (debt.Amount == 0)
+            {
+                if (debt.Visual is { } cleared) DelayedOrbFx.PaidDebt(Owner, cleared, prevented, cleared: true);
+                _debts.RemoveAt(0);
+            }
             else if (debt.Visual is { } visual)
             {
                 debt.Visual = visual with { DamagePerHit = debt.Amount };
                 DelayedOrbFx.Replace(visual, debt.Visual);
+                DelayedOrbFx.PaidDebt(Owner, debt.Visual, prevented, cleared: false);
             }
         }
         if (trace)
@@ -99,12 +104,16 @@ public sealed class ChronoskimmerBorrowedTimePower : ChronoskimmerBuff
         var due = _debts.TakeWhile(debt => debt.Turn <= throughTurn).ToArray();
         int total = due.Sum(debt => debt.Amount);
         if (total <= 0 || !Owner.IsAlive) return;
+        var impacts = new List<Func<Task>>();
         if (consume)
         {
+            // The player takes the settled damage when the orbs land. Multiplayer does not wait on the visuals.
             foreach (var debt in due)
-                if (debt.Visual is { } visual) DelayedOrbFx.BeginStrike(Owner, visual, waitForImpact: false);
+                if (debt.Visual is { } visual && DelayedOrbFx.BeginStrike(Owner, visual) is { } impact)
+                    impacts.Add(impact);
             _debts.RemoveRange(0, due.Length);
         }
+        if (impacts.Count > 0) await Task.WhenAll(impacts.Select(impact => impact()));
         Trace($"slot={Owner.CombatId} settled={total} turn={throughTurn} hp_before={Owner.CurrentHp} consume={consume}");
         var previous = SettlingFor.Value;
         SettlingFor.Value = Owner;

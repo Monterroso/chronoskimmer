@@ -1,7 +1,7 @@
 {
   "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.title": "Delayed Damage",
-  "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.description": "Delayed damage is resolved at the end of the enemy turn. Damage modifiers are applied at the moment Delayed damage is applied.",
-  "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.smartDescription": "Delayed damage is resolved at the end of the enemy turn. Damage modifiers are applied at the moment Delayed damage is applied.",
+  "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.description": "Delayed damage is resolved at the end of the enemy turn.\nSlow damage multiplier and effects that multiply the damage of a single attack, such as Pen Nib, are applied when the attack is played.\nEffects that apply to all attack damage, such as Weak and Vulnerable, apply when the damage is resolved.\nIntangible an enemy had when its turn started wears off before Delayed damage is resolved.",
+  "CHRONOSKIMMER-DELAYED_DAMAGE_POWER.smartDescription": "Delayed damage is resolved at the end of the enemy turn.\nSlow damage multiplier and effects that multiply the damage of a single attack, such as Pen Nib, are applied when the attack is played.\nEffects that apply to all attack damage, such as Weak and Vulnerable, apply when the damage is resolved.\nIntangible an enemy had when its turn started wears off before Delayed damage is resolved.",
   "CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER.title": "Instant Gratification",
   "CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER.description": "All of your [gold]Delayed[/gold] damage and [gold]Delayed[/gold] Block resolve immediately.",
   "CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER.smartDescription": "All of your [gold]Delayed[/gold] damage and [gold]Delayed[/gold] Block resolve immediately.",
