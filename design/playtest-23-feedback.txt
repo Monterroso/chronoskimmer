@@ -1,0 +1,61 @@
+# Comments on interpretations
+
+Intangible timing works (mostly) as intended.
+
+Area queue works as intended.
+
+Unintentional keyword bolding was resolved.
+
+# Artwork
+
+In the next pull request, mention information about the default dimensions of card images and the image formats possible to be used for the game.
+
+Added artwork for Speed Limit. Updated artwork for branching paths.
+
+# Scry
+
+Looks like Scry is causing freeze frames again.
+
+# Delayed Damage
+
+Delayed damage works as intended. 
+For Test Subject specifically, the Nemesis buff should apply Apparition before Delayed damage is resolved. Currently, Intangible never affects Delayed damage; with the change, it would consistently be gained and removed before Delayed damage is applied.
+Remove the Intangible clause in the tooltip.
+
+# Delayed Damage FX
+
+New FX work as intended.
+
+Similar to the simultaneous Delayed area damage orb launches, launch single-target orbs in queue before the current one finishes resolving. Add a config to adjust the delay.
+
+Currently orbs overshoot the orbit when launched, likely due to earlier attempts to make flinging more fluid.
+
+# Cards
+
+Instant Gratification now only applies to damage.
+
+Reverberations should be always categorized as ability damage. The card was updated with new instructions in Cards.csv.
+
+Echoing Strike should count total damage done, not damage done to health. Currently, if the damage is blocked, it's not counted.
+
+Mentions of Draw Pile and Discard Pile in card, relic, and potion text should have keyword formatting.
+
+Temporal Wave glows if it's the first card to be played; remove the glow.
+
+Adjusted Rewind wording; functionality should remain.
+Rewind's prompt text should be moved up by 1 line height.
+Rewind's confirm button doesn't appear until the menu is closed and re-opened.
+Cards selected for Rewind become transparent; they should appear in the middle of the screen similar to Discard selection screen like for Prepared+.
+Cards topdecked retain "ghost" cards in hand that take up space visually.
+
+It should be possible to block On a Timer with Delayed block; currently it causes the player to lose hp rather than take damage.
+
+# Items
+
+Mod's potions should update their IDs to match potion names. Potions.csv is attached.
+Mod's potions seem to have more aliasing compared to basegame potions. Investigate if this has to do with the image quality, image format, image format conversion, or something else. Currently, images are being sent as webp files, let me know if the game requires other formats.
+
+# Debug
+
+Add an "chronoskimmer_sturdy_mode" console command that sets player hp and energy to 10000 when first sent and every turn after. Using the command again should toggle this off.`
+
