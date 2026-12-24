@@ -17,18 +17,17 @@ internal static class DelayedGigantification
     private sealed record Snapshot(decimal Factor);
     private static readonly ConditionalWeakTable<CardPlay, Snapshot> Plays = new();
 
-    internal static async Task<DelayedAttack> Capture(DelayedAttack entry)
+    internal static async Task<decimal> Capture(DelayedAttack entry)
     {
-        if (!entry.IsAttack || entry.FixedAmount || entry.Source is not { } card || entry.Play is not { } play)
-            return entry;
-        if (Plays.TryGetValue(play, out var saved)) return entry with { GigantificationFactor = saved.Factor };
+        if (!entry.IsAttack || entry.Source is not { } card || entry.Play is not { } play) return 1m;
+        if (Plays.TryGetValue(play, out var saved)) return saved.Factor;
 
         var power = entry.Dealer.GetPower<GigantificationPower>();
         decimal factor = power?.ModifyDamageMultiplicative(null, entry.DamagePerHit, entry.Props,
             entry.Dealer, card, play) ?? 1m;
         Plays.Add(play, new Snapshot(factor));
         if (power is not null && factor > 1m) await PowerCmd.Decrement(power);
-        return entry with { GigantificationFactor = factor };
+        return factor;
     }
 
     [HarmonyPatch(typeof(GigantificationPower), nameof(GigantificationPower.BeforeAttack))]
@@ -49,12 +48,11 @@ internal static class DelayedGigantification
     }
 
     [HarmonyPatch(typeof(GigantificationPower), nameof(GigantificationPower.ModifyDamageMultiplicative))]
-    private static class ExcludeLiveChargeFromQueuedHits
+    private static class ExcludeLiveChargeFromSnapshot
     {
         private static bool Prefix(Creature? target, CardModel? cardSource, CardPlay? cardPlay, ref decimal __result)
         {
-            if (!DelayedDamagePower.IsQueuedSource(cardSource, cardPlay)
-                || !DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return true;
+            if (!DelayedDamagePower.ExcludeLiveCharges(target, cardSource, cardPlay)) return true;
             __result = 1m;
             return false;
         }

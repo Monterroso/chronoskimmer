@@ -23,7 +23,7 @@ The following models are registered for this playtest build.
 | Realization | Source |
 | Promised Death | Source |
 | Not Now | Source |
-| Confidence | Source |
+| Fear | Source |
 | Courage | Source |
 | Expect Pain | Source |
 | Slow Time | Source |

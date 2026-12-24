@@ -17,9 +17,6 @@ internal static class DelayedIntangible
         internal int Round = -1;
         internal TaskCompletionSource? Tick;
         internal readonly HashSet<IntangiblePower> Ticked = [];
-        // Intangible each enemy already had when the enemy turn started.
-        internal int HeldRound = -1;
-        internal readonly HashSet<IntangiblePower> Held = [];
     }
 
     private static readonly ConditionalWeakTable<ICombatState, Turn> Turns = new();
@@ -39,10 +36,8 @@ internal static class DelayedIntangible
         turn.Tick = completion;
         try
         {
-            // Only Intangible held since the start of the enemy turn wears off before Delayed damage.
-            // Intangible gained during the enemy turn still limits Delayed attacks to 1 damage.
             foreach (var enemy in combat.HittableEnemies.ToArray())
-                if (enemy.GetPower<IntangiblePower>() is { } power && HeldAtTurnStart(power))
+                if (enemy.GetPower<IntangiblePower>() is { } power)
                 {
                     await PowerCmd.Decrement(power);
                     turn.Ticked.Add(power);
@@ -53,30 +48,6 @@ internal static class DelayedIntangible
         {
             completion.SetException(error);
             await completion.Task;
-        }
-    }
-
-    private static bool HeldAtTurnStart(IntangiblePower power)
-    {
-        if (power.Owner.CombatState is not { } combat) return false;
-        // During the player turn, every enemy Intangible will have been held when the enemy turn starts.
-        if (combat.CurrentSide != CombatSide.Enemy) return true;
-        return Turns.TryGetValue(combat, out var turn) && turn.HeldRound == combat.RoundNumber && turn.Held.Contains(power);
-    }
-
-    [HarmonyPatch(typeof(Creature), nameof(Creature.AfterTurnStart))]
-    private static class RecordHeldIntangible
-    {
-        private static void Prefix(Creature __instance, CombatSide side)
-        {
-            if (side != CombatSide.Enemy || !__instance.IsEnemy || __instance.CombatState is not { } combat) return;
-            var turn = Turns.GetOrCreateValue(combat);
-            if (turn.HeldRound != combat.RoundNumber)
-            {
-                turn.HeldRound = combat.RoundNumber;
-                turn.Held.Clear();
-            }
-            if (__instance.GetPower<IntangiblePower>() is { } power) turn.Held.Add(power);
         }
     }
 
@@ -102,7 +73,6 @@ internal static class DelayedIntangible
             CardPlay? cardPlay, ref decimal __result)
         {
             if (target == __instance.Owner && target.IsEnemy && __instance.Amount == 1 && !AlreadyTicked(__instance)
-                && HeldAtTurnStart(__instance)
                 && DelayedDamagePower.ForecastAfterIntangible(target, cardSource, cardPlay))
                 __result = decimal.MaxValue;
         }

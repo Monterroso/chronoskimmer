@@ -51,19 +51,7 @@ internal static class OrderedScry
 
         var remaining = seen.Except(discarded).Where(c => c.Pile == draw).ToList();
         var order = codes.Select(i => seen[i / 2]).Where(c => c.Pile == draw && !discarded.Contains(c)).ToList();
-        if (edgeBonus && order.Count > 0)
-        {
-            // Aeondust: the first card of the arrangement goes on top and the last goes on the bottom.
-            // When the last card is discarded, the bottom slot is not used and every kept card goes on top.
-            var arranged = codes.Select(i => seen[i / 2]).ToList();
-            var bottom = arranged.Count > 1 && order[^1] == arranged[^1] && order.Count > 1 ? order[^1] : null;
-            var top = order.Where(card => card != bottom).ToList();
-            foreach (var card in order) draw.RemoveInternal(card, silent: true);
-            for (int i = 0; i < top.Count; i++) draw.AddInternal(top[i], i, silent: true);
-            if (bottom is not null) draw.AddInternal(bottom, draw.Cards.Count, silent: true);
-            draw.InvokeContentsChanged();
-        }
-        else if (!remaining.SequenceEqual(order) && remaining.All(c => c.Pile == draw))
+        if (!remaining.SequenceEqual(order) && remaining.All(c => c.Pile == draw))
         {
             var slots = draw.Cards.Select((card, i) => (card, i))
                 .Where(item => remaining.Contains(item.card)).Select(item => item.i).ToArray();
