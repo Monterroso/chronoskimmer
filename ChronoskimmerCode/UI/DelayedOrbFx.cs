@@ -59,8 +59,15 @@ internal sealed partial class DelayedOrbFx : Control
         // Instant Gratification, Time Loop and non-consuming triggers reuse this orb after it hits.
         internal bool LingerOnImpact;
         internal float LingerAge;
+        // Playtest 23: a queued single-target orb keeps orbiting until its scheduled launch,
+        // so it can start before the previous entry finishes resolving.
+        internal float ScheduledLaunch = -1;
+        internal Func<Task>? PreparedImpact;
         internal Mote[] Motes = [];
     }
+
+    // Single-target strikes launched ahead of their damage, by queued entry.
+    private readonly Dictionary<DelayedAttack, Orb> _prepared = new(ReferenceEqualityComparer.Instance);
 
     private readonly Dictionary<object, Orb> _replays = new(ReferenceEqualityComparer.Instance);
     private static readonly ConditionalWeakTable<Creature, StrongBox<Vector3>> LastImpact = new();
@@ -296,6 +303,8 @@ internal sealed partial class DelayedOrbFx : Control
         orb.ReplayOnBurst = false;
         orb.Provisional = false;
         orb.LingerOnImpact = false;
+        orb.ScheduledLaunch = -1;
+        orb.PreparedImpact = null;
         orb.PlayLaunchSound = false;
         orb.LaunchPending = false;
         orb.LaunchSpeed = 0;
@@ -429,9 +438,23 @@ internal sealed partial class DelayedOrbFx : Control
             return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly,
                 speed: Mechanics.DelayedPlayback.Speed, replay: replay);
 
+        if (!followDamage && layer._prepared.Remove(entry, out var prepared) && prepared.Target == target
+            && ReferenceEquals(prepared.Entry, entry))
+        {
+            // An orb launched ahead of its turn may already have landed. Its impacts are then complete.
+            if (prepared.PreparedImpact is { } launched) return launched;
+            if (layer._orbs.Contains(prepared) && prepared.Phase == Motion.Orbit)
+            {
+                // Its turn came before the scheduled launch: launch it now.
+                prepared.LingerOnImpact = reuse;
+                prepared.ScheduledLaunch = -1;
+                return layer.StartStrike(prepared, bounds.GetCenter(), waitForImpact);
+            }
+        }
         var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
             && orb.Phase == Motion.Orbit);
         if (orb is null) return null;
+        orb.ScheduledLaunch = -1;
         orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
         orb.LingerOnImpact = reuse && !followDamage;
         return followDamage ? layer.ClientImpact(orb, target, bounds.GetCenter(), firework: false)
@@ -443,6 +466,31 @@ internal sealed partial class DelayedOrbFx : Control
         if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
             || entry.AreaGroup is not { } area || Layer(create: false) is not { } layer) return;
         layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay, speed, replay);
+    }
+
+    // Launches a queued single-target orb after launchDelay seconds of playback, before its damage resolves.
+    internal static void PrepareSingle(Creature target, DelayedAttack entry, float launchDelay, float speed, bool reuse)
+    {
+        if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
+            || entry.IsArea || Layer(create: false) is not { } layer || layer._prepared.ContainsKey(entry)) return;
+        var orb = layer._orbs.FirstOrDefault(orb => orb.Target == target && ReferenceEquals(orb.Entry, entry)
+            && orb.Phase == Motion.Orbit && !orb.Borrowed);
+        if (orb is null) return;
+        orb.PlaybackSpeed = speed;
+        orb.LingerOnImpact = reuse;
+        orb.PreparedImpact = null;
+        orb.ScheduledLaunch = Math.Max(0, launchDelay);
+        layer._prepared[entry] = orb;
+    }
+
+    private void LaunchScheduled(Orb orb, float dt)
+    {
+        if (orb.ScheduledLaunch < 0) return;
+        orb.ScheduledLaunch -= dt;
+        if (orb.ScheduledLaunch > 0) return;
+        orb.ScheduledLaunch = -1;
+        if (orb.Target is not { } target || CreatureBounds(target) is not { } bounds) return;
+        orb.PreparedImpact = StartStrike(orb, bounds.GetCenter(), wait: true);
     }
 
     private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0, float speed = 1f,
@@ -827,6 +875,8 @@ internal sealed partial class DelayedOrbFx : Control
 
                 }
                 else AdvanceOrbit(orb, bounds, dt);
+                LaunchScheduled(orb, dt);
+                if (orb.Phase != Motion.Orbit) continue;
                 if (orb.Target is null)
                 {
                     float right = AreaRightLimit(orb);
@@ -859,6 +909,10 @@ internal sealed partial class DelayedOrbFx : Control
             }
         }
         if (_areaStrikes.Count != 0) PruneAreaStrikes();
+        if (_prepared.Count != 0)
+            foreach (var (entry, orb) in _prepared.ToArray())
+                if (!ReferenceEquals(orb.Entry, entry) || orb.PreparedImpact is null && !_orbs.Contains(orb)
+                    || !StillQueued(orb.Target, entry, borrowed: false)) _prepared.Remove(entry);
         RefillOrbs();
         UpdateViews();
     }
@@ -1120,8 +1174,12 @@ internal sealed partial class DelayedOrbFx : Control
         orb.Velocity += orb.Acceleration * dt;
         if (orb.LaunchSpeed > 0)
         {
-            orb.Velocity = orb.Velocity.LimitLength(LaunchSpeedLimit(orb.LaunchSpeed, desiredSpeed, orb.Age));
-            if (orb.Age >= 2.5f) orb.LaunchSpeed = 0;
+            // Playtest 23: brake on arrival. The launch speed decayed too slowly, so new orbs flew past the orbit.
+            // Limiting speed in proportion to the remaining distance lets the orb settle onto its orbit point.
+            float distance = displacement.Length();
+            float arrival = Math.Max(desiredSpeed, LaunchArrivalRate * distance);
+            orb.Velocity = orb.Velocity.LimitLength(Math.Min(arrival, LaunchSpeedLimit(orb.LaunchSpeed, desiredSpeed, orb.Age)));
+            if (orb.Age >= 2.5f || distance <= radius * 0.15f) orb.LaunchSpeed = 0;
         }
         orb.Position += orb.Velocity * dt;
     }
@@ -1142,6 +1200,9 @@ internal sealed partial class DelayedOrbFx : Control
     private static Vector3 OrbitPoint(float angle, float radius, float centerX, float height, float tilt)
         => new(centerX + Mathf.Cos(angle) * radius, height + tilt * Mathf.Sin(angle) * radius,
             Mathf.Sin(angle) * radius);
+
+    // Speed per pixel of remaining distance while a new orb settles into orbit (1 / seconds).
+    private const float LaunchArrivalRate = 4f;
 
     private static float InitialSpeed(float orbitSpeed, float distance) => 1.5f * Math.Max(3 * orbitSpeed, 2 * distance);
 
@@ -1308,6 +1369,7 @@ internal sealed partial class DelayedOrbFx : Control
             foreach (var mote in orb.Motes)
                 mote.Impact?.TrySetResult();
         _orbs.Clear();
+        _prepared.Clear();
         _waiting.Clear();
         _replays.Clear();
         ClearFireworks();

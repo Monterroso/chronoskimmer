@@ -53,20 +53,8 @@ internal static class DelayedBlock
         if (consume) await PowerCmd.Remove(power);
         await Grant(owner, amount);
         await ReapplyAssurance(context, owner, amount);
-        if (consume && owner.GetPowerAmount<InstantGratificationPower>() == 0
-            && owner.GetPowerAmount<ChronoskimmerBorrowedTimePower>() == 0)
+        if (consume && owner.GetPowerAmount<ChronoskimmerBorrowedTimePower>() == 0)
             await Repeat(context, owner, amount);
-    }
-
-    internal static async Task SettleApplied(BlockNextTurnPower power, int amount)
-    {
-        int settled = Math.Min(power.Amount, amount);
-        if (settled <= 0) return;
-        var owner = power.Owner;
-        if (settled == power.Amount) await PowerCmd.Remove(power);
-        else power.SetAmount(power.Amount - settled);
-        await Grant(owner, settled);
-        await ReapplyAssurance(new ThrowingPlayerChoiceContext(), owner, settled);
     }
 
     private static async Task ReapplyAssurance(PlayerChoiceContext context, Creature target, int amount)

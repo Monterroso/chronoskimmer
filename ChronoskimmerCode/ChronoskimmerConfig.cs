@@ -39,6 +39,12 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(0, 25)]
     public static int AreaOrbs { get; set; } = 5;
 
+    [ConfigSlider(0, 1000, 10, Format = "{0:0} ms")]
+    public static float SingleTargetLaunchDelay { get; set; } = 150f;
+
+    [ConfigSlider(0, 1000, 10, Format = "{0:0} ms")]
+    public static float AreaLaunchDelay { get; set; } = 150f;
+
     [ConfigSlider(5, 500, 1)]
     public static float OrbSpeed { get; set; } = 100f;
 

@@ -17,6 +17,7 @@ internal static class DelayedIntangible
         internal int Round = -1;
         internal TaskCompletionSource? Tick;
         internal readonly HashSet<IntangiblePower> Ticked = [];
+        internal readonly HashSet<NemesisPower> Nemeses = [];
         // Intangible each enemy already had when the enemy turn started.
         internal int HeldRound = -1;
         internal readonly HashSet<IntangiblePower> Held = [];
@@ -24,7 +25,7 @@ internal static class DelayedIntangible
 
     private static readonly ConditionalWeakTable<ICombatState, Turn> Turns = new();
 
-    internal static async Task TickEnemies(PlayerChoiceContext context, ICombatState combat)
+    internal static async Task TickEnemies(PlayerChoiceContext context, ICombatState combat, IEnumerable<Creature> participants)
     {
         var turn = Turns.GetOrCreateValue(combat);
         if (turn.Round == combat.RoundNumber && turn.Tick is { } previous)
@@ -35,6 +36,7 @@ internal static class DelayedIntangible
 
         turn.Round = combat.RoundNumber;
         turn.Ticked.Clear();
+        turn.Nemeses.Clear();
         var completion = new TaskCompletionSource();
         turn.Tick = completion;
         try
@@ -46,6 +48,14 @@ internal static class DelayedIntangible
                 {
                     await PowerCmd.Decrement(power);
                     turn.Ticked.Add(power);
+                }
+            // Playtest 23: Nemesis (Test Subject) applies its Intangible before Delayed damage resolves, not after.
+            // The new Intangible counts as gained this enemy turn, and it skips this turn's native tick, as it would natively.
+            foreach (var enemy in combat.HittableEnemies.ToArray())
+                if (enemy.GetPower<NemesisPower>() is { } nemesis && turn.Nemeses.Add(nemesis))
+                {
+                    await nemesis.AfterSideTurnEnd(context, CombatSide.Enemy, participants);
+                    if (enemy.GetPower<IntangiblePower>() is { } gained) turn.Ticked.Add(gained);
                 }
             completion.SetResult();
         }
@@ -90,6 +100,21 @@ internal static class DelayedIntangible
         private static bool Prefix(IntangiblePower __instance, CombatSide side, ref Task __result)
         {
             if (side != CombatSide.Enemy || !AlreadyTicked(__instance)) return true;
+            __result = Task.CompletedTask;
+            return false;
+        }
+    }
+
+    private static bool NemesisAlreadyRan(NemesisPower power)
+        => power.Owner.CombatState is { } combat && Turns.TryGetValue(combat, out var turn)
+            && turn.Round == combat.RoundNumber && turn.Nemeses.Contains(power);
+
+    [HarmonyPatch(typeof(NemesisPower), nameof(NemesisPower.AfterSideTurnEnd))]
+    private static class SkipMovedNemesis
+    {
+        private static bool Prefix(NemesisPower __instance, CombatSide side, ref Task __result)
+        {
+            if (side != CombatSide.Enemy || !NemesisAlreadyRan(__instance)) return true;
             __result = Task.CompletedTask;
             return false;
         }
