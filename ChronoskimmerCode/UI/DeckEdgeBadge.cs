@@ -22,11 +22,22 @@ internal static class DeckEdgeBadge
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ZIndex = 3
             };
             frame.AddChild(badge);
-            badge.SetAnchorAndOffset(Side.Left, 1, -74);
-            badge.SetAnchorAndOffset(Side.Right, 1, -8);
-            badge.SetAnchorAndOffset(Side.Top, 0, 10);
-            badge.SetAnchorAndOffset(Side.Bottom, 0, 76);
         }
+        float x = 0.01f * ChronoskimmerConfig.ScryIconHorizontalOffset;
+        float y = 0.01f * ChronoskimmerConfig.ScryIconVerticalOffset;
+        // Scry refreshes every frame. Re-anchoring an unchanged badge invalidates the card layout.
+        var state = new Vector3(x, y, bottom is null ? 0 : bottom.Value ? 2 : 1);
+        if (badge.HasMeta("chronoskimmer_state") && badge.GetMeta("chronoskimmer_state").AsVector3() == state) return;
+        badge.SetMeta("chronoskimmer_state", state);
+        // Move both anchors together so Godot never clamps the near edge against the old far edge.
+        badge.SetAnchor(Side.Right, 1 + x, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Left, 1 + x, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Bottom, y, keepOffset: false, pushOppositeAnchor: true);
+        badge.SetAnchor(Side.Top, y, keepOffset: false, pushOppositeAnchor: true);
+        badge.OffsetLeft = -74;
+        badge.OffsetRight = -8;
+        badge.OffsetTop = 48;
+        badge.OffsetBottom = 114;
         badge.Visible = bottom.HasValue;
         if (bottom.HasValue) badge.Texture = bottom.Value ? Bottom : Top;
     }

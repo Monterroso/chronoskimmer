@@ -232,6 +232,13 @@ internal static partial class ScrySelection
 
             if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
             var pointer = Grid.GetGlobalMousePosition();
+            // The release can be consumed by a card under the pointer, such as one selected for discard.
+            if (!Input.IsMouseButtonPressed(MouseButton.Left))
+            {
+                UpdateSlot(dragged, pointer);
+                FinishDrag(Grid.GetGlobalRect().HasPoint(pointer));
+                return;
+            }
             dragged.GlobalPosition = pointer + _grabOffset;
             UpdateSlot(dragged, pointer);
             foreach (var slot in _slots)

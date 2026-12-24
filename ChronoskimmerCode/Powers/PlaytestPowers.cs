@@ -27,6 +27,9 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
         => power is MegaCrit.Sts2.Core.Models.Powers.BlockNextTurnPower && power.Owner == Owner && amount > 0
             ? PowerCmd.Remove(this) : Task.CompletedTask;
 
+    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+        => side == CombatSide.Enemy ? PowerCmd.Remove(this) : Task.CompletedTask;
+
     public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
         => player.Creature == Owner ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

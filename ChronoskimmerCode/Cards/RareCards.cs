@@ -82,7 +82,7 @@ public sealed class FutureMesProblem() : ChronoskimmerCard(3, CardType.Power, Ca
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         var power = await PowerCmd.Apply<ChronoskimmerBorrowedTimePower>(context, Owner.Creature, 1, Owner.Creature, this);
-        MainFile.Logger.Info($"[Deferred HP] Future Me's Problem played slot={Owner.Creature.CombatId} power_applied={power is not null}");
+        ChronoskimmerBorrowedTimePower.Trace($"Future Me's Problem played slot={Owner.Creature.CombatId} power_applied={power is not null}");
     }
 }
 
@@ -227,7 +227,7 @@ public sealed class PoweringMyPhaser() : ChronoskimmerCard(0, CardType.Attack, C
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int amount = ResolveEnergyXValue() + (IsUpgraded ? 2 : 1);
+        int amount = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
         await Attack(context, play, Scale(9, 15));
         if (CombatState is not { } combat || !CombatManager.Instance.IsInProgress) return;
         var expunger = combat.CreateCard<NowToken>(Owner);

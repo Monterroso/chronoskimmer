@@ -16,6 +16,13 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigTextInput(MaxLength = 32)]
     public static string BottomdeckShortcut { get; set; } = "Shift+2";
 
+    [ConfigSection("Scry")]
+    [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
+    public static float ScryIconHorizontalOffset { get; set; } = 6f;
+
+    [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
+    public static float ScryIconVerticalOffset { get; set; } = -16f;
+
     [ConfigSection("DelayedDamageVfx")]
     public static bool DelayedDamageEffects { get; set; } = true;
 
@@ -39,7 +46,7 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     public static float OrbSizeMultiplier { get; set; } = 2f;
 
     [ConfigSlider(-200, 200, 1)]
-    public static float AreaOrbHeightOffset { get; set; }
+    public static float AreaOrbHeightOffset { get; set; } = -60f;
 
     [ConfigSlider(0, 400, 5, Format = "{0:0}%")]
     public static float OrbDepthPercent { get; set; } = 100f;
@@ -49,6 +56,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     [ConfigSlider(10, 315, 5, Format = "{0:0}%")]
     public static float OrbAccelerationPercent { get; set; } = 100f;
+
+    [ConfigSlider(0, 200, 5, Format = "{0:0}%")]
+    public static float OrbSizeResistance { get; set; } = 100f;
 
     [ConfigSlider(0, 180, 1, Format = "{0:0}%")]
     public static float OrbJumpAccelerationPercent { get; set; } = 100f;

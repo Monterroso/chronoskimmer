@@ -45,7 +45,7 @@ public sealed class Chronology() : ChronoskimmerCard(2, CardType.Attack, CardRar
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new DamageVar(ResearchValue, ValueProp.Move), new BlockVar(ResearchValue, ValueProp.Move),
             new DelayedDamageVar("DelayedDamage", ResearchValue, ValueProp.Move),
-            new BlockVar("DelayedBlock", ResearchValue, ValueProp.Move)];
+            new DelayedBlockVar("DelayedBlock", ResearchValue, ValueProp.Move)];
 
     protected override void AddExtraArgsToDescription(LocString description)
     {

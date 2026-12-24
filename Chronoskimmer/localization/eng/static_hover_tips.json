@@ -1,7 +1,7 @@
 {
   "CHRONOSKIMMER-REVERSE_TIME.prompt": "Choose an ally to heal or resurrect.",
   "CHRONOSKIMMER-DELAY_THE_INEVITABLE.prompt": "Choose any number of cards to put on top of your draw pile. The first card selected goes on top, the second goes directly below it, and so on.",
-  "CHRONOSKIMMER-REWIND.prompt": "Put every card in your hand on top of your draw pile. The first card selected goes on top, the second goes directly below it, and so on.",
+  "CHRONOSKIMMER-REWIND.prompt": "Put every card in your hand on top of your draw pile.\nThe first card selected goes on top, the second goes directly below it, and so on.",
   "CHRONOSKIMMER-SELECT.prompt": "Choose a card.",
   "CHRONOSKIMMER-SCRY.prompt": "Click to mark cards for discard. Drag to reorder. The leftmost Scried card goes on top.",
   "CHRONOSKIMMER-DISCOVER.prompt": "Choose a card to add to your hand.",

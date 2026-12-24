@@ -29,14 +29,19 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 internal static class CombatReadouts
 {
     private static readonly Color DamageColor = new("00ffc6");
+    private static readonly Color AreaColor = new("ff8000");
     private static readonly Func<NTargetManager, Node?> GetHoveredTarget =
         AccessTools.MethodDelegate<Func<NTargetManager, Node?>>(AccessTools.PropertyGetter(typeof(NTargetManager), "HoveredNode"));
 
-    private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, VBoxContainer Rows, Label Borrowed,
-        Dictionary<DelayedAttack, HBoxContainer> Attacks)
+    private sealed record EnemyDisplay(VBoxContainer Panel, Label Total, Control Details, TextureRect Clip,
+        Gradient Mask, VBoxContainer Rows, Label Borrowed, Dictionary<DelayedAttack, HBoxContainer> Attacks)
     {
         public double Phase { get; set; }
+        public float Scroll { get; set; }
     }
+
+    private const float ScrollStep = 40;
+    private const float FadeHeight = 28;
 
     private static readonly ConditionalWeakTable<DelayedAttack, HBoxContainer> AttackRows = new();
 
@@ -55,21 +60,30 @@ internal static class CombatReadouts
             AddAtHandOrder(ui, layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
-            var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
+            // Like an enemy's queue, the area queue shows its sum above one calculation per entry.
+            // Each enemy's queue continues from the area value with the modifiers that only apply to it.
+            var area = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
             var areaIcon = LoadIcon("delayed-area");
             var attackIcon = LoadIcon("delayed-attack");
             var areaAttackIcon = LoadIcon("delayed-attack-area");
             var effectIcon = LoadIcon("delayed-effect");
-            AddIcon(area, areaIcon);
-            var areaText = new RichTextLabel
-            {
-                BbcodeEnabled = true, FitContent = true, ScrollActive = false,
-                AutowrapMode = TextServer.AutowrapMode.Off, MouseFilter = Control.MouseFilterEnum.Ignore
-            };
-            areaText.AddThemeConstantOverride("outline_size", 5);
-            areaText.AddThemeColorOverride("font_outline_color", Colors.Black);
-            area.AddChild(areaText);
+            var areaSummary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            AddIcon(areaSummary, areaIcon);
+            areaSummary.AddChild(LabelOf("Area ·", AreaColor));
+            var areaTotal = LabelOf("", AreaColor);
+            areaSummary.AddChild(areaTotal);
+            area.AddChild(areaSummary);
+            area.AddChild(new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore });
+            var areaItems = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            area.AddChild(areaItems);
             layer.AddChild(area);
+            var sharedHp = new ProgressBar { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+                ShowPercentage = false, Size = new Vector2(255, 24) };
+            var sharedHpText = LabelOf("", Colors.White);
+            sharedHpText.HorizontalAlignment = HorizontalAlignment.Center;
+            sharedHp.AddChild(sharedHpText);
+            sharedHpText.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            layer.AddChild(sharedHp);
             area.MouseEntered += () =>
             {
                 var tips = DelayedDamagePower.AreaEntries(combat).Select(EntryTip).ToArray();
@@ -98,6 +112,15 @@ internal static class CombatReadouts
                     return;
                 }
                 layer.Show();
+                var health = QuantumEntanglementPower.Status(combat);
+                sharedHp.Visible = health.HasValue;
+                if (health is { } pool)
+                {
+                    sharedHp.Position = new Vector2((layer.GetViewportRect().Size.X - sharedHp.Size.X) / 2, 80);
+                    sharedHp.MaxValue = pool.Maximum;
+                    sharedHp.Value = pool.Current;
+                    sharedHpText.Text = $"{pool.Current} / {pool.Maximum}";
+                }
                 var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
                 foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {
@@ -119,8 +142,6 @@ internal static class CombatReadouts
                     {
                         numbersTheme.SetFont("font", "Label", intentValue.GetThemeFont("normal_font"));
                         numbersTheme.SetFontSize("font_size", "Label", intentValue.GetThemeFontSize("normal_font_size"));
-                        areaText.AddThemeFontOverride("normal_font", intentValue.GetThemeFont("normal_font"));
-                        areaText.AddThemeFontSizeOverride("normal_font_size", intentValue.GetThemeFontSize("normal_font_size"));
                         hasIntentFont = true;
                     }
                     var bounds = node.Hitbox.GetGlobalRect();
@@ -129,28 +150,50 @@ internal static class CombatReadouts
                     if (!displays.TryGetValue(target, out var view))
                     {
                         if (pending.Count == 0 && borrowed == 0) continue;
-                        var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                        var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop };
                         var summary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         AddIcon(summary, delayedIcon);
                         var total = LabelOf("", DamageColor);
                         summary.AddChild(total);
                         panel.AddChild(summary);
-                        panel.AddChild(new HSeparator());
+                        var details = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                        details.AddChild(new HSeparator());
+                        // The clip's alpha masks the queued rows, so they fade out under the sum as they scroll.
+                        var mask = new Gradient();
+                        var clip = new TextureRect
+                        {
+                            Texture = new GradientTexture2D
+                            {
+                                Gradient = mask, Width = 4, Height = 256,
+                                FillFrom = Vector2.Zero, FillTo = new Vector2(0, 1)
+                            },
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.Scale,
+                            ClipChildren = CanvasItem.ClipChildrenMode.Only,
+                            MouseFilter = Control.MouseFilterEnum.Ignore
+                        };
                         var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-                        panel.AddChild(rows);
+                        clip.AddChild(rows);
+                        details.AddChild(clip);
+                        panel.AddChild(details);
                         layer.AddChild(panel);
                         var borrowedRow = LabelOf("", DamageColor);
                         panel.AddChild(borrowedRow);
-                        view = new(panel, total, rows, borrowedRow, new(ReferenceEqualityComparer.Instance));
+                        view = new(panel, total, details, clip, mask, rows, borrowedRow, new(ReferenceEqualityComparer.Instance));
                         displays[target] = view;
+                        // The wheel scrolls the queue anywhere inside the preview, not only over a row.
+                        var scrolled = view;
+                        panel.GuiInput += input => ScrollRows(scrolled, panel, input);
                     }
 
                     view.Panel.Modulate = node == hovered ? new Color(1, 1, 1, 0.3f) : Colors.White;
+                    SetPassive(view.Panel, targeting);
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
                     view.Phase = FloatReadout(view.Panel, anchor, mouse, view.Phase, targeting);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
                         Refresh(layer, target, view, pending, borrowed, attribution, attackIcon, areaAttackIcon, effectIcon, areaIcon);
                     foreach (var row in view.Attacks.Values) SetHover(row, targeting);
+                    LayoutRows(view);
                 }
 
                 var areaEntries = DelayedDamagePower.AreaEntries(combat);
@@ -158,25 +201,108 @@ internal static class CombatReadouts
                 area.Visible = areaEntries.Count > 0;
                 if (area.Visible)
                 {
-                    string text = $"[color=#00ffc6]Area · [/color]{string.Join(" + ", areaEntries.Select(AreaNumber))}";
-                    if (areaText.Text != text) areaText.Text = text;
+                    string key = string.Join("|", areaEntries.Select(entry =>
+                        $"{RuntimeHelpers.GetHashCode(entry)}:{DelayedDamagePower.IsDeferred(entry)}"));
+                    if (!areaItems.HasMeta("chronoskimmer_area") || areaItems.GetMeta("chronoskimmer_area").AsString() != key)
+                    {
+                        areaItems.SetMeta("chronoskimmer_area", key);
+                        foreach (var child in areaItems.GetChildren())
+                        {
+                            areaItems.RemoveChild(child);
+                            child.QueueFree();
+                        }
+                        foreach (var entry in areaEntries)
+                        {
+                            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                            AddIcon(row, entry.IsAttack ? areaAttackIcon : areaIcon);
+                            AddAreaCalculation(row, entry, attribution);
+                            areaItems.AddChild(row);
+                        }
+                        areaTotal.Text = areaEntries.Where(entry => !DelayedDamagePower.IsDeferred(entry))
+                            .Sum(entry => entry.Total).ToString();
+                        // Containers never shrink on their own, so a removed row would keep the old width.
+                        area.Size = Vector2.Zero;
+                    }
                     areaPhase = FloatReadout(area, AreaAnchor(ui.GetViewportRect().Size),
                         mouse, areaPhase, targeting);
                 }
                 tick++;
             };
             timer.Start();
-
-            string AreaNumber(DelayedAttack entry)
-            {
-                string color = DelayedDamagePower.IsDeferred(entry) ? "gray" : "#00ffc6";
-                string owner = attribution.GetValueOrDefault(entry.Owner) ?? "";
-                // RichTextLabel treats an opening bracket as markup.
-                owner = owner.Replace("[", "[lb]", StringComparison.Ordinal);
-                string hits = entry.Hits == 1 ? "" : $"×{entry.Hits}";
-                return $"[color={color}]{($"{owner} {entry.DamagePerHit}{hits}").TrimStart()}[/color]";
-            }
         });
+    }
+
+    private static void AddAreaCalculation(HBoxContainer parent, DelayedAttack entry, IReadOnlyDictionary<Player, string> attribution)
+    {
+        bool deferred = DelayedDamagePower.IsDeferred(entry);
+        var color = deferred ? Colors.Gray : AreaColor;
+        if (attribution.TryGetValue(entry.Owner, out var name))
+            parent.AddChild(LabelOf(name, deferred ? Colors.Gray : entry.Owner.Character.MapDrawingColor));
+        parent.AddChild(LabelOf(entry.BaseDamage.ToString(), color));
+        if (entry.Hits > 1) parent.AddChild(LabelOf($"×{entry.Hits}", color));
+        foreach (var modifier in entry.Modifiers) AddMultiplier(parent, modifier);
+    }
+
+    // Keeps the sum in place and scrolls only the queued rows when the queue would leave the screen.
+    private static void LayoutRows(EnemyDisplay view)
+    {
+        if (!view.Panel.Visible || !view.Details.Visible) return;
+        var content = view.Rows.GetCombinedMinimumSize();
+        float viewportHeight = view.Panel.GetViewportRect().Size.Y;
+        float scale = Math.Max(0.01f, view.Panel.Scale.Y);
+        float top = view.Clip.GlobalPosition.Y;
+        float available = Math.Max(ScrollStep * 1.5f, (viewportHeight - 12 - top) / scale);
+        float height = Math.Min(content.Y, available);
+        float maxScroll = Math.Max(0, content.Y - height);
+        view.Scroll = Math.Clamp(view.Scroll, 0, maxScroll);
+        view.Clip.CustomMinimumSize = new Vector2(content.X, height);
+        view.Rows.Position = new Vector2(0, -view.Scroll);
+        view.Rows.Size = content;
+        // Containers grow but never shrink, so hidden multipliers left the sum's line too long.
+        var fitted = view.Panel.GetCombinedMinimumSize();
+        if (view.Panel.Size != fitted) view.Panel.Size = fitted;
+
+        float fade = height > 0 ? Math.Min(0.45f, FadeHeight / height) : 0;
+        var faded = new Color(1, 1, 1, 0);
+        view.Mask.Offsets = [0, fade, 1 - fade, 1];
+        view.Mask.Colors = [view.Scroll > 0.5f ? faded : Colors.White, Colors.White, Colors.White,
+            view.Scroll < maxScroll - 0.5f ? faded : Colors.White];
+
+        // Rows more than a screen height outside the viewport keep their size but skip drawing.
+        foreach (var row in view.Attacks.Values)
+        {
+            float y = top + (row.Position.Y - view.Scroll) * scale;
+            bool culled = y + row.Size.Y * scale < -viewportHeight || y > 2 * viewportHeight;
+            bool wasCulled = row.HasMeta("chronoskimmer_culled");
+            if (culled == wasCulled) continue;
+            if (culled)
+            {
+                row.CustomMinimumSize = row.Size;
+                row.SetMeta("chronoskimmer_culled", true);
+            }
+            else
+            {
+                row.CustomMinimumSize = Vector2.Zero;
+                row.RemoveMeta("chronoskimmer_culled");
+            }
+            foreach (var child in row.GetChildren().OfType<CanvasItem>()) child.Visible = !culled;
+        }
+    }
+
+    private static void ScrollRows(EnemyDisplay view, Control source, InputEvent input)
+    {
+        if (input is not InputEventMouseButton { Pressed: true } button
+            || button.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)) return;
+        view.Scroll += button.ButtonIndex == MouseButton.WheelDown ? ScrollStep : -ScrollStep;
+        LayoutRows(view);
+        source.AcceptEvent();
+    }
+
+    // The panel only takes the mouse wheel. Clicks and hover still reach the combat scene.
+    private static void SetPassive(Control panel, bool targeting)
+    {
+        var filter = targeting ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        if (panel.MouseFilter != filter) panel.MouseFilter = filter;
     }
 
     internal static void AddAtHandOrder(NCombatUi ui, Control layer)
@@ -237,9 +363,12 @@ internal static class CombatReadouts
         var projection = DelayedDamagePower.Project(target, pending);
         var due = pending.Where(entry => !DelayedDamagePower.IsDeferred(entry)).ToArray();
         var forecast = due.Length == pending.Count ? projection.Total : DelayedDamagePower.Project(target, due).Total;
-        view.Borrowed.Visible = borrowed > 0;
+        // A player only needs the sum of the Delayed damage they will take.
+        bool sumOnly = target.IsPlayer;
+        view.Details.Visible = !sumOnly;
+        view.Borrowed.Visible = borrowed > 0 && !sumOnly;
         view.Borrowed.Text = $"♨  {borrowed} Borrowed Time";
-        view.Total.Text = borrowed > 0 ? (forecast.HpLoss + borrowed).ToString() : forecast.Blocked + forecast.Capped > 0
+        view.Total.Text = sumOnly || borrowed > 0 ? (forecast.HpLoss + borrowed).ToString() : forecast.Blocked + forecast.Capped > 0
             ? $"{forecast.Total}{(forecast.Blocked > 0 ? $" − {forecast.Blocked} Block" : "")}{(forecast.Capped > 0 ? $" − {forecast.Capped} cap" : "")} = {forecast.HpLoss}"
             : forecast.Total.ToString();
 
@@ -269,10 +398,12 @@ internal static class CombatReadouts
                 view.Attacks.Add(entry, row);
                 AttackRows.AddOrUpdate(entry, row);
                 row.MouseEntered += () => NHoverTipSet.CreateAndShow(row, EntryTip(entry), HoverTipAlignment.Right);
+                row.GuiInput += input => ScrollRows(view, row, input);
                 row.MouseExited += () => NHoverTipSet.Remove(row);
             }
             bool deferred = DelayedDamagePower.IsDeferred(entry);
-            string key = deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{h.DamageBeforeMultipliers}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
+            bool culled = row.HasMeta("chronoskimmer_culled");
+            string key = culled + deferred.ToString() + string.Join("|", item.Hits.Select(h => $"{h.Damage}:{h.DamageBeforeMultipliers}:{string.Join(",", h.Modifiers.Select(ModifierKey))}"));
             if (row.HasMeta("chronoskimmer_queue") && row.GetMeta("chronoskimmer_queue").AsString() == key) continue;
             row.SetMeta("chronoskimmer_queue", key);
             foreach (var child in row.GetChildren())
@@ -302,12 +433,12 @@ internal static class CombatReadouts
             {
                 var group = groups[i];
                 if (i > 0) row.AddChild(LabelOf("+", color));
-                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), DamageColor);
+                var damageNumber = LabelOf(group[0].DamageBeforeMultipliers.ToString(), entry.IsArea ? AreaColor : DamageColor);
                 damageNumber.SetMeta("shape_reality_damage", true);
                 row.AddChild(damageNumber);
                 if (group.Count > 1)
                 {
-                    var hitNumber = LabelOf($"×{group.Count}", DamageColor);
+                    var hitNumber = LabelOf($"×{group.Count}", entry.IsArea ? AreaColor : DamageColor);
                     hitNumber.SetMeta("shape_reality_count", true);
                     row.AddChild(hitNumber);
                 }
@@ -319,6 +450,8 @@ internal static class CombatReadouts
             if (deferred)
                 foreach (var label in row.GetChildren().OfType<Label>())
                     label.AddThemeColorOverride("font_color", Colors.Gray);
+            if (culled)
+                foreach (var child in row.GetChildren().OfType<CanvasItem>()) child.Visible = false;
         }
         view.Panel.Visible = pending.Count > 0 || borrowed > 0;
     }
