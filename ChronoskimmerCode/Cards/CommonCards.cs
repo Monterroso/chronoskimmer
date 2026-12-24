@@ -7,6 +7,7 @@ using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using Chronoskimmer.ChronoskimmerCode.Powers;
 using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -73,8 +74,8 @@ public sealed class RippleInTime() : ChronoskimmerCard(1, CardType.Attack, CardR
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Value(1));
         await DelayAll(context, play, Value(2));
+        if (!CombatManager.Instance.IsOverOrEnding) await Block(play, Value(1));
     }
 }
 
@@ -175,12 +176,12 @@ public sealed class CarveFuture() : ChronoskimmerCard(1, CardType.Attack, CardRa
 public sealed class Protect() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 16)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 16)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Block(play, Scale(12, 16));
+        await Block(play, Scale(13, 16));
     }
 }
 
@@ -261,13 +262,14 @@ public sealed class TempusFugit() : ChronoskimmerCard(1, CardType.Attack, CardRa
 [CustomID("CHRONOSKIMMER-EXPECT_PAIN")]
 public sealed class ExpectPain() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 14)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 13)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayBlock(context, play, Scale(10, 14));
+        await DelayBlock(context, play, Scale(10, 13));
         await Draw(context, 1);
     }
 }
@@ -278,14 +280,14 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override int BlockDisplayValue => 1;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
 
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (1, 2)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11), (1, 2)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Block(play, Scale(8, 10));
+        await Block(play, Scale(9, 11));
         await Apply<WeakPower>(context, play.Target!, Scale(1, 2));
-        await Apply<WeakPower>(context, Owner.Creature, 1);
+        await Apply<WeakPower>(context, Owner.Creature, 2);
     }
 }
 
@@ -293,7 +295,7 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
 public sealed class TemporalWeapon() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

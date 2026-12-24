@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Combat;
 using BaseLib.Extensions;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Models.CardPools;
@@ -46,17 +47,17 @@ public sealed class NowToken() : ChronoskimmerCard(1, CardType.Attack, CardRarit
 
 [Pool(typeof(TokenCardPool))]
 [CustomID("CHRONOSKIMMER-PATIENCE")]
-public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, gainsBlock: true)
+public sealed class Patience() : ChronoskimmerCard(0, CardType.Attack, CardRarity.Token, TargetType.AllEnemies, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 2;
     protected override int DelayedDamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(20, 30), (10, 15)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(15, 20), (10, 15)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.Buried, CardKeyword.Exhaust, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Target is null) return;
-        await Delay(context, play, play.Target!, Scale(20, 30));
-        await DelayBlock(context, play, Scale(10, 15));
+        await DelayAll(context, play, Value(1));
+        if (!CombatManager.Instance.IsOverOrEnding) await DelayBlock(context, play, Value(2));
     }
 }

@@ -14,6 +14,7 @@ internal sealed class ScrySeamFade(bool upper)
     private readonly HashSet<CanvasItem> _visible = [];
     private ShaderMaterial? _plainFade;
     private float _seam = float.NaN;
+    private readonly List<ulong> _cards = [];
 
     private const string FadeUniforms = """
         uniform bool chronoskimmer_scry_upper;
@@ -48,12 +49,31 @@ internal sealed class ScrySeamFade(bool upper)
 
     internal void Refresh(NCardGrid grid)
     {
-        _visible.Clear();
         var viewport = grid.GetViewportRect();
         if (viewport.Size.Y <= 0) return;
         var rect = grid.GetGlobalRect();
         float seam = ((upper ? rect.End.Y : rect.Position.Y) - viewport.Position.Y) / viewport.Size.Y;
         bool moved = seam != _seam;
+        // Walking every card's nodes each frame made opening Scry stutter. Revisit only when the seam
+        // moves or the grid shows different card nodes.
+        bool changed = false;
+        int index = 0;
+        foreach (var holder in grid.CurrentlyDisplayedCardHolders)
+        {
+            ulong id = holder.CardNode is { } node ? node.GetInstanceId() : 0;
+            if (index < _cards.Count && _cards[index] == id) { index++; continue; }
+            changed = true;
+            if (index < _cards.Count) _cards[index] = id;
+            else _cards.Add(id);
+            index++;
+        }
+        if (index != _cards.Count)
+        {
+            changed = true;
+            _cards.RemoveRange(index, _cards.Count - index);
+        }
+        if (!moved && !changed && _applied.Count > 0) return;
+        _visible.Clear();
         _seam = seam;
         if (moved) _plainFade?.SetShaderParameter("chronoskimmer_scry_seam", seam);
         foreach (var holder in grid.CurrentlyDisplayedCardHolders)
@@ -141,6 +161,7 @@ internal sealed class ScrySeamFade(bool upper)
     {
         foreach (var item in _applied.Keys.ToArray()) Restore(item);
         _visible.Clear();
+        _cards.Clear();
     }
 
     private void Restore(CanvasItem item)

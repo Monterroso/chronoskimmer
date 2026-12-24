@@ -13,6 +13,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 [CustomID("CHRONOSKIMMER-TEMPORAL_WAVE")]
 public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
     protected override int BlockDisplayValue => 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
@@ -47,6 +48,7 @@ public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRari
 [CustomID("CHRONOSKIMMER-BETTER_TOMORROW")]
 public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    protected override bool BlockIsDelayed => true;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];

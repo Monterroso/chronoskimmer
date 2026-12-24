@@ -28,7 +28,7 @@ The following models are registered for this playtest build.
 | Expect Pain | Source |
 | Slow Time | Source |
 | Temporal Weapon | Source |
-| Stunning Blow | Source |
+| Dazzling Blow | Source |
 | Weave | Source |
 | Follow-up | Source |
 | Clarity | Source |

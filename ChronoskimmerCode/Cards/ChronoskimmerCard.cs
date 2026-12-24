@@ -47,6 +47,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected virtual int DelayedDamageDisplayValue => 0;
     protected virtual int BlockDisplayValue => 0;
     protected virtual int DelayedBlockDisplayValue => 0;
+    // The Block value of cards that only gain Delayed block.
+    protected virtual bool BlockIsDelayed => false;
     protected override IEnumerable<DynamicVar> CanonicalVars
         => DisplayValues.Select((value, index) => CreateDisplayValue(index + 1, value.Basic));
 
@@ -56,7 +58,9 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         if (number == DamageDisplayValue) return new DamageVar(name, value, ValueProp.Move);
         if (number == DelayedDamageDisplayValue)
             return new DelayedDamageVar(name, value, Type == CardType.Attack ? ValueProp.Move : ValueProp.Unpowered);
-        if (number == BlockDisplayValue || number == DelayedBlockDisplayValue)
+        if (number == DelayedBlockDisplayValue || number == BlockDisplayValue && BlockIsDelayed)
+            return new DelayedBlockVar(name, value, ValueProp.Move);
+        if (number == BlockDisplayValue)
             return new BlockVar(name, value, ValueProp.Move);
         return new IntVar(name, value);
     }
@@ -122,15 +126,13 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
         if (CombatState is not { } combat) return;
         var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
             .Append(Owner.Creature).Distinct().ToArray();
+        await DelayedDamagePower.ResolveCombat(context, combat, creatures, consume, ownerOnly ? Owner : null);
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
         {
-            await DelayedDamagePower.Resolve(context, creature, consume, ownerOnly ? Owner : null, restoreArea: false);
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<ChronoskimmerBorrowedTimePower>() is { } borrowed)
                 await borrowed.Resolve(consume);
         }
         if (consume) DelayedDamagePower.ClearArea(combat, ownerOnly ? Owner : null);
-        else UI.DelayedOrbFx.RestoreArea(DelayedDamagePower.AreaEntries(combat)
-            .Where(entry => !ownerOnly || entry.Owner == Owner));
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<BlockNextTurnPower>() is { } power)
                 await DelayedBlock.Resolve(context, power, consume);

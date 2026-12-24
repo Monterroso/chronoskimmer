@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Hooks;
+using System.Runtime.CompilerServices;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using HarmonyLib;
@@ -117,6 +119,23 @@ public sealed class ChaosFormPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-CONTINGENCY_PLAN_POWER")]
 public sealed class ContingencyPlanPower : ChronoskimmerBuff
 {
+    private static readonly ConditionalWeakTable<ICombatState, Dictionary<Creature, int>> StartingHealth = new();
+
+    internal static int StartingHpOf(Creature creature)
+        => creature.CombatState is { } combat && StartingHealth.TryGetValue(combat, out var health)
+            ? health.GetValueOrDefault(creature, creature.CurrentHp) : creature.CurrentHp;
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeCombatStart))]
+    private static class CaptureStartingHealth
+    {
+        private static void Prefix(ICombatState? combatState)
+        {
+            if (combatState is not null)
+                StartingHealth.AddOrUpdate(combatState, combatState.Players.ToDictionary(
+                    player => player.Creature, player => player.Creature.CurrentHp));
+        }
+    }
+
     private int _startingHp;
     private int CurrentRecovery => Math.Clamp(_startingHp - Owner.CurrentHp, 0, Amount);
     protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Recovery", 0)];
@@ -157,8 +176,9 @@ public sealed class ContingencyPlanPower : ChronoskimmerBuff
         }
     }
 
-    public override Task AfterCombatVictory(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
-        => CurrentRecovery > 0 ? CreatureCmd.Heal(Owner, CurrentRecovery) : Task.CompletedTask;
+    // Powers are cleared before AfterCombatVictory by the native turn loop.
+    public override Task AfterCombatEnd(MegaCrit.Sts2.Core.Rooms.CombatRoom room)
+        => Owner.IsAlive && CurrentRecovery > 0 ? CreatureCmd.Heal(Owner, CurrentRecovery) : Task.CompletedTask;
 }
 
 [CustomID("CHRONOSKIMMER-DEJAVU_POWER")]

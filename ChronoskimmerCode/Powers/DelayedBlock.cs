@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Chronoskimmer.ChronoskimmerCode.Mechanics;
 using BaseLib.Utils.Attributes;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
@@ -18,6 +19,15 @@ internal static class DelayedBlock
     private static bool _calculating;
 
     internal static bool IsCalculating => _calculating;
+
+    // Delayed block previews use the Delayed block calculation, which Future Me's Problem does not zero.
+    internal static void Preview(Action update)
+    {
+        bool previous = _calculating;
+        _calculating = true;
+        try { update(); }
+        finally { _calculating = previous; }
+    }
 
     internal static int Calculate(ICombatState combat, Creature owner, int amount, CardModel source, CardPlay? play)
         => Calculate(combat, owner, amount, ValueProp.Move, source, play, out _);
@@ -72,7 +82,7 @@ internal static class DelayedBlock
             : CreatureCmd.GainBlock(target, amount, ValueProp.Unpowered, null);
 
     private static Task Repeat(PlayerChoiceContext context, Creature target, int amount)
-        => Enqueue(context, target, amount * target.GetPowerAmount<TimeLoopPower>() / 100, source: null);
+        => Enqueue(context, target, DelayedForecast.ReplayDamage(amount, target.GetPowerAmount<TimeLoopPower>()), source: null);
 
     [HarmonyPatch(typeof(BlockNextTurnPower), nameof(BlockNextTurnPower.AfterBlockCleared))]
     private static class RepeatNativeBlock

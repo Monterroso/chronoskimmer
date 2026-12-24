@@ -4,7 +4,5 @@
   "CHRONOSKIMMER-BOTTLED_IDEAS.title": "Bottled Ideas",
   "CHRONOSKIMMER-BOTTLED_IDEAS.description": "[gold]Discover[/gold] twice. Chosen cards cost 0 until played.",
   "CHRONOSKIMMER-LIQUID_LUCK.title": "Vision Extract",
-  "CHRONOSKIMMER-LIQUID_LUCK.description": "[gold]Scry[/gold] 7. Randomly play one of the discarded cards for free.",
-  "CHRONOSKIMMER-TEMPORAL_FLEX.title": "Temporal Flex",
-  "CHRONOSKIMMER-TEMPORAL_FLEX.description": "Gain {StrengthPower} [gold]Strength[/gold] until the start of your next turn."
+  "CHRONOSKIMMER-LIQUID_LUCK.description": "[gold]Scry[/gold] 7. Randomly play one of the discarded cards for free."
 }
