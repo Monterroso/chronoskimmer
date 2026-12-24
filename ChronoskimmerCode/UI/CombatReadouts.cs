@@ -60,21 +60,15 @@ internal static class CombatReadouts
             AddAtHandOrder(ui, layer);
             var numbersTheme = new Theme();
             layer.Theme = numbersTheme;
-            // Like an enemy's queue, the area queue shows its sum above one calculation per entry.
-            // Each enemy's queue continues from the area value with the modifiers that only apply to it.
-            var area = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
+            var area = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
             var areaIcon = LoadIcon("delayed-area");
             var attackIcon = LoadIcon("delayed-attack");
             var areaAttackIcon = LoadIcon("delayed-attack-area");
             var effectIcon = LoadIcon("delayed-effect");
-            var areaSummary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            AddIcon(areaSummary, areaIcon);
-            areaSummary.AddChild(LabelOf("Area ·", AreaColor));
-            var areaTotal = LabelOf("", AreaColor);
-            areaSummary.AddChild(areaTotal);
-            area.AddChild(areaSummary);
-            area.AddChild(new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore });
-            var areaItems = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            AddIcon(area, areaIcon);
+            area.AddChild(LabelOf("Area ·", AreaColor));
+            // The area queue shows the calculation. Each enemy's queue shows the final area damage.
+            var areaItems = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             area.AddChild(areaItems);
             layer.AddChild(area);
             var sharedHp = new ProgressBar { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -150,7 +144,7 @@ internal static class CombatReadouts
                     if (!displays.TryGetValue(target, out var view))
                     {
                         if (pending.Count == 0 && borrowed == 0) continue;
-                        var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+                        var panel = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         var summary = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                         AddIcon(summary, delayedIcon);
                         var total = LabelOf("", DamageColor);
@@ -181,13 +175,9 @@ internal static class CombatReadouts
                         panel.AddChild(borrowedRow);
                         view = new(panel, total, details, clip, mask, rows, borrowedRow, new(ReferenceEqualityComparer.Instance));
                         displays[target] = view;
-                        // The wheel scrolls the queue anywhere inside the preview, not only over a row.
-                        var scrolled = view;
-                        panel.GuiInput += input => ScrollRows(scrolled, panel, input);
                     }
 
                     view.Panel.Modulate = node == hovered ? new Color(1, 1, 1, 0.3f) : Colors.White;
-                    SetPassive(view.Panel, targeting);
                     Vector2 anchor = new(bounds.End.X + 6, bounds.Position.Y + 12);
                     view.Phase = FloatReadout(view.Panel, anchor, mouse, view.Phase, targeting);
                     if (tick % 3 == 0 || view.Attacks.Count != pending.Count)
@@ -211,17 +201,11 @@ internal static class CombatReadouts
                             areaItems.RemoveChild(child);
                             child.QueueFree();
                         }
-                        foreach (var entry in areaEntries)
+                        for (int i = 0; i < areaEntries.Count; i++)
                         {
-                            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-                            AddIcon(row, entry.IsAttack ? areaAttackIcon : areaIcon);
-                            AddAreaCalculation(row, entry, attribution);
-                            areaItems.AddChild(row);
+                            if (i > 0) areaItems.AddChild(LabelOf("+", AreaColor));
+                            AddAreaCalculation(areaItems, areaEntries[i], attribution);
                         }
-                        areaTotal.Text = areaEntries.Where(entry => !DelayedDamagePower.IsDeferred(entry))
-                            .Sum(entry => entry.Total).ToString();
-                        // Containers never shrink on their own, so a removed row would keep the old width.
-                        area.Size = Vector2.Zero;
                     }
                     areaPhase = FloatReadout(area, AreaAnchor(ui.GetViewportRect().Size),
                         mouse, areaPhase, targeting);
@@ -258,9 +242,6 @@ internal static class CombatReadouts
         view.Clip.CustomMinimumSize = new Vector2(content.X, height);
         view.Rows.Position = new Vector2(0, -view.Scroll);
         view.Rows.Size = content;
-        // Containers grow but never shrink, so hidden multipliers left the sum's line too long.
-        var fitted = view.Panel.GetCombinedMinimumSize();
-        if (view.Panel.Size != fitted) view.Panel.Size = fitted;
 
         float fade = height > 0 ? Math.Min(0.45f, FadeHeight / height) : 0;
         var faded = new Color(1, 1, 1, 0);
@@ -289,20 +270,13 @@ internal static class CombatReadouts
         }
     }
 
-    private static void ScrollRows(EnemyDisplay view, Control source, InputEvent input)
+    private static void ScrollRows(EnemyDisplay view, HBoxContainer row, InputEvent input)
     {
         if (input is not InputEventMouseButton { Pressed: true } button
             || button.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)) return;
         view.Scroll += button.ButtonIndex == MouseButton.WheelDown ? ScrollStep : -ScrollStep;
         LayoutRows(view);
-        source.AcceptEvent();
-    }
-
-    // The panel only takes the mouse wheel. Clicks and hover still reach the combat scene.
-    private static void SetPassive(Control panel, bool targeting)
-    {
-        var filter = targeting ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
-        if (panel.MouseFilter != filter) panel.MouseFilter = filter;
+        row.AcceptEvent();
     }
 
     internal static void AddAtHandOrder(NCombatUi ui, Control layer)

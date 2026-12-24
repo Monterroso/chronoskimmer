@@ -17,7 +17,7 @@ Protect,Common,Skill,2,Gain 13 (16) block.,Retain,
 Realization,Common,Skill,1,Draw 3 (4) cards.,Buried,
 Chapter's End,Common,Attack,1,Deal 15 (19) damage.,Buried,
 Not Now,Common,Skill,1,"Gain 2 (4) Delayed block. Next turn, gain 1 (2) energy and draw 1 card.",,
-Confidence,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage. ,,Should glow when active.
+Fear,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage. ,,Should glow when active.
 Courage,Common,Attack,1,Deal 9 (11) damage. Double the damage if you have Delayed block.,,Should glow when active.
 Expect Pain,Common,Skill,1,Gain 10 (13) Delayed block. Draw 1 card.,,
 Speed Limit,Common,Skill,1,Gain 9 (11) block. Apply 1 (2) Weak. Gain 2 Weak.,,
@@ -84,7 +84,7 @@ Prophecy Fulfilled,Rare,Attack,6,Deal 50 (60) damage. Costs 1 less until played 
 Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your hand or discard pile, gain 2 (3) Strength and Dexterity.",Buried,Should have a custom buff that gives vanilla Strength and dexterity and specifies that strength and dexterity would go away at the end of turn.
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust,
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,,
-...Patience,Token,Attack,0,Deal 15 (20) Delayed damage to ALL enemies. Gain 10 (15) Delayed block.,Buried. Exhaust.,
+...Patience,Token,Attack,0,Deal 20 (30) Delayed damage and gain 10 (15) Delayed block.,Buried. Exhaust.,
 ...NOW!,Token,Attack,1,Deal 7 (10) damage and Delayed damage X times.,,
 The Other You,"Multiplayer, Uncommon",Skill,2,"For the rest of the turn, target player's instant damage is duplicated as Delayed damage.",,
 Group Meditation,"Multiplayer, Uncommon",Skill,0,All players Scry 4 (6).,,
