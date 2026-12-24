@@ -227,8 +227,8 @@ public sealed class NotNow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.C
     }
 }
 
-[CustomID("CHRONOSKIMMER-FEAR")]
-public sealed class Fear() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+[CustomID("CHRONOSKIMMER-CONFIDENCE")]
+public sealed class Confidence() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 8)];
