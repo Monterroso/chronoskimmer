@@ -4,6 +4,20 @@ internal readonly record struct DelayedForecast(int Total, int Blocked, int Capp
 {
     public int HpLoss => Total - Blocked - Capped;
 
+    internal static DelayedForecast Calculate(int block, int cap, IEnumerable<(int PerHit, int Hits)> attacks, int slippery = 0, int? hardenedShell = null)
+    {
+        int total = 0, blocked = 0, capped = 0;
+        foreach (var attack in attacks)
+            for (int hit = 0; hit < attack.Hits; hit++)
+            {
+                int unblocked = ApplyBlock(ref block, attack.PerHit);
+                total += attack.PerHit;
+                blocked += attack.PerHit - unblocked;
+                capped += unblocked - LimitHpLoss(unblocked, cap, ref slippery, ref hardenedShell);
+            }
+        return new(total, blocked, capped);
+    }
+
     internal static int LimitHpLoss(int damage, int perHitCap, ref int slippery, ref int? shell)
     {
         if (perHitCap > 0) damage = Math.Min(damage, perHitCap);

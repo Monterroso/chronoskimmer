@@ -24,17 +24,32 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace Chronoskimmer.ChronoskimmerCode.Powers;
 
 public sealed record DelayedMultiplier(string Name, decimal Factor, Texture2D? Icon, int Additive = 0);
-// DamagePerHit is final: every damage modifier is applied when the Delayed damage is applied.
-// Only damage caps and Block are evaluated when it resolves.
 public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits, CardPlay? Play,
-    bool IsAttack, bool IsArea = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null,
-    object? AreaGroup = null)
+    bool IsAttack, decimal Slow = 1m, Texture2D? SlowIcon = null, bool IsArea = false,
+    decimal VigorousBonus = 0, bool FixedAmount = false, PotionModel? Potion = null, int ReadyRound = 0, Player? DebugOwner = null, decimal PenNibFactor = 1m, object? AreaGroup = null, decimal GigantificationFactor = 1m, decimal VigorBonus = 0)
 {
     internal long QueueOrder { get; init; }
     internal bool ReplayArea { get; init; }
-    internal int? SnapshotBase { get; init; }
-    internal IReadOnlyList<DelayedMultiplier> Modifiers { get; init; } = [];
-    public int BaseDamage => SnapshotBase ?? DamagePerHit;
+    // The damage and single-attack multipliers frozen when the Delayed damage was applied.
+    // Every other modifier is applied when the damage resolves.
+    public int BaseDamage => DamagePerHit + (int)(VigorousBonus + VigorBonus);
+    public IReadOnlyList<DelayedMultiplier> Modifiers => FixedAmount ? [] : FrozenModifiers();
+    private DelayedMultiplier[] FrozenModifiers()
+    {
+        var mods = new List<DelayedMultiplier>();
+        if (PenNibFactor != 1m)
+        {
+            var relic = ModelDb.Relic<MegaCrit.Sts2.Core.Models.Relics.PenNib>();
+            mods.Add(new(relic.Title.GetFormattedText(), PenNibFactor, relic.Icon));
+        }
+        if (GigantificationFactor != 1m)
+        {
+            var power = ModelDb.Power<GigantificationPower>();
+            mods.Add(new(power.Title.GetFormattedText(), GigantificationFactor, power.Icon));
+        }
+        if (Slow != 1m) mods.Add(new("Slowed", Slow, SlowIcon));
+        return mods.ToArray();
+    }
     public int Total => DamagePerHit * Hits;
     public ValueProp Props => IsAttack ? ValueProp.Move : ValueProp.Unpowered;
     public Player Owner => Source?.Owner ?? Potion?.Owner ?? DebugOwner!;
@@ -61,8 +76,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
     private sealed class AreaTrigger;
     private static readonly ConditionalWeakTable<object, AreaTrigger> TriggeredAreaGroups = new();
-    private sealed record Evaluation(Creature? Target, DelayedAttack Entry, bool ForecastingQueue = false,
-        bool ResolvingEntry = false, bool Snapshotting = false, bool ChargesCaptured = false);
+    private sealed record Evaluation(Creature Target, DelayedAttack Entry, bool SkipFlutter = false,
+        decimal FutureMultiplier = 1m, bool ForecastingQueue = false, bool ResolvingEntry = false);
     private static readonly AsyncLocal<Evaluation?> Active = new();
     private static readonly AsyncLocal<IReadOnlyDictionary<Creature, DelayedAttack>?> ActiveArea = new();
     public static bool IsResolving => Active.Value is not null || ActiveArea.Value is not null;
@@ -77,7 +92,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     internal static decimal? AreaDamage(Creature? target, CardModel? source, CardPlay? play)
         => Active.Value is null && ActiveArea.Value is not null && MatchingDamage(target, source, play)
             && EvaluationFor(target) is { } current
-            ? current.Entry.DamagePerHit : null;
+            ? current.Entry.DamagePerHit + current.Entry.VigorousBonus + current.Entry.VigorBonus : null;
 
     public override PowerType Type => PowerType.None;
     public override PowerStackType StackType => PowerStackType.Counter;
@@ -111,16 +126,24 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             && active.Entry.Source == source && active.Entry.Play == play
             || ActiveArea.Value?.Values.Any(entry => entry.Source == source && entry.Play == play) == true;
 
-    // Snapshot evaluations apply the live modifiers. Queued and resolving damage only applies caps.
-    internal static bool IsSnapshotting(Creature? target) => Active.Value is { Snapshotting: true } active && active.Target == target;
+    internal static bool SuppressSlow(Creature? target, CardModel? source)
+        => EvaluationFor(target) is { } active && active.Entry.Source == source;
 
-    // Vigor and Gigantification were already spent and recorded for this play.
-    internal static bool ExcludeLiveCharges(Creature? target, CardModel? source, CardPlay? play)
-        => Active.Value is { Snapshotting: true, ChargesCaptured: true } active && active.Target == target
-            && active.Entry.Source == source && active.Entry.Play == play;
+    internal static bool SkipFlutter(Creature? target, CardModel? source)
+        => Active.Value is { SkipFlutter: true } active && active.Target == target && active.Entry.Source == source;
 
+
+    internal static decimal ResolveMultiplier(Creature? target) => EvaluationFor(target) is { } active
+        ? active.Entry.Slow * active.Entry.GigantificationFactor * active.FutureMultiplier : 1m;
     internal static bool ForecastAfterIntangible(Creature? target, CardModel? source, CardPlay? play)
-        => Active.Value is { ForecastingQueue: true } && MatchingDamage(target, source, play);
+        => Active.Value is { } state && (state.ForecastingQueue || (state.Entry.IsAttack && state.Entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0))
+            && !state.ResolvingEntry && MatchingDamage(target, source, play);
+
+    internal static decimal? QueuePenNibFactor(Creature? target, CardModel? source, CardPlay? play)
+        => EvaluationFor(target) is { } evaluation && (evaluation.ForecastingQueue || evaluation.ResolvingEntry) && MatchingDamage(target, source, play)
+            ? evaluation.Entry.PenNibFactor : null;
+
+    internal static bool IsFixed(Creature? target) => EvaluationFor(target)?.Entry.FixedAmount == true;
 
     internal sealed record ProjectedHit(int Damage, int DamageBeforeMultipliers, IReadOnlyList<DelayedMultiplier> Modifiers);
     internal sealed record ProjectedEntry(DelayedAttack Attack, IReadOnlyList<ProjectedHit> Hits);
@@ -129,6 +152,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     internal static Projection Project(Creature target, IReadOnlyList<DelayedAttack> entries)
     {
         if (target.CombatState is not { } combat) return new(default, []);
+        int flutter = target.GetPowerAmount<FlutterPower>();
         int slippery = target.GetPowerAmount<SlipperyPower>();
         var shell = target.GetPower<HardenedShellPower>();
         int? shellRemaining = shell is null ? null
@@ -141,22 +165,54 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
         int remainingBlock = block;
         var rows = new List<ProjectedEntry>();
+        var intentForecasts = new Dictionary<Creature, EnemyDebuffForecast>();
         foreach (var entry in entries)
         {
-            // An area branch shows its final damage. The calculation is shown in the area queue.
-            var shown = entry.IsArea ? [] : entry.Modifiers;
-            int shownBase = entry.IsArea ? entry.DamagePerHit : entry.BaseDamage;
+            EnemyDebuffForecast expected = default;
+            if (entry.IsAttack && !entry.FixedAmount && !intentForecasts.TryGetValue(entry.Dealer, out expected))
+            {
+                expected = EnemyDebuffForecast.For(entry.Dealer);
+                intentForecasts.Add(entry.Dealer, expected);
+            }
+            decimal weak = entry.Source is { } sourceCard ? expected.WeakMultiplier(entry.Dealer, sourceCard) : 1m;
+            decimal shrink = expected.ShrinkMultiplier;
             var hits = new List<ProjectedHit>();
             for (int i = 0; i < entry.Hits; i++)
             {
                 var previous = Active.Value;
-                Active.Value = new Evaluation(target, entry, ForecastingQueue: true);
+                Active.Value = new Evaluation(target, entry, SkipFlutter: flutter <= 0, FutureMultiplier: weak * shrink, ForecastingQueue: true);
                 try
                 {
+                    decimal raw = entry.DamagePerHit + entry.VigorousBonus + entry.VigorBonus + expected.TenderRecovery - expected.StrengthLoss;
                     var damage = Hook.ModifyDamage(entry.Owner.RunState, combat, target,
-                        entry.Dealer, entry.DamagePerHit, entry.Props, entry.Source, entry.Play,
-                        ModifyDamageHookType.All, CardPreviewMode.None, out _);
-                    var mods = shown.ToList();
+                        entry.Dealer, raw, entry.Props, entry.Source, entry.Play,
+                        ModifyDamageHookType.All, CardPreviewMode.None, out var sources);
+                    var damageBeforeMultipliers = Hook.ModifyDamage(entry.Owner.RunState, combat, target,
+                        entry.Dealer, raw, entry.Props, entry.Source, entry.Play,
+                        ModifyDamageHookType.Additive, CardPreviewMode.None, out _);
+                    var mods = new List<DelayedMultiplier>();
+                    foreach (var source in sources.Distinct())
+                    {
+                        var multiplier = source.ModifyDamageMultiplicative(target, raw, entry.Props,
+                            entry.Dealer, entry.Source, entry.Play)
+                            * source.ModifyDamageMultiplicativeLate(target, raw, entry.Props,
+                                entry.Dealer, entry.Source, entry.Play);
+                        if (multiplier <= 0 || multiplier == 1m) continue;
+                        switch (source)
+                        {
+                            case PowerModel power: mods.Add(new(power.Title.GetFormattedText(), multiplier, power.Icon)); break;
+                            case RelicModel relic: mods.Add(new(relic.Title.GetFormattedText(), multiplier, relic.Icon)); break;
+                            case CardModel card: mods.Add(new(card.Title, multiplier, card.Portrait)); break;
+                        }
+                    }
+                    if (entry.GigantificationFactor != 1m)
+                    {
+                        var power = ModelDb.Power<GigantificationPower>();
+                        mods.Add(new(power.Title.GetFormattedText(), entry.GigantificationFactor, power.Icon));
+                    }
+                    if (weak != 1m) mods.Add(new("Incoming Weak", weak, ModelDb.Power<WeakPower>().Icon));
+                    if (shrink != 1m) mods.Add(new("Incoming Shrink", shrink, ModelDb.Power<ShrinkPower>().Icon));
+                    if (entry.Slow != 1m) mods.Add(new("Slowed", entry.Slow, entry.SlowIcon));
                     int adjusted = Math.Max(0, (int)damage);
                     int unblocked = DelayedForecast.ApplyBlock(ref remainingBlock, adjusted);
                     int previousSlippery = slippery;
@@ -170,7 +226,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                     if (previousSlippery != slippery)
                         mods.Add(new("Slippery", 1m, ModelDb.Power<SlipperyPower>().Icon,
                             1 - Math.Min(unblocked, previousShell ?? unblocked)));
-                    hits.Add(new(adjusted, shownBase, mods));
+                    hits.Add(new(adjusted, (int)damageBeforeMultipliers, mods));
+                    if (flutter > 0 && hpLoss > 0 && sources.OfType<FlutterPower>().Any())
+                        flutter--;
                 }
                 finally { Active.Value = previous; }
             }
@@ -180,55 +238,20 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return new(new DelayedForecast(totalDamage, blockedDamage, cappedDamage), rows);
     }
 
-    // Applies every live damage modifier, except caps, as the Delayed damage is applied.
-    // A null target gives the dealer-side calculation used by the area queue and late summons.
-    private static DelayedAttack Snapshot(DelayedAttack entry, Creature? target, decimal bonus = 0, decimal gigantification = 1m,
-        bool chargesCaptured = true)
-    {
-        if (entry.Dealer.CombatState is not { } combat) return entry;
-        decimal raw = entry.DamagePerHit + bonus;
-        var previous = Active.Value;
-        Active.Value = new Evaluation(target, entry, Snapshotting: true, ChargesCaptured: chargesCaptured);
-        try
-        {
-            var additive = Hook.ModifyDamage(entry.Owner.RunState, combat, target, entry.Dealer, raw, entry.Props,
-                entry.Source, entry.Play, ModifyDamageHookType.Additive, CardPreviewMode.None, out _);
-            var damage = Hook.ModifyDamage(entry.Owner.RunState, combat, target, entry.Dealer, raw, entry.Props,
-                entry.Source, entry.Play, ModifyDamageHookType.Additive | ModifyDamageHookType.Multiplicative,
-                CardPreviewMode.None, out var sources);
-            var mods = new List<DelayedMultiplier>();
-            foreach (var source in sources.Distinct())
-            {
-                var multiplier = source.ModifyDamageMultiplicative(target, additive, entry.Props,
-                        entry.Dealer, entry.Source, entry.Play)
-                    * source.ModifyDamageMultiplicativeLate(target, additive, entry.Props,
-                        entry.Dealer, entry.Source, entry.Play);
-                if (multiplier <= 0 || multiplier == 1m) continue;
-                switch (source)
-                {
-                    case PowerModel power: mods.Add(new(power.Title.GetFormattedText(), multiplier, power.Icon)); break;
-                    case RelicModel relic: mods.Add(new(relic.Title.GetFormattedText(), multiplier, relic.Icon)); break;
-                    case CardModel card: mods.Add(new(card.Title, multiplier, card.Portrait)); break;
-                }
-            }
-            if (gigantification != 1m)
-            {
-                var power = ModelDb.Power<GigantificationPower>();
-                mods.Add(new(power.Title.GetFormattedText(), gigantification, power.Icon));
-                damage *= gigantification;
-            }
-            return entry with
-            {
-                DamagePerHit = Math.Max(0, (int)damage), SnapshotBase = Math.Max(0, (int)additive), Modifiers = mods
-            };
-        }
-        finally { Active.Value = previous; }
-    }
-
     internal static decimal PreviewHit(CardModel card, Creature target, ICombatState combat, int damage)
     {
-        var entry = MakeEntry(card, damage, 1, null, nonAttack: false);
-        return Snapshot(entry, target, chargesCaptured: false).DamagePerHit;
+        var entry = ForTarget(MakeEntry(card, damage, 1, null, alreadyModified: false, nonAttack: false), target);
+        var expected = entry.IsAttack && entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0
+            ? EnemyDebuffForecast.For(entry.Dealer) : default;
+        var previous = Active.Value;
+        Active.Value = new Evaluation(target, entry, SkipFlutter: target.GetPowerAmount<FlutterPower>() <= 0,
+            FutureMultiplier: expected.WeakMultiplier(entry.Dealer, card) * expected.ShrinkMultiplier);
+        try
+        {
+            return Hook.ModifyDamage(card.Owner.RunState, combat, target, entry.Dealer, damage + expected.TenderRecovery - expected.StrengthLoss,
+                entry.Props, card, null, ModifyDamageHookType.All, CardPreviewMode.None, out _);
+        }
+        finally { Active.Value = previous; }
     }
 
     public override IEnumerable<HealthBarForecastSegment> GetHealthBarForecastSegments(HealthBarForecastContext context)
@@ -237,25 +260,28 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             HealthBarForecastOrder.ForSideTurnEnd(context.Creature, context.Creature.Side));
 
     private static DelayedAttack MakeEntry(CardModel source, int damage, int hits, CardPlay? play,
-        bool nonAttack, bool isArea = false)
+        bool alreadyModified, bool nonAttack, bool isArea = false)
     {
         bool isAttack = !nonAttack && source.Type == CardType.Attack;
-        return new(source, damage, hits, play, isAttack, IsArea: isArea);
+        bool instant = source.Owner.Creature.GetPowerAmount<InstantGratificationPower>() > 0;
+        decimal vigor = !instant && !alreadyModified && isAttack && play is not null && source.Enchantment?.GetType().Name == "Vigorous"
+            ? source.Enchantment.EnchantDamageAdditive(damage, ValueProp.Move) : 0m;
+        decimal nib = !alreadyModified && isAttack && play is not null && source.Pile?.Type == PileType.Play
+            && source.Owner.Relics.OfType<MegaCrit.Sts2.Core.Models.Relics.PenNib>().FirstOrDefault() is { } penNib
+                ? penNib.ModifyDamageMultiplicative(null, damage, ValueProp.Move, source.Owner.Creature, source, play) : 1m;
+        return new(source, damage, hits, play, isAttack, IsArea: isArea, VigorousBonus: vigor,
+            FixedAmount: alreadyModified, PenNibFactor: nib);
     }
 
-    private static decimal VigorousBonus(DelayedAttack entry)
+    private static DelayedAttack ForTarget(DelayedAttack entry, Creature target)
     {
-        if (!entry.IsAttack || entry.Play is null || entry.Source is not { } source) return 0m;
-        bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
-        return !instant && source.Enchantment?.GetType().Name == "Vigorous"
-            ? source.Enchantment.EnchantDamageAdditive(entry.DamagePerHit, ValueProp.Move) : 0m;
-    }
-
-    // Spends single-attack charges once per play, then freezes every modifier into the entry.
-    private static async Task<(decimal Bonus, decimal Gigantification)> CaptureCharges(PlayerChoiceContext context, DelayedAttack entry)
-    {
-        decimal bonus = VigorousBonus(entry) + await DelayedVigor.Capture(context, entry);
-        return (bonus, await DelayedGigantification.Capture(entry));
+        if (!entry.IsAttack || entry.FixedAmount || target.GetPower<SlowPower>() is not { } slow) return entry;
+        return entry with
+        {
+            Slow = slow.ModifyDamageMultiplicative(target, entry.DamagePerHit, entry.Props,
+                entry.Dealer, entry.Source, entry.Play),
+            SlowIcon = slow.Icon
+        };
     }
 
     public static async Task Enqueue(PlayerChoiceContext context, Creature target, CardModel source, int damage, int hits,
@@ -264,13 +290,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (!target.IsAlive || damage <= 0 || hits <= 0) return;
         if (!alreadyModified && !nonAttack && source.Type == CardType.Attack)
             source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
-        var entry = MakeEntry(source, damage, hits, play, nonAttack);
-        if (!alreadyModified)
-        {
-            var (bonus, gigantification) = await CaptureCharges(context, entry);
-            entry = Snapshot(entry, target, bonus, gigantification);
-        }
-        await AddSnapshot(context, target, entry);
+        var entry = ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target);
+        entry = await DelayedVigor.Capture(context, entry);
+        await AddSnapshot(context, target, await DelayedGigantification.Capture(entry));
     }
 
     internal static Task EnqueueAreaPotion(PlayerChoiceContext context, PotionModel potion, int damage)
@@ -285,27 +307,25 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         var enemies = combat.HittableEnemies.ToArray();
         if (enemies.Length == 0) return;
         source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
-        var entry = MakeEntry(source, damage, hits, play, nonAttack: false, isArea: true);
-        await AddAreaSnapshots(context, combat, enemies, entry, await CaptureCharges(context, entry));
+        var entry = MakeEntry(source, damage, hits, play, alreadyModified: false, nonAttack: false, isArea: true);
+        entry = await DelayedVigor.Capture(context, entry);
+        await AddAreaSnapshots(context, combat, enemies, await DelayedGigantification.Capture(entry));
     }
 
     private static async Task AddAreaSnapshots(PlayerChoiceContext context, ICombatState combat,
-        Creature[] enemies, DelayedAttack entry, (decimal Bonus, decimal Gigantification) charges = default)
+        Creature[] enemies, DelayedAttack entry)
     {
         if (enemies.Length == 0) return;
-        if (charges.Gigantification == 0) charges.Gigantification = 1m;
         entry = entry with { AreaGroup = new object(), QueueOrder = ++Orders.GetOrCreateValue(combat).Order };
         if (IsResolving) entry = entry with { ReadyRound = combat.RoundNumber + 1 };
-        var entries = enemies.ToDictionary(enemy => enemy,
-            enemy => Snapshot(entry, enemy, charges.Bonus, charges.Gigantification));
+        var entries = enemies.ToDictionary(enemy => enemy, enemy => ForTarget(entry, enemy));
         if (entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0)
         {
             await DealAreaImmediately(context, combat, entries);
             return;
         }
-        var area = Snapshot(entry, null, charges.Bonus, charges.Gigantification);
-        Area.GetOrCreateValue(combat).Add(area);
-        UI.DelayedOrbFx.Queued(null, area);
+        Area.GetOrCreateValue(combat).Add(entry);
+        UI.DelayedOrbFx.Queued(null, entry);
         foreach (var (enemy, snapshot) in entries)
             await AddSnapshot(context, enemy, snapshot);
     }
@@ -320,8 +340,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             if (entry.ReplayArea || existing.Contains(entry.AreaGroup)
                 || entry.AreaGroup is { } group && TriggeredAreaGroups.TryGetValue(group, out _)) continue;
             // The summon joins the pending area hit, even when it appears while Delayed damage is resolving.
-            await AddSnapshot(context, creature, entry, keepReadyRound: true);
+            await AddSnapshot(context, creature, ForTarget(entry, creature), keepReadyRound: true);
         }
+    }
+
+    // Enemies summoned or revived after an area attack was applied join its pending hit.
+    internal static async Task JoinPendingAreas(ICombatState combat)
+    {
+        foreach (var enemy in combat.HittableEnemies.ToArray())
+            await AddAreaToSummon(enemy);
     }
 
     public static async Task AddSnapshot(PlayerChoiceContext context, Creature target, DelayedAttack entry, DelayedAttack? reboundFrom = null,
@@ -358,14 +385,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (!Pending.TryGetValue(target, out var queue)) return;
         int index = queue.IndexOf(attack);
         if (index < 0 || target.GetPower<DelayedDamagePower>() is not { } power) return;
-        int shownBase = attack.IsArea ? attack.DamagePerHit : attack.BaseDamage;
-        int newBase = Math.Max(1, shownBase + (adjustHits ? 0 : change));
-        decimal factor = attack.IsArea ? 1m : attack.Modifiers.Where(m => m.Additive == 0)
-            .Aggregate(1m, (product, m) => product * m.Factor);
         var replacement = attack with
         {
-            DamagePerHit = adjustHits ? attack.DamagePerHit : Math.Max(1, (int)(newBase * factor)),
-            SnapshotBase = attack.IsArea || adjustHits ? attack.SnapshotBase : newBase,
+            DamagePerHit = Math.Max(1, attack.DamagePerHit + (adjustHits ? 0 : change)),
             Hits = Math.Max(1, attack.Hits + (adjustHits ? change : 0))
         };
         queue[index] = replacement;
@@ -398,9 +420,12 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         bool consume, bool animate, bool targetOnly)
     {
         if (!target.IsHittable || !Pending.TryGetValue(target, out var queue) || !queue.Contains(entry)) return;
+        static bool instantLoop(DelayedAttack attack) => attack.Dealer.GetPowerAmount<InstantGratificationPower>() > 0
+            && LoopEntry(attack) is not null;
         if (consume && entry.IsArea && entry.AreaGroup is { } group)
             TriggeredAreaGroups.GetOrCreateValue(group);
-        var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry, areaTargetOnly: targetOnly) : null;
+        var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry, areaTargetOnly: targetOnly,
+            reuse: !entry.IsArea && (!consume || Loops(entry) || instantLoop(entry))) : null;
         if (consume) queue.Remove(entry);
         bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
         if (instant && consume)
@@ -409,6 +434,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             return;
         }
         var results = await DealAndNotify(context, target, entry, beforeHit);
+        await DelayedAttackReactions.Apply(context, entry, results);
         if (consume && target.CombatState is { } combat)
         {
             await ReapplyDejaVu(context, target, entry, combat.RoundNumber + 1, EffectiveDamage(results, target) > 0);
@@ -449,7 +475,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         if (animate) UI.DelayedOrbFx.ReboundArea(seed, original);
         else UI.DelayedOrbFx.Queued(null, seed);
         foreach (var (target, entry) in branches)
-            await AddSnapshot(context, target, seed with { DamagePerHit = entry.DamagePerHit, SnapshotBase = null });
+            await AddSnapshot(context, target, seed with { DamagePerHit = entry.DamagePerHit });
     }
 
     internal static async Task ResolveCombat(PlayerChoiceContext context, ICombatState combat,
@@ -521,6 +547,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             return;
         }
         var results = await DealArea(context, combat, entries, waits);
+        foreach (var (target, entry) in entries)
+            await DelayedAttackReactions.Apply(context, entry,
+                results.SelectMany(hit => hit).Where(result => result.Receiver == target).ToArray());
         if (!consume) return;
         foreach (var (target, entry) in entries)
             await ReapplyDejaVu(context, target, entry, combat.RoundNumber + 1,
@@ -533,7 +562,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     // Time Loop re-queues the entry when it resolves without Instant Gratification.
     private static bool Loops(DelayedAttack entry) => entry.Dealer.GetPowerAmount<TimeLoopPower>() > 0
         && entry.Dealer.GetPowerAmount<InstantGratificationPower>() == 0
-        && DelayedForecast.ReplayDamage(entry.DamagePerHit, entry.Dealer.GetPowerAmount<TimeLoopPower>()) > 0;
+        && DelayedForecast.ReplayDamage(entry.BaseDamage, entry.Dealer.GetPowerAmount<TimeLoopPower>()) > 0;
 
     private static async Task<List<List<DamageResult>>> DealArea(PlayerChoiceContext context, ICombatState combat,
         Dictionary<Creature, DelayedAttack> entries, Func<Task>[] waits)
@@ -594,16 +623,16 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         }
     }
 
-    // Time Loop repeats a percentage of each resolved hit's original Delayed damage.
+    // Time Loop repeats a percentage of each resolved hit's original Delayed damage, as effect damage.
     private static DelayedAttack? LoopEntry(DelayedAttack entry)
     {
         int percent = entry.Dealer.GetPowerAmount<TimeLoopPower>();
-        int damage = DelayedForecast.ReplayDamage(entry.DamagePerHit, percent);
+        int damage = DelayedForecast.ReplayDamage(entry.BaseDamage, percent);
         if (damage <= 0) return null;
         return entry with
         {
-            DamagePerHit = damage, Hits = 1, IsAttack = false, SnapshotBase = null, Modifiers = [],
-            AreaGroup = null, QueueOrder = 0
+            DamagePerHit = damage, Hits = 1, IsAttack = false, FixedAmount = true, Slow = 1m, SlowIcon = null,
+            VigorousBonus = 0, VigorBonus = 0, PenNibFactor = 1m, GigantificationFactor = 1m, AreaGroup = null, QueueOrder = 0
         };
     }
 
@@ -625,10 +654,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         {
             foreach (var enemy in wave.Keys.Where(enemy => !enemy.IsHittable).ToArray()) wave.Remove(enemy);
             if (wave.Count == 0) continue;
+            if (firstWaits is null && wave.Values.Any(entry => entry.ReplayArea)) DelayedPlayback.Accelerate();
             var waits = firstWaits ?? wave.Select(pair =>
-                UI.DelayedOrbFx.ImmediateStrike(pair.Key, pair.Value, pair.Value.ReplayArea)).OfType<Func<Task>>().ToArray();
+                UI.DelayedOrbFx.ImmediateStrike(pair.Key, pair.Value, pair.Value.ReplayArea,
+                    LoopEntry(pair.Value) is not null)).OfType<Func<Task>>().ToArray();
             firstWaits = null;
             var results = await DealArea(context, combat, wave, waits);
+            foreach (var (target, entry) in wave)
+                await DelayedAttackReactions.Apply(context, entry,
+                    results.SelectMany(hit => hit).Where(result => result.Receiver == target).ToArray());
             foreach (var hit in results)
             {
                 var branches = ReplayBranches(wave, hit);
@@ -647,8 +681,11 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         while (strikes.TryDequeue(out var strike) && target.IsHittable && !CombatManager.Instance.IsOverOrEnding)
         {
             var results = await DealAndNotify(context, target, strike,
-                beforeHit ?? UI.DelayedOrbFx.ImmediateStrike(target, strike, repeat));
+                beforeHit ?? UI.DelayedOrbFx.ImmediateStrike(target, strike, repeat, LoopEntry(strike) is not null));
+            await DelayedAttackReactions.Apply(context, strike, results);
             beforeHit = null;
+            // Each repeat counts as another instance of Delayed damage for the playback speed.
+            if (repeat) DelayedPlayback.Accelerate();
             repeat = true;
             foreach (var result in results.Where(result => result.Receiver == target))
                 if (LoopEntry(strike) is { } reapply) strikes.Enqueue(reapply);
@@ -679,7 +716,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         try
         {
             var combat = target.CombatState;
-            decimal amount = entry.DamagePerHit;
+            decimal amount = entry.DamagePerHit + entry.VigorousBonus + entry.VigorBonus;
             bool useDirectAttackDamage = entry.IsAttack && DelayedAttackCompatibility.UseDirectDamage(entry.Owner.RunState.Players.Count > 1);
             bool canTriggerFatal = entry.IsAttack && entry.Source is Chronology && Chronology.CanTriggerFatal(target);
             if (entry.IsAttack && entry.Source is { } source && !useDirectAttackDamage)
@@ -710,6 +747,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         return results;
     }
 
+    // Delayed damage resolves before the enemy turn's native end-of-turn effects, so debuffs such as
+    // Vulnerable still apply. Intangible the enemy held since its turn started is ticked first.
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
     {
         if (side != CombatSide.Enemy || Owner.CombatState is not { } combat
@@ -719,6 +758,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         queue.ResolvingTurnEnd = true;
         try
         {
+            await JoinPendingAreas(combat);
             await DelayedIntangible.TickEnemies(context, combat);
             await ResolveCombat(context, combat, combat.HittableEnemies.ToArray(), consume: true);
         }
@@ -733,23 +773,80 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 }
 
-// Queued Delayed damage already contains its modifiers. Resolution and forecasts only apply caps.
+// Apply snapshotted multipliers before the native damage caps.
 [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyDamage))]
 internal static class DelayedDamageModifiers
 {
     private static void Prefix(Creature? target, CardModel? cardSource, CardPlay? cardPlay,
-        ref decimal damage, ref ModifyDamageHookType modifyDamageHookType)
+        ref decimal damage, ref ModifyDamageHookType modifyDamageHookType, out bool __state)
     {
+        __state = false;
         if (ChronoskimmerBorrowedTimePower.IsSettling(target))
         {
             // Settled Future Me's Problem debt already contains every modifier.
             modifyDamageHookType = 0;
             return;
         }
-        if (DelayedDamagePower.IsSnapshotting(target) || !DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return;
+        if (!DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return;
         if (modifyDamageHookType != ModifyDamageHookType.Cap && DelayedDamagePower.AreaDamage(target, cardSource, cardPlay) is decimal amount)
             damage = amount;
-        modifyDamageHookType &= ModifyDamageHookType.Cap;
+        if (DelayedDamagePower.IsFixed(target))
+            modifyDamageHookType &= ModifyDamageHookType.Cap;
+        else if (DelayedDamagePower.ResolveMultiplier(target) != 1m &&
+            modifyDamageHookType.HasFlag(ModifyDamageHookType.Multiplicative | ModifyDamageHookType.Cap))
+        {
+            // The frozen multiplier must run before native damage caps.
+            modifyDamageHookType &= ~ModifyDamageHookType.Cap;
+            __state = true;
+        }
+    }
+
+    private static void Postfix(IRunState runState, ICombatState? combatState, Creature? target, Creature? dealer,
+        ValueProp props, CardModel? cardSource, CardPlay? cardPlay, ModifyDamageHookType modifyDamageHookType,
+        CardPreviewMode previewMode, ref IEnumerable<AbstractModel> modifiers, bool __state, ref decimal __result)
+    {
+        if (!modifyDamageHookType.HasFlag(ModifyDamageHookType.Multiplicative)
+            || !DelayedDamagePower.MatchingDamage(target, cardSource, cardPlay)) return;
+        __result *= DelayedDamagePower.ResolveMultiplier(target);
+        if (!__state) return;
+        __result = Hook.ModifyDamage(runState, combatState, target, dealer, __result, props, cardSource, cardPlay,
+            ModifyDamageHookType.Cap, previewMode, out var caps);
+        modifiers = modifiers.Concat(caps).ToArray();
+    }
+
+}
+
+[HarmonyPatch(typeof(SlowPower), nameof(SlowPower.ModifyDamageMultiplicative))]
+internal static class DelayedSlow
+{
+    private static bool Prefix(Creature? target, CardModel? cardSource, ref decimal __result)
+    {
+        if (!DelayedDamagePower.SuppressSlow(target, cardSource)) return true;
+        __result = 1m;
+        return false;
+    }
+}
+
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Models.Relics.PenNib), nameof(MegaCrit.Sts2.Core.Models.Relics.PenNib.ModifyDamageMultiplicative))]
+internal static class PreviewQueuedPenNib
+{
+    private static void Postfix(MegaCrit.Sts2.Core.Models.Relics.PenNib __instance, Creature? target,
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay, ref decimal __result)
+    {
+        if (dealer is not null && dealer == __instance.Owner.Creature
+            && DelayedDamagePower.QueuePenNibFactor(target, cardSource, cardPlay) is decimal factor)
+            __result = factor;
+    }
+}
+
+[HarmonyPatch(typeof(FlutterPower), nameof(FlutterPower.ModifyDamageMultiplicative))]
+internal static class PreviewFlutter
+{
+    private static bool Prefix(Creature? target, CardModel? cardSource, ref decimal __result)
+    {
+        if (!DelayedDamagePower.SkipFlutter(target, cardSource)) return true;
+        __result = 1m;
+        return false;
     }
 }
 
@@ -783,6 +880,30 @@ internal static class DelayedAreaTurnEnd
     {
         await turnEnd;
         DelayedDamagePower.ClearResolvedArea(combat);
+    }
+}
+
+// Revived enemies, such as reattached Decimillipede segments, join pending area hits.
+[HarmonyPatch]
+internal static class DelayedAreaRevive
+{
+    private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Heal));
+        yield return AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.SetCurrentHp));
+    }
+
+    private static void Prefix(Creature creature, out bool __state) => __state = creature.IsDead;
+
+    private static void Postfix(Creature creature, bool __state, ref Task __result)
+    {
+        if (__state && creature.IsEnemy) __result = Join(__result, creature);
+    }
+
+    private static async Task Join(Task native, Creature creature)
+    {
+        await native;
+        if (creature.IsAlive) await DelayedDamagePower.AddAreaToSummon(creature);
     }
 }
 

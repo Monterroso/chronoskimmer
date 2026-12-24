@@ -11,7 +11,7 @@ uniform float head_stretch = 1.0;
 uniform float head_core_fraction = 0.5;
 uniform vec4 accent_color : source_color = vec4(1.0, 0.0, 0.0, 1.0);
 uniform float trail_opacity = 1.0;
-uniform bool solid_attack = false;
+uniform bool inverted_colors = false;
 varying vec2 point;
 
 void vertex() {
@@ -52,6 +52,7 @@ void fragment() {
     // Merge both accent masks without selecting a foreground surface at the join.
     float accent = max(head_accent, tail_accent);
     outline *= 1.0 - min(head_coverage, tail_coverage);
-    vec3 body = mix(vec3(0.0, 1.0, 0.7765), accent_color.rgb, accent);
-    COLOR = vec4(solid_attack ? accent_color.rgb : mix(body, vec3(0.1608, 0.0, 0.1608), outline), alpha);
+    vec3 cyan = vec3(0.0, 1.0, 0.7765);
+    vec3 body = inverted_colors ? mix(accent_color.rgb, cyan, accent) : mix(cyan, accent_color.rgb, accent);
+    COLOR = vec4(mix(body, vec3(0.1608, 0.0, 0.1608), outline), alpha);
 }
