@@ -27,6 +27,8 @@ Use `dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true` 
 | Card numbers | Immediate attack values use the native damage preview. Temporal Research uses native Fatal eligibility and saves the increase on the original deck card. Check Rewind after ending a turn with Block, and confirm Echoing Damage only uses contributions from the current fight. |
 | Shape Reality | The native overlay stack, Back button, and arrows handle the edit flow. The controls sit beside the game’s HP, Block, power, and card-cost displays where available. Test cancellation, an edit, and a pile adjustment using the native selector. |
 | Hand and pile selection | Card effects choose through the native hand, draw, discard, or exhaust picker. Check Vivid Visions can skip its discard selection, and test effects that select multiple hand cards. |
+| Replacement cards and potions | For the Chronoskimmer, God Byrd is replaced by Temporal Byrd (30 (40) Delayed damage to ALL enemies) wherever a card is created: rewards, shops, events, Discovery and other random generation. Its cost and rarity follow God Byrd, and its artwork is God Byrd's, flipped and inverted at runtime. Temporal Flex replaces the Flex Potion: its Strength lasts until the start of the next turn, and its sprite is the Flex Potion's, inverted. |
+| Ancient dialogue | Every Ancient, including the Architect, has Chronoskimmer dialogue. The Architect needs it to finish the run. |
 
 ## Verification and references
 

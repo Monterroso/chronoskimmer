@@ -157,6 +157,8 @@
   "CHRONOSKIMMER-NOW_TOKEN.description": "Deal {Value1:diff()} damage and {Value3:diff()} [gold]Delayed damage[/gold] {Hits} times.",
   "CHRONOSKIMMER-PATIENCE.title": "...Patience",
   "CHRONOSKIMMER-PATIENCE.description": "Deal {Value1:diff()} [gold]Delayed damage[/gold] to ALL enemies. Gain {Block:diff()} [gold]Delayed block[/gold].",
+  "CHRONOSKIMMER-TEMPORAL_BYRD.title": "Temporal Byrd",
+  "CHRONOSKIMMER-TEMPORAL_BYRD.description": "Deal {Value1:diff()} [gold]Delayed damage[/gold] to ALL enemies.",
   "CHRONOSKIMMER-VIVID_VISIONS.description": "[gold]Scry[/gold] {Value1:diff()}. You may put a card from the [gold]Discard Pile[/gold] on top of your deck.",
   "CHRONOSKIMMER-VIVID_VISIONS.title": "Vivid Visions",
   "CHRONOSKIMMER-TEMPORAL_WEAPON.description": "Deal {Value1:diff()} damage. [gold]Discover[/gold] {IfUpgraded:show:an uncommon|a common} Attack. Give it [gold]Exhaust[/gold].",

@@ -25,6 +25,20 @@ internal static class DelayedIntangible
 
     private static readonly ConditionalWeakTable<ICombatState, Turn> Turns = new();
 
+    // Playtest 24: Delayed damage stopped Test Subject from ever gaining Intangible. Nemesis was marked as moved
+    // before its early call, so the skip patch swallowed that call too and Nemesis never ran on those turns.
+    // Each early run now leaves a one-shot token, set after the run, that the next native enemy turn-end call
+    // consumes, so the pairing no longer depends on the round number either.
+    private static readonly ConditionalWeakTable<NemesisPower, object> NemesisRanEarly = new();
+    private static readonly ConditionalWeakTable<IntangiblePower, object> TickedEarly = new();
+    private static readonly object Token = new();
+
+    private static void MarkTicked(Turn turn, IntangiblePower power)
+    {
+        turn.Ticked.Add(power);
+        TickedEarly.AddOrUpdate(power, Token);
+    }
+
     internal static async Task TickEnemies(PlayerChoiceContext context, ICombatState combat, IEnumerable<Creature> participants)
     {
         var turn = Turns.GetOrCreateValue(combat);
@@ -47,15 +61,23 @@ internal static class DelayedIntangible
                 if (enemy.GetPower<IntangiblePower>() is { } power && HeldAtTurnStart(power))
                 {
                     await PowerCmd.Decrement(power);
-                    turn.Ticked.Add(power);
+                    MarkTicked(turn, power);
                 }
             // Playtest 23: Nemesis (Test Subject) applies its Intangible before Delayed damage resolves, not after.
             // The new Intangible counts as gained this enemy turn, and it skips this turn's native tick, as it would natively.
             foreach (var enemy in combat.HittableEnemies.ToArray())
                 if (enemy.GetPower<NemesisPower>() is { } nemesis && turn.Nemeses.Add(nemesis))
                 {
+                    var before = enemy.GetPower<IntangiblePower>();
+                    decimal beforeAmount = before?.Amount ?? 0;
+                    // The skip token is set only after the early call: set before it, the skip patch below
+                    // swallowed the early call itself, and the native call was then skipped as well.
                     await nemesis.AfterSideTurnEnd(context, CombatSide.Enemy, participants);
-                    if (enemy.GetPower<IntangiblePower>() is { } gained) turn.Ticked.Add(gained);
+                    NemesisRanEarly.AddOrUpdate(nemesis, Token);
+                    var gained = enemy.GetPower<IntangiblePower>();
+                    if (gained is not null && (gained != before || gained.Amount > beforeAmount)) MarkTicked(turn, gained);
+                    MainFile.Logger.Info($"Nemesis ran before Delayed damage on {enemy.Monster?.Id.Entry}: Intangible "
+                        + $"{beforeAmount} -> {gained?.Amount ?? 0}");
                 }
             completion.SetResult();
         }
@@ -91,30 +113,27 @@ internal static class DelayedIntangible
     }
 
     private static bool AlreadyTicked(IntangiblePower power)
-        => power.Owner.CombatState is { } combat && Turns.TryGetValue(combat, out var turn)
-            && turn.Round == combat.RoundNumber && turn.Ticked.Contains(power);
+        => TickedEarly.TryGetValue(power, out _) || power.Owner.CombatState is { } combat
+            && Turns.TryGetValue(combat, out var turn) && turn.Round == combat.RoundNumber && turn.Ticked.Contains(power);
 
     [HarmonyPatch(typeof(IntangiblePower), nameof(IntangiblePower.AfterSideTurnEnd))]
     private static class SkipMovedTick
     {
         private static bool Prefix(IntangiblePower __instance, CombatSide side, ref Task __result)
         {
-            if (side != CombatSide.Enemy || !AlreadyTicked(__instance)) return true;
+            if (side != CombatSide.Enemy || !TickedEarly.Remove(__instance)) return true;
             __result = Task.CompletedTask;
             return false;
         }
     }
-
-    private static bool NemesisAlreadyRan(NemesisPower power)
-        => power.Owner.CombatState is { } combat && Turns.TryGetValue(combat, out var turn)
-            && turn.Round == combat.RoundNumber && turn.Nemeses.Contains(power);
 
     [HarmonyPatch(typeof(NemesisPower), nameof(NemesisPower.AfterSideTurnEnd))]
     private static class SkipMovedNemesis
     {
         private static bool Prefix(NemesisPower __instance, CombatSide side, ref Task __result)
         {
-            if (side != CombatSide.Enemy || !NemesisAlreadyRan(__instance)) return true;
+            if (side != CombatSide.Enemy || !NemesisRanEarly.TryGetValue(__instance, out _)) return true;
+            NemesisRanEarly.Remove(__instance);
             __result = Task.CompletedTask;
             return false;
         }
