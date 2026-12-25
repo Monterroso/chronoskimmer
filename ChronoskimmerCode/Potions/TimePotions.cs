@@ -43,11 +43,10 @@ public sealed class BottledIdeas : ChronoskimmerPotion
     }
 }
 
-[CustomID("CHRONOSKIMMER-LIQUID_LUCK")]
-public sealed class LiquidLuck : ChronoskimmerPotion
+// Playtest 23: the ID matches the potion's name. Saves with CHRONOSKIMMER-LIQUID_LUCK are migrated.
+[CustomID("CHRONOSKIMMER-VISION_EXTRACT")]
+public sealed class VisionExtract : ChronoskimmerPotion
 {
-    public override string? CustomPackedImagePath => "res://Chronoskimmer/images/potions/vision_extract.png";
-    public override string? CustomPackedOutlinePath => "res://Chronoskimmer/images/potions/outline/vision_extract.png";
     public override PotionRarity Rarity => PotionRarity.Rare;
     public override PotionUsage Usage => PotionUsage.CombatOnly;
     public override TargetType TargetType => TargetType.AnyPlayer;

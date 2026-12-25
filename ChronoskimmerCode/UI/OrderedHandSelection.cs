@@ -29,7 +29,26 @@ internal static class OrderedHandSelection
         if (required) chosen.AddRange(hand.Cards.Except(chosen));
         for (int i = chosen.Count - 1; i >= 0; i--)
             await CardPileCmd.Add(chosen[i], PileType.Draw, CardPilePosition.Top, source);
+        RemoveGhostHolders(chosen);
         return chosen.Count;
+    }
+
+    // Playtest 23: topdecked cards could leave empty holders that kept their space in the hand.
+    private static void RemoveGhostHolders(IReadOnlyCollection<CardModel> moved)
+    {
+        if (NPlayerHand.Instance is not { } hand || !GodotObject.IsInstanceValid(hand)) return;
+        bool removed = false;
+        foreach (var holder in hand.Holders.ToArray())
+        {
+            if (!GodotObject.IsInstanceValid(holder)) continue;
+            var model = holder.CardNode?.Model;
+            bool ghost = model is null ? holder.CardNode is null : moved.Contains(model) && model.Pile?.Type != PileType.Hand;
+            if (!ghost) continue;
+            hand.RemoveCardHolder(holder);
+            if (GodotObject.IsInstanceValid(holder) && holder.GetParent() is null) holder.QueueFree();
+            removed = true;
+        }
+        if (removed) hand.RefreshLayout();
     }
 
     [HarmonyPatch(typeof(NPlayerHand), nameof(NPlayerHand.SelectCards))]
@@ -39,6 +58,40 @@ internal static class OrderedHandSelection
         {
             if (source is Rewind or DelayTheInevitable) __instance.SetMeta("chronoskimmer_ordered_hand", true);
         }
+
+        private static void Postfix(NPlayerHand __instance, AbstractModel? source)
+        {
+            if (source is not (Rewind or DelayTheInevitable)) return;
+            Callable.From(() => RaiseHeader(__instance)).CallDeferred();
+        }
+    }
+
+    private const string HeaderShiftMeta = "chronoskimmer_header_shift";
+
+    // Playtest 23: the two-line Rewind prompt grew down into the selected cards. Each extra line moves it up
+    // by one line height, so the prompt's last line stays where a one-line native prompt sits.
+    private static void RaiseHeader(NPlayerHand hand)
+    {
+        if (!GodotObject.IsInstanceValid(hand) || !hand.HasMeta("chronoskimmer_ordered_hand")
+            || hand._selectionHeader is not { } header || hand.HasMeta(HeaderShiftMeta)) return;
+        int lines = Math.Max(1, header.GetLineCount());
+        if (lines <= 1) return;
+        float lineHeight = header.GetContentHeight() / lines;
+        if (lineHeight <= 0) lineHeight = header.GetThemeFontSize("normal_font_size") * 1.2f;
+        float shift = lineHeight * (lines - 1);
+        header.OffsetTop -= shift;
+        header.OffsetBottom -= shift;
+        hand.SetMeta(HeaderShiftMeta, shift);
+    }
+
+    private static void RestoreHeader(NPlayerHand hand)
+    {
+        if (!hand.HasMeta(HeaderShiftMeta)) return;
+        float shift = hand.GetMeta(HeaderShiftMeta).AsSingle();
+        hand.RemoveMeta(HeaderShiftMeta);
+        if (hand._selectionHeader is not { } header || !GodotObject.IsInstanceValid(header)) return;
+        header.OffsetTop += shift;
+        header.OffsetBottom += shift;
     }
 
     [HarmonyPatch(typeof(NPlayerHand), "AfterCardsSelected")]
@@ -48,6 +101,7 @@ internal static class OrderedHandSelection
         {
             if (__instance.HasMeta("chronoskimmer_ordered_hand"))
                 __instance.RemoveMeta("chronoskimmer_ordered_hand");
+            RestoreHeader(__instance);
         }
     }
 
@@ -57,12 +111,24 @@ internal static class OrderedHandSelection
         private static void Postfix(NHandCardHolder originalHolder, NSelectedHandCardHolder __result)
         {
             if (NPlayerHand.Instance?.HasMeta("chronoskimmer_ordered_hand") != true
-                || originalHolder.GetNodeOrNull<MegaLabel>("%HandIndex") is not { } native) return;
-            var label = (MegaLabel)native.Duplicate(0);
-            label.Name = "ChronoskimmerDeckOrder";
-            label.MouseFilter = Control.MouseFilterEnum.Ignore;
-            label.Show();
-            __result.AddChild(label);
+                || originalHolder.GetNodeOrNull<Label>("%HandIndex") is not { } native) return;
+            // Playtest 23: Duplicate(0) dropped the label's MegaLabel script, so the cast threw inside the native
+            // selection. The selected card then stayed as a transparent holder in the hand, the confirm button
+            // was not refreshed and topdecked cards left empty holders behind. Keep the script, and never let
+            // the label break the native selection.
+            try
+            {
+                if (native.Duplicate((int)(Node.DuplicateFlags.Scripts | Node.DuplicateFlags.Groups)) is not Label label)
+                    return;
+                label.Name = "ChronoskimmerDeckOrder";
+                label.MouseFilter = Control.MouseFilterEnum.Ignore;
+                label.Show();
+                __result.AddChild(label);
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not add the deck order label: {error.Message}");
+            }
         }
     }
 
@@ -87,7 +153,19 @@ internal static class OrderedHandSelection
         {
             if (removed && holder == node) continue;
             position++;
-            holder.GetNodeOrNull<MegaLabel>("ChronoskimmerDeckOrder")?.SetTextAutoSize(position.ToString());
+            switch (holder.GetNodeOrNull<Label>("ChronoskimmerDeckOrder"))
+            {
+                case MegaLabel mega: mega.SetTextAutoSize(position.ToString()); break;
+                case { } label: label.Text = position.ToString(); break;
+            }
         }
+        // The native confirm button and selected-card layout refresh after the change.
+        if (NPlayerHand.Instance is { } hand)
+            Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(hand) || !hand.IsInCardSelection) return;
+                hand.RefreshSelectModeConfirmButton();
+                hand._selectedHandCardContainer.RefreshHolderPositions();
+            }).CallDeferred();
     }
 }

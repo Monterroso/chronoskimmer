@@ -85,7 +85,7 @@ public sealed class RepeatDefend() : ChronoskimmerCard(2, CardType.Skill, CardRa
     protected override int[] RealityValueIndices => [3];
     protected override int BlockDisplayValue => 1;
     protected override int DelayedBlockDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (8, 10), (2, 4)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (8, 10), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -102,7 +102,7 @@ public sealed class RepeatStrike() : ChronoskimmerCard(2, CardType.Attack, CardR
     protected override int[] RealityValueIndices => [3];
     protected override int DamageDisplayValue => 1;
     protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 13), (11, 13), (2, 4)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 13), (11, 13), (3, 5)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry, ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -227,8 +227,8 @@ public sealed class NotNow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.C
     }
 }
 
-[CustomID("CHRONOSKIMMER-FEAR")]
-public sealed class Fear() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+[CustomID("CHRONOSKIMMER-CONFIDENCE")]
+public sealed class Confidence() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 8)];
@@ -280,14 +280,14 @@ public sealed class SpeedLimit() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override int BlockDisplayValue => 1;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<WeakPower>()]);
 
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11), (1, 2)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (1, 2)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Block(play, Scale(9, 11));
+        await Block(play, Scale(8, 10));
         await Apply<WeakPower>(context, play.Target!, Scale(1, 2));
-        await Apply<WeakPower>(context, Owner.Creature, 2);
+        await Apply<WeakPower>(context, Owner.Creature, 1);
     }
 }
 
