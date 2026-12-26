@@ -346,14 +346,16 @@ public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardR
 public sealed class OnATimer() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 5)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 12)];
+    protected override int CostUpgrade => -1;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Retain];
 
     public override Task BeforeCombatStart() => PilePassives.RefreshTimer(Owner);
 
     public override Task AfterCardDrawn(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
+        // Playtest 23: blockable damage, so Delayed block granted at the start of the turn can block it.
         => card == this ? CreatureCmd.Damage(context, Owner.Creature, Value(1),
-            ValueProp.Unpowered | ValueProp.Unblockable, dealer: null, cardSource: this, cardPlay: null) : Task.CompletedTask;
+            ValueProp.Unpowered, dealer: null, cardSource: this, cardPlay: null) : Task.CompletedTask;
 
     [HarmonyPatch]
     private static class GroupKeywords

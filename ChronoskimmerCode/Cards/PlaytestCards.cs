@@ -14,7 +14,7 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 public sealed class TemporalWave() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, gainsBlock: true)
 {
     protected override bool BlockIsDelayed => true;
-    protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
+    // Playtest 23: Temporal Wave has no first-card condition, so it does not glow.
     protected override int BlockDisplayValue => 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int DamageDisplayValue => 1;
@@ -31,10 +31,10 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 11)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 12)];
     protected override bool ShouldGlowGoldInternal => Owner.Creature.GetPowerAmount<BlockNextTurnPower>() > 0;
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Attack(context, play, Scale(9, 11) * (ShouldGlowGoldInternal ? 2 : 1));
+        => Attack(context, play, Scale(9, 12) * (ShouldGlowGoldInternal ? 2 : 1));
 }
 
 [CustomID("CHRONOSKIMMER-ACCELERATE")]

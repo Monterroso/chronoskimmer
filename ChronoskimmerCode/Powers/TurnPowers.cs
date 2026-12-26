@@ -27,15 +27,8 @@ public sealed class CuriosityPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-TIMELINE_CROSSOVER_POWER")]
 public sealed class TimelineCrossoverPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-INSTANT_GRATIFICATION_POWER")]
-public sealed class InstantGratificationPower : ChronoskimmerBuff
-{
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
-        Creature? applier, CardModel? cardSource)
-        => amount > 0 && power is BlockNextTurnPower nextTurn && nextTurn.Owner == Owner
-            && Owner.GetPowerAmount<ChronoskimmerBorrowedTimePower>() == 0
-            ? DelayedBlock.SettleApplied(nextTurn, (int)amount)
-            : Task.CompletedTask;
-}
+// Playtest 23: Instant Gratification applies only to Delayed damage. Delayed block waits for the next turn as usual.
+public sealed class InstantGratificationPower : ChronoskimmerBuff;
 [CustomID("CHRONOSKIMMER-TIME_LOOP_POWER")]
 public sealed class TimeLoopPower : ChronoskimmerBuff
 {

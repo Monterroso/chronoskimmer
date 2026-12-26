@@ -235,8 +235,11 @@ public sealed class AllInTheirHeadsPower : ChronoskimmerBuff
     {
         if (DelayedDamagePower.IsResolving || dealer != Owner || cardSource is null || target.Side == Owner.Side)
             return;
-        int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / 100;
-        await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1, alreadyModified: true);
+        // Amount counts thirds. Integer division floors once, so 9 damage with 1/3 adds exactly 3.
+        int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / 3;
+        if (damage <= 0) return;
+        // Playtest 23: Reverberations is always ability damage.
+        await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1, alreadyModified: true, nonAttack: true);
     }
 }
 

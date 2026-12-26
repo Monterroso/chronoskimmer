@@ -30,3 +30,9 @@ project/assembly_name="Chronoskimmer"
 
 renderer/rendering_method="mobile"
 environment/defaults/default_clear_color=Color(0.0923724, 0.122398, 0.116929, 1)
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}

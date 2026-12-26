@@ -278,7 +278,8 @@ public sealed class EchoingStrike() : ChronoskimmerCard(2, CardType.Attack, Card
         if (play.Target is null) return;
         var target = play.Target;
         var attack = await DamageCmd.Attack(Scale(9, 12)).FromCardCompatibility(this, play).Targeting(target).Execute(context);
-        int dealt = attack.Results.SelectMany(hits => hits).Where(hit => hit.Receiver == target).Sum(hit => hit.UnblockedDamage);
+        int dealt = attack.Results.SelectMany(hits => hits).Where(hit => hit.Receiver == target)
+            .Sum(hit => hit.BlockedDamage + hit.UnblockedDamage); // Playtest 23: blocked damage counts too.
         if (!target.IsAlive || dealt <= 0) return;
         var power = await PowerCmd.Apply<EchoingDamagePower>(context, target, dealt, Owner.Creature, this);
         power?.Record(this, dealt);
@@ -355,12 +356,12 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 {
     protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10), (9, 11)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (8, 10)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayBlock(context, play, Scale(7, 10));
+        await DelayBlock(context, play, Scale(8, 10));
         var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Value(2), Owner.Creature, this);
         applied?.SetStartingHp(ContingencyPlanPower.StartingHpOf(Owner.Creature));
     }
@@ -416,7 +417,8 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
 public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(50, 75)];
+    // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -447,13 +449,13 @@ public sealed class NowAndThen() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override bool ShouldGlowGoldInternal => IsFirstPlayOfTurn;
     protected override int BlockDisplayValue => 1;
     protected override int DelayedBlockDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 13), (12, 15)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(9, 12), (11, 14)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (IsFirstPlayOfTurn) await Block(play, Scale(10, 13));
-        else await DelayBlock(context, play, Scale(12, 15));
+        if (IsFirstPlayOfTurn) await Block(play, Scale(9, 12));
+        else await DelayBlock(context, play, Scale(11, 14));
     }
 }
 

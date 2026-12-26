@@ -15,6 +15,8 @@ internal sealed class ScrySeamFade(bool upper)
     private ShaderMaterial? _plainFade;
     private float _seam = float.NaN;
     private readonly List<ulong> _cards = [];
+    private readonly HashSet<ShaderMaterial> _materials = [];
+    private int _movesSinceVisit;
 
     private const string FadeUniforms = """
         uniform bool chronoskimmer_scry_upper;
@@ -73,14 +75,26 @@ internal sealed class ScrySeamFade(bool upper)
             _cards.RemoveRange(index, _cards.Count - index);
         }
         if (!moved && !changed && _applied.Count > 0) return;
-        _visible.Clear();
         _seam = seam;
         if (moved) _plainFade?.SetShaderParameter("chronoskimmer_scry_seam", seam);
+        // Playtest 23: Scry still froze while the grid opened or scrolled, because every seam move walked
+        // every card's node tree. A move now only updates the materials. The tree is walked when the shown
+        // cards change, and every 30 moves so a material the game replaced is faded again.
+        if (!changed && _applied.Count > 0 && ++_movesSinceVisit < 30)
+        {
+            foreach (var material in _materials)
+                if (material != _plainFade) material.SetShaderParameter("chronoskimmer_scry_seam", seam);
+            return;
+        }
+        _movesSinceVisit = 0;
+        _visible.Clear();
         foreach (var holder in grid.CurrentlyDisplayedCardHolders)
             if (holder.CardNode is { Model: { Affliction: null } } card) Visit(card, moved);
 
         foreach (var item in _applied.Keys.Where(item => !_visible.Contains(item)).ToArray())
             Restore(item);
+        _materials.Clear();
+        foreach (var applied in _applied.Values) _materials.Add(applied.Faded);
     }
 
     private void Visit(Node node, bool moved)
@@ -162,6 +176,8 @@ internal sealed class ScrySeamFade(bool upper)
         foreach (var item in _applied.Keys.ToArray()) Restore(item);
         _visible.Clear();
         _cards.Clear();
+        _materials.Clear();
+        _movesSinceVisit = 0;
     }
 
     private void Restore(CanvasItem item)
