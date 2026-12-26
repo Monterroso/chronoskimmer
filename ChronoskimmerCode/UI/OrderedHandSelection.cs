@@ -67,31 +67,46 @@ internal static class OrderedHandSelection
     }
 
     private const string HeaderShiftMeta = "chronoskimmer_header_shift";
+    private const string HeaderClipMeta = "chronoskimmer_header_clip";
+    private const string HeaderScrollMeta = "chronoskimmer_header_scroll";
 
-    // Playtest 23: the two-line Rewind prompt grew down into the selected cards. Each extra line moves it up
-    // by one line height, so the prompt's last line stays where a one-line native prompt sits.
+    // Playtest 23: the two-line Rewind prompt grew down into the selected cards, so it was raised by a line.
+    // Playtest 24: the native header box is only one line tall, so everything past the first line was clipped.
+    // The box now grows upward until every line fits: its bottom edge stays where the native one-line prompt
+    // sits and the extra lines sit above it.
     private static void RaiseHeader(NPlayerHand hand)
     {
         if (!GodotObject.IsInstanceValid(hand) || !hand.HasMeta("chronoskimmer_ordered_hand")
             || hand._selectionHeader is not { } header || hand.HasMeta(HeaderShiftMeta)) return;
-        int lines = Math.Max(1, header.GetLineCount());
+        int lines = Math.Max(Math.Max(1, header.GetLineCount()), header.GetParsedText().Count(c => c == '\n') + 1);
         if (lines <= 1) return;
-        float lineHeight = header.GetContentHeight() / lines;
-        if (lineHeight <= 0) lineHeight = header.GetThemeFontSize("normal_font_size") * 1.2f;
-        float shift = lineHeight * (lines - 1);
-        header.OffsetTop -= shift;
-        header.OffsetBottom -= shift;
-        hand.SetMeta(HeaderShiftMeta, shift);
+        int fontSize = header.GetThemeFontSize("normal_font_size");
+        float lineHeight = header.GetThemeFont("normal_font") is { } font
+            ? font.GetHeight(fontSize) + header.GetThemeConstant("line_separation") : 0;
+        if (lineHeight <= 0) lineHeight = header.GetContentHeight() / lines;
+        if (lineHeight <= 0) lineHeight = fontSize * 1.2f;
+        float needed = Math.Max(lineHeight * lines, header.GetContentHeight());
+        float grow = Math.Max(lineHeight * (lines - 1), needed - header.Size.Y);
+        if (grow <= 0) return;
+        hand.SetMeta(HeaderClipMeta, header.ClipContents);
+        hand.SetMeta(HeaderScrollMeta, header.ScrollActive);
+        header.ScrollActive = false;
+        header.ClipContents = false;
+        header.OffsetTop -= grow;
+        hand.SetMeta(HeaderShiftMeta, grow);
     }
 
     private static void RestoreHeader(NPlayerHand hand)
     {
         if (!hand.HasMeta(HeaderShiftMeta)) return;
-        float shift = hand.GetMeta(HeaderShiftMeta).AsSingle();
+        float grow = hand.GetMeta(HeaderShiftMeta).AsSingle();
         hand.RemoveMeta(HeaderShiftMeta);
         if (hand._selectionHeader is not { } header || !GodotObject.IsInstanceValid(header)) return;
-        header.OffsetTop += shift;
-        header.OffsetBottom += shift;
+        header.OffsetTop += grow;
+        if (hand.HasMeta(HeaderClipMeta)) header.ClipContents = hand.GetMeta(HeaderClipMeta).AsBool();
+        if (hand.HasMeta(HeaderScrollMeta)) header.ScrollActive = hand.GetMeta(HeaderScrollMeta).AsBool();
+        hand.RemoveMeta(HeaderClipMeta);
+        hand.RemoveMeta(HeaderScrollMeta);
     }
 
     [HarmonyPatch(typeof(NPlayerHand), "AfterCardsSelected")]
