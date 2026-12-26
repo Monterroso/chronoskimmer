@@ -82,7 +82,6 @@ public sealed class LessonsOfThePastPower : ChronoskimmerBuff
         if (change == 0 || owner.CombatState is null || !owner.IsAlive) return;
         _granted = desired;
         await PowerCmd.Apply<StrengthPower>(context, owner, change, owner, null, silent: true);
-        await PowerCmd.Apply<DexterityPower>(context, owner, change, owner, null, silent: true);
     }
 }
 
@@ -91,7 +90,7 @@ internal static class PilePassives
     internal static Task RefreshTimer(Player player)
         => Refresh<OnATimerPower>(player, player.PlayerCombatState?.DrawPile.Cards.OfType<OnATimer>().Count() ?? 0);
 
-    // Lessons of the Past grants its bonus each time it leaves the draw pile. The bonus lasts for the combat.
+    // Lessons of the Past grants its Strength each time it enters the discard pile. The bonus lasts for the combat.
     internal static Task GrantLessons(LessonsOfThePast card)
     {
         var creature = card.Owner.Creature;
@@ -116,8 +115,8 @@ internal static class PilePassives
         {
             if (combatState is null) return;
             if (card is OnATimer) __result = RefreshAfterMove(__result, card);
-            else if (card is LessonsOfThePast lessons && oldPile == PileType.Draw
-                && card.Pile?.Type is not (null or PileType.None or PileType.Draw or PileType.Deck))
+            else if (card is LessonsOfThePast lessons && oldPile != PileType.Discard
+                && card.Pile?.Type == PileType.Discard)
                 __result = GrantAfterMove(__result, lessons);
         }
 

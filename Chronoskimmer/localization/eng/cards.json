@@ -148,7 +148,7 @@
   "CHRONOSKIMMER-PROPHECY_FULFILLED.title": "Prophecy Fulfilled",
   "CHRONOSKIMMER-PROPHECY_FULFILLED.description": "Deal {Value1:diff()} damage. Costs 1 less until played for each time you've [gold]Scried[/gold] this combat.",
   "CHRONOSKIMMER-LESSONS_OF_THE_PAST.title": "Lessons of the Past",
-  "CHRONOSKIMMER-LESSONS_OF_THE_PAST.description": "When this leaves your [gold]Draw Pile[/gold], gain {Value1:diff()} Strength and Dexterity.",
+  "CHRONOSKIMMER-LESSONS_OF_THE_PAST.description": "When this enters your [gold]Discard Pile[/gold], gain {Value1:diff()} Strength.",
   "CHRONOSKIMMER-SHAPE_REALITY.title": "Shape Reality",
   "CHRONOSKIMMER-SHAPE_REALITY.description": "Change (almost) any number on the screen by 1 for the rest of combat.",
   "CHRONOSKIMMER-EVENT_HORIZON.title": "Event Horizon",

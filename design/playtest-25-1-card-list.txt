@@ -1,0 +1,3 @@
+Attached the missing card list file from the previous issue (#79).
+Cards-25-1.csv was saved as design/Cards.csv. Its only change is Lessons of the Past:
+"Unplayable. When this card enters your discard pile, gain 2 Strength." Keywords: Buried (-Buried).

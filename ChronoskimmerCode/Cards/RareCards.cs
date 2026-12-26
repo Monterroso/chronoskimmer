@@ -417,7 +417,8 @@ public sealed class ProphecyFulfilled() : ChronoskimmerCard(6, CardType.Attack, 
 public sealed class LessonsOfThePast() : ChronoskimmerCard(-1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Unplayable];
+    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
     internal int PassiveBonus => Value(1);
 }

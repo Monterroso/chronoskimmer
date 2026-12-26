@@ -81,7 +81,7 @@ On a Timer,Rare,Skill,2 (1),"Can't be discarded. Take 12 damage when drawn. Whil
 Now or Never,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain),Should deal 99999 damage to the player instead of ending the run.
 Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block (and Delayed block). If Fatal, increase both values by 1.",Exhaust.,
 Prophecy Fulfilled,Rare,Attack,6,Deal 50 (60) damage. Costs 1 less until played each for each time you've Scried this combat.,,
-Lessons of the Past,Rare,Skill,-,"Unplayable. When this card leaves your draw pile, gain 2 (3) Strength and Dexterity.",Buried,Should have a custom buff that gives vanilla Strength and dexterity and specifies that strength and dexterity would go away at the end of turn.
+Lessons of the Past,Rare,Skill,-,"Unplayable. When this card enters your discard pile, gain 2 Strength.",Buried (-Buried),
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust,
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,,
 ...Patience,Token,Attack,0,Deal 15 (20) Delayed damage to ALL enemies. Gain 10 (15) Delayed block.,Buried. Exhaust.,

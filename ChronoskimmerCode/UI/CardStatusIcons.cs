@@ -38,10 +38,12 @@ internal static class CardStatusIcons
     {
         private static void Postfix(CardModel __instance, ref IEnumerable<IHoverTip> __result)
         {
-            if (UsesStats(__instance))
-                __result = IHoverTip.RemoveDupes(__result.Concat([
-                    HoverTipFactory.FromPower<StrengthPower>(), HoverTipFactory.FromPower<DexterityPower>()
-                ]));
+            if (!UsesStats(__instance)) return;
+            // Lessons of the Past only grants Strength now, so it doesn't show the Dexterity tip.
+            IHoverTip[] tips = __instance is LessonsOfThePast
+                ? [HoverTipFactory.FromPower<StrengthPower>()]
+                : [HoverTipFactory.FromPower<StrengthPower>(), HoverTipFactory.FromPower<DexterityPower>()];
+            __result = IHoverTip.RemoveDupes(__result.Concat(tips));
         }
     }
 
