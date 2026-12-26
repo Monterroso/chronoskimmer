@@ -351,6 +351,13 @@ internal sealed partial class DelayedOrbFx : Control
 
     internal static Func<Task>? ImmediateStrike(Creature target, DelayedAttack entry, bool repeat, bool reuse = false)
     {
+        var pace = StrikePace.ForMultiplayer(StrikePace.DirectLead);
+        var strike = ImmediateVisual(target, entry, repeat, reuse, pace);
+        return pace is not null ? pace.Next : strike;
+    }
+
+    private static Func<Task>? ImmediateVisual(Creature target, DelayedAttack entry, bool repeat, bool reuse, StrikePace? pace)
+    {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: true) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
         var destination = bounds.GetCenter();
@@ -381,8 +388,7 @@ internal sealed partial class DelayedOrbFx : Control
             foreach (var mote in orb.Motes)
                 mote.Velocity = (lingering is null ? Vector3.Zero : mote.Velocity) + added;
         }
-        bool wait = !RunManager.Instance.NetService.Type.IsMultiplayer();
-        return layer.StartStrike(orb, destination, wait, liftMultiplier: 0);
+        return layer.StartStrike(orb, destination, wait: pace is null, liftMultiplier: 0, pace: pace);
     }
 
     private void BounceOrb(Creature? target, DelayedAttack entry, Vector3 origin)
@@ -430,15 +436,23 @@ internal sealed partial class DelayedOrbFx : Control
     internal static Func<Task>? BeginStrike(Creature target, DelayedAttack entry, bool waitForImpact = true, bool areaTargetOnly = false,
         bool replay = false, bool reuse = false)
     {
+        // Multiplayer hits follow a fixed schedule. The orbs fly to it, and the damage never waits on local graphics.
+        var pace = waitForImpact ? StrikePace.ForMultiplayer(entry.IsArea ? StrikePace.AreaLead : StrikePace.SingleLead) : null;
+        var strike = BeginVisualStrike(target, entry, waitForImpact && pace is null, areaTargetOnly, replay, reuse, pace);
+        return pace is not null ? pace.Next : strike;
+    }
+
+    private static Func<Task>? BeginVisualStrike(Creature target, DelayedAttack entry, bool waitForImpact, bool areaTargetOnly,
+        bool replay, bool reuse, StrikePace? pace)
+    {
         if (!ChronoskimmerConfig.DelayedDamageEffects || Layer(create: false) is not { } layer
             || layer.CreatureBounds(target) is not { } bounds) return null;
-        // Multiplayer impacts follow the local damage callback without waiting on graphics.
-        bool followDamage = waitForImpact && RunManager.Instance.NetService.Type.IsMultiplayer();
         if (entry.IsArea && entry.AreaGroup is { } area)
-            return layer.StartAreaStrike(target, entry, area, waitForImpact, followDamage, areaTargetOnly,
-                speed: Mechanics.DelayedPlayback.Speed, replay: replay);
+            return layer.StartAreaStrike(target, entry, area, waitForImpact, areaTargetOnly,
+                speed: Mechanics.DelayedPlayback.Speed, replay: replay, pace: pace);
 
-        if (!followDamage && layer._prepared.Remove(entry, out var prepared) && prepared.Target == target
+        // Multiplayer never prepares a launch, so the prepared orb is single-player only.
+        if (pace is null && layer._prepared.Remove(entry, out var prepared) && prepared.Target == target
             && ReferenceEquals(prepared.Entry, entry))
         {
             // An orb launched ahead of its turn may already have landed. Its impacts are then complete.
@@ -456,16 +470,15 @@ internal sealed partial class DelayedOrbFx : Control
         if (orb is null) return null;
         orb.ScheduledLaunch = -1;
         orb.PlaybackSpeed = Mechanics.DelayedPlayback.Speed;
-        orb.LingerOnImpact = reuse && !followDamage;
-        return followDamage ? layer.ClientImpact(orb, target, bounds.GetCenter(), firework: false)
-            : layer.StartStrike(orb, bounds.GetCenter(), waitForImpact);
+        orb.LingerOnImpact = reuse;
+        return layer.StartStrike(orb, bounds.GetCenter(), waitForImpact, pace: pace);
     }
 
     internal static void PrepareArea(Creature target, DelayedAttack entry, float launchDelay, float speed, bool replay = false)
     {
         if (!ChronoskimmerConfig.DelayedDamageEffects || RunManager.Instance.NetService.Type.IsMultiplayer()
             || entry.AreaGroup is not { } area || Layer(create: false) is not { } layer) return;
-        layer.StartAreaStrike(target, entry, area, wait: true, followDamage: false, targetOnly: false, launchDelay, speed, replay);
+        layer.StartAreaStrike(target, entry, area, wait: true, targetOnly: false, launchDelay, speed, replay);
     }
 
     // Launches a queued single-target orb after launchDelay seconds of playback, before its damage resolves.
@@ -493,8 +506,8 @@ internal sealed partial class DelayedOrbFx : Control
         orb.PreparedImpact = StartStrike(orb, bounds.GetCenter(), wait: true);
     }
 
-    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool followDamage, bool targetOnly, float launchDelay = 0, float speed = 1f,
-        bool replay = false)
+    private Func<Task>? StartAreaStrike(Creature target, DelayedAttack entry, object area, bool wait, bool targetOnly, float launchDelay = 0, float speed = 1f,
+        bool replay = false, StrikePace? pace = null)
     {
         if (_areaStrikes.TryGetValue(area, out var existing))
         {
@@ -503,11 +516,8 @@ internal sealed partial class DelayedOrbFx : Control
             // Enemies summoned after the area split get their own visual branch.
             var child = Create(entry, target, existing.Origin);
             child.PlaybackSpeed = speed;
-            var center = lateBounds.GetCenter();
-            if (!followDamage) _orbs.Add(child);
-            return existing.Callbacks[target] = followDamage
-                ? ClientImpact(child, target, center, firework: true)
-                : StartStrike(child, center, wait, liftMultiplier: 0);
+            _orbs.Add(child);
+            return existing.Callbacks[target] = StartStrike(child, lateBounds.GetCenter(), wait, liftMultiplier: 0, pace: pace);
         }
 
         var parent = _orbs.FirstOrDefault(orb => orb.Target is null && orb.Phase == Motion.Orbit
@@ -523,14 +533,6 @@ internal sealed partial class DelayedOrbFx : Control
                 branches.Add(enemy, (attack, bounds.GetCenter()));
         }
         var callbacks = new Dictionary<Creature, Func<Task>?>();
-        if (followDamage)
-        {
-            var origin = branches.GetValueOrDefault(target).Center;
-            _areaStrikes.Add(area, new(callbacks, new Vector3(origin.X, origin.Y, 0)));
-            foreach (var (enemy, branch) in branches)
-                callbacks.Add(enemy, ClientImpact(parent, enemy, branch.Center, firework: true));
-            return callbacks.GetValueOrDefault(target);
-        }
 
         if (branches.Count <= 1)
         {
@@ -544,7 +546,7 @@ internal sealed partial class DelayedOrbFx : Control
             parent.StartDelay = launchDelay;
             parent.LaunchDelay = launchDelay;
             parent.PlayLaunchSound = ChronoskimmerConfig.OrbJumpAcceleration > 0;
-            return callbacks[target] = StartStrike(parent, branch.Center, wait);
+            return callbacks[target] = StartStrike(parent, branch.Center, wait, pace: pace);
         }
 
         // Schedule every child from the same apex. Only the visual clock advances here;
@@ -567,34 +569,12 @@ internal sealed partial class DelayedOrbFx : Control
             child.StartDelay = launchDelay + delay;
             child.PlaybackSpeed = speed;
             _orbs.Add(child);
-            callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0));
+            callbacks.Add(enemy, StartStrike(child, branch.Center, wait, liftMultiplier: 0, pace: pace));
         }
         return callbacks.GetValueOrDefault(target);
     }
 
-    private Func<Task> ClientImpact(Orb orb, Creature target, Vector2 initialCenter, bool firework)
-    {
-        bool firstHit = true;
-        return () =>
-        {
-            bool fullBurst = firework && firstHit;
-            if (firstHit)
-            {
-                if (_dragged == orb) _dragged = null;
-                _orbs.Remove(orb);
-                firstHit = false;
-            }
-            Callable.From(() =>
-            {
-                if (!GodotObject.IsInstanceValid(this) || !ChronoskimmerConfig.DelayedDamageEffects) return;
-                var center = CreatureBounds(target)?.GetCenter() ?? initialCenter;
-                BurstFirework(orb, new Vector3(center.X, center.Y, 0), fullBurst);
-            }).CallDeferred();
-            return Task.CompletedTask;
-        };
-    }
-
-    private Func<Task>? StartStrike(Orb orb, Vector2 destination, bool wait, float liftMultiplier = 1)
+    private Func<Task>? StartStrike(Orb orb, Vector2 destination, bool wait, float liftMultiplier = 1, StrikePace? pace = null)
     {
         if (_dragged == orb) _dragged = null;
         orb.Phase = Motion.Strike;
@@ -615,6 +595,12 @@ internal sealed partial class DelayedOrbFx : Control
             mote.WindupAcceleration = new Vector3(0, -lift, 0);
             mote.StrikeOrigin = WindupPosition(mote, mote.WindupDuration);
             mote.StrikeVelocity = WindupVelocityAt(mote, mote.WindupDuration);
+            if (pace is not null)
+            {
+                // Land on the multiplayer schedule, measured in this orb's playback time.
+                float land = (pace.LandTime(mote.Index) - pace.Elapsed) * orb.PlaybackSpeed;
+                mote.StrikeDuration = Math.Max(StrikePace.MinFlight, land - orb.StartDelay - mote.WindupDuration);
+            }
             mote.StrikeAcceleration = StrikeAcceleration(mote.StrikeOrigin, mote.StrikeVelocity,
                 orb.Destination, mote.StrikeDuration);
             if (impacts is not null)
@@ -797,6 +783,8 @@ internal sealed partial class DelayedOrbFx : Control
         if (_orbs.Count == 0)
         {
             if (_areaStrikes.Count != 0) PruneAreaStrikes();
+            // An orb removed outside this loop still has a view to free.
+            if (_views.Count != 0) UpdateViews();
             return;
         }
         for (int i = _orbs.Count - 1; i >= 0; i--)
