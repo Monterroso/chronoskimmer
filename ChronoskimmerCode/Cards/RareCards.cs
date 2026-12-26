@@ -152,17 +152,10 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
     {
         foreach (var card in await Select(context, PileType.Draw))
         {
-            // An existing Exhaust would prevent the second play.
-            bool alreadyExhausts = card.Keywords.Contains(CardKeyword.Exhaust);
-            if (alreadyExhausts) card.RemoveKeyword(CardKeyword.Exhaust);
-            try { await CardCmd.AutoPlay(context, card, null); }
-            finally
-            {
-                if (!card.Keywords.Contains(CardKeyword.Exhaust))
-                    card.AddKeyword(CardKeyword.Exhaust);
-            }
-            if (card.Pile?.Type is not (null or PileType.Exhaust))
-                await CardCmd.AutoPlay(context, card, null);
+            // Playtest 25: Powers are not exhausted, so they come into play (twice) as usual.
+            // Other cards use the game's one-shot exhaust flag instead of gaining the Exhaust keyword.
+            if (card.Type != CardType.Power) card.ExhaustOnNextPlay = true;
+            await CardReplayPower.PlayTwice(context, this, card);
         }
     }
 }
@@ -346,14 +339,16 @@ public sealed class DejaVuStrike() : ChronoskimmerCard(3, CardType.Attack, CardR
 public sealed class OnATimer() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(10, 5)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(12, 12)];
+    protected override int CostUpgrade => -1;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Retain];
 
     public override Task BeforeCombatStart() => PilePassives.RefreshTimer(Owner);
 
     public override Task AfterCardDrawn(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
+        // Playtest 23: blockable damage, so Delayed block granted at the start of the turn can block it.
         => card == this ? CreatureCmd.Damage(context, Owner.Creature, Value(1),
-            ValueProp.Unpowered | ValueProp.Unblockable, dealer: null, cardSource: this, cardPlay: null) : Task.CompletedTask;
+            ValueProp.Unpowered, dealer: null, cardSource: this, cardPlay: null) : Task.CompletedTask;
 
     [HarmonyPatch]
     private static class GroupKeywords
@@ -422,7 +417,8 @@ public sealed class ProphecyFulfilled() : ChronoskimmerCard(6, CardType.Attack, 
 public sealed class LessonsOfThePast() : ChronoskimmerCard(-1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Buried, CardKeyword.Unplayable];
+    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
     internal int PassiveBonus => Value(1);
 }

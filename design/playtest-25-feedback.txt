@@ -1,0 +1,10 @@
+# Cards
+
+Omniscience can't double-play powers, seemingly because adding the Exhaust keyword makes the power exhaust rather than coming into play. Likely this is fixable by not adding Exhaust to power cards specifically.
+
+Adjusted card effects in the latest Cards.csv
+
+# Github
+
+The latest pull requests seem to be made on top of playtest 19-1. Create a pull request with the changes that can be merged onto main. For future versions, build on top of main or the previous pull request / branch you've made unless otherwise specified.
+

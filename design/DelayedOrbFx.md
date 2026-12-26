@@ -1,6 +1,6 @@
 # Delayed Damage orb rendering
 
-[`DelayedOrbFx`](../ChronoskimmerCode/UI/DelayedOrbFx.cs) reads the delayed damage and Future Me's Problem queues and keeps its own visual state. It never chooses a damage recipient. Multiplayer resolution proceeds independently of frame rate, configuration, and whether a client draws the orbs. In single-player, a damage hit can wait for its orb to land, with a timeout if the scene stops processing.
+[`DelayedOrbFx`](../ChronoskimmerCode/UI/DelayedOrbFx.cs) reads the delayed damage and Future Me's Problem queues and keeps its own visual state. It never chooses a damage recipient. Multiplayer resolution proceeds independently of frame rate, configuration, and whether a client draws the orbs: each hit waits for a fixed schedule ([`StrikePace`](../ChronoskimmerCode/UI/StrikePace.cs)), and the orbs fit their flight to it. In single-player, a damage hit can wait for its orb to land, with a timeout if the scene stops processing.
 
 ## Motion
 
@@ -17,11 +17,13 @@ Orb jump acceleration defaults to 100% (9000). The area height setting places ar
 
 Playtest 17.1 gives the cluster an independent rotation phase. When steering returns after a throw, it blends the cluster rotation and axis back in. Area jumps brake at half the upward acceleration, and firework sparks are half the origin orb diameter. The Firework volume slider scales the firework sounds independently of the other orb settings.
 
-In multiplayer, each client shows an impact burst when combat reaches the corresponding hit. Each player can choose their own orb settings, and the damage timing stays independent of local animation. Single-player strikes retain their timed flight.
+In multiplayer, every Delayed hit waits a fixed time: 0.4 seconds before the first hit of a single-target strike, 0.6 seconds for an area strike, 0.3 seconds for an Instant Gratification strike, then 0.08 seconds between hits, all divided by the delayed playback speed. Every client waits this long, even with Delayed damage effects off, so the damage timing stays independent of each player's orb settings. The orbs keep their windup and lift, and their flight time is fitted so each mote lands on its hit. Playtest 23 replaced the multiplayer impact-only burst, where the enemy took damage with no orb flight, with this schedule. Single-player strikes retain their timed flight.
+
+When the last orb leaves the layer outside the frame update, its view is still freed. Before playtest 23 the final orb could stay frozen on screen until another orb was summoned.
 
 Area orbs pulse quickly outward and contract more slowly, and the viewport limits their right edge. The orbit angle deviation defaults to 10%. Single-target replays bounce up from the impact point. Area replays return from the explosion without an upward bounce.
 
-Consecutive area entries launch 150 milliseconds apart in single-player before the damage queue finishes resolving the run. Each pulse uses one native area hit across its still-living recipients, and single-target entries divide consecutive runs. In multiplayer, native hit timing remains independent of each client’s orb settings. Area heads, sparks, and readouts use orange.
+Consecutive area entries launch 150 milliseconds apart in single-player before the damage queue finishes resolving the run. Each pulse uses one native area hit across its still-living recipients, and single-target entries divide consecutive runs. In multiplayer, area entries follow the fixed hit schedule, which is independent of each client’s orb settings. Area heads, sparks, and readouts use orange.
 
 Orb size resistance slows acceleration as diameter increases. The fifth delayed entry plays at 105% speed, increasing by five percentage points per entry to 500%. The speed applies to the current hit sequence only. Instant Gratification strikes directly. Its Time Loop repeats continue in the direction the previous orb was travelling when it hit, with a small randomized angle.
 

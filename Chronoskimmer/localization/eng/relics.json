@@ -21,9 +21,9 @@
   "CHRONOSKIMMER-TREASURE_MAP.description": "The first time you [gold]Discover[/gold] each combat, you may choose any number of options.",
   "CHRONOSKIMMER-TREASURE_MAP.flavor": "",
   "CHRONOSKIMMER-MOONDIAL.title": "Moondial",
-  "CHRONOSKIMMER-MOONDIAL.description": "Every 2 shuffles of your draw pile, choose 1 card to discard from it for each act traveled.",
+  "CHRONOSKIMMER-MOONDIAL.description": "Every 2 shuffles of your [gold]Draw Pile[/gold], choose 1 card to discard from it for each act traveled.",
   "CHRONOSKIMMER-MOONDIAL.flavor": "",
   "CHRONOSKIMMER-SNAIL_SHELL.title": "Snail Shell",
-  "CHRONOSKIMMER-SNAIL_SHELL.description": "Every 12 cards played, gain 2 [gold]Strength[/gold] and add 2 [gold]Slimed[/gold] into your draw pile.",
+  "CHRONOSKIMMER-SNAIL_SHELL.description": "Every 12 cards played, gain 2 [gold]Strength[/gold] and add 2 [gold]Slimed[/gold] into your [gold]Draw Pile[/gold].",
   "CHRONOSKIMMER-SNAIL_SHELL.flavor": ""
 }

@@ -25,7 +25,7 @@ The following models are registered for this playtest build.
 | Not Now | Source |
 | Confidence | Source |
 | Courage | Source |
-| Expect Pain | Source |
+| Predictable! | Source |
 | Slow Time | Source |
 | Temporal Weapon | Source |
 | Dazzling Blow | Source |

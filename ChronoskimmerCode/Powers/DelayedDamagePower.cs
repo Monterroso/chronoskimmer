@@ -420,12 +420,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         bool consume, bool animate, bool targetOnly)
     {
         if (!target.IsHittable || !Pending.TryGetValue(target, out var queue) || !queue.Contains(entry)) return;
-        static bool instantLoop(DelayedAttack attack) => attack.Dealer.GetPowerAmount<InstantGratificationPower>() > 0
-            && LoopEntry(attack) is not null;
         if (consume && entry.IsArea && entry.AreaGroup is { } group)
             TriggeredAreaGroups.GetOrCreateValue(group);
         var beforeHit = animate ? UI.DelayedOrbFx.BeginStrike(target, entry, areaTargetOnly: targetOnly,
-            reuse: !entry.IsArea && (!consume || Loops(entry) || instantLoop(entry))) : null;
+            reuse: ReusesOrb(entry, consume)) : null;
         if (consume) queue.Remove(entry);
         bool instant = entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0;
         if (instant && consume)
@@ -451,6 +449,10 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         else if (animate && !entry.IsArea && target.IsHittable && beforeHit is not null)
             UI.DelayedOrbFx.Rebound(target, entry, entry);
     }
+
+    // Instant Gratification, Time Loop and non-consuming triggers keep the orb that hit.
+    private static bool ReusesOrb(DelayedAttack entry, bool consume) => !entry.IsArea && (!consume || Loops(entry)
+        || entry.Dealer.GetPowerAmount<InstantGratificationPower>() > 0 && LoopEntry(entry) is not null);
 
     private static async Task ReapplyDejaVu(PlayerChoiceContext context, Creature target, DelayedAttack entry,
         int nextRound, bool tookDamage)
@@ -494,6 +496,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
             var group = pending[index];
             if (!group[0].Entry.IsArea)
             {
+                // Playtest 23: like area entries, the following single-target orbs launch in queue
+                // before the current one finishes resolving.
+                float singleDelay = Math.Max(0, ChronoskimmerConfig.SingleTargetLaunchDelay) / 1000f;
+                for (int next = index + 1; next < pending.Length && !pending[next][0].Entry.IsArea; next++)
+                {
+                    var (nextTarget, nextEntry) = pending[next][0];
+                    UI.DelayedOrbFx.PrepareSingle(nextTarget, nextEntry, (next - index) * singleDelay,
+                        DelayedPlayback.SpeedFor(next), ReusesOrb(nextEntry, consume));
+                }
                 await DelayedPlayback.Run(index, () =>
                     ResolveSingle(context, group[0].Target, group[0].Entry, consume, animate: true, targetOnly: false));
                 continue;
@@ -505,7 +516,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 var branch = pending[end].FirstOrDefault(item => item.Target.IsHittable
                     && Pending.TryGetValue(item.Target, out var queue) && queue.Contains(item.Entry));
                 if (branch.Entry is not null)
-                    UI.DelayedOrbFx.PrepareArea(branch.Target, branch.Entry, (end - index) * 0.15f,
+                    UI.DelayedOrbFx.PrepareArea(branch.Target, branch.Entry,
+                        (end - index) * Math.Max(0, ChronoskimmerConfig.AreaLaunchDelay) / 1000f,
                         DelayedPlayback.SpeedFor(end), replay: consume && Loops(branch.Entry));
                 end++;
             }
@@ -748,7 +760,8 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 
     // Delayed damage resolves before the enemy turn's native end-of-turn effects, so debuffs such as
-    // Vulnerable still apply. Intangible the enemy held since its turn started is ticked first.
+    // Vulnerable still apply. Intangible the enemy held since its turn started is ticked first,
+    // then Nemesis applies its Intangible.
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
     {
         if (side != CombatSide.Enemy || Owner.CombatState is not { } combat
@@ -759,7 +772,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         try
         {
             await JoinPendingAreas(combat);
-            await DelayedIntangible.TickEnemies(context, combat);
+            await DelayedIntangible.TickEnemies(context, combat, participants);
             await ResolveCombat(context, combat, combat.HittableEnemies.ToArray(), consume: true);
         }
         finally { queue.ResolvingTurnEnd = false; }

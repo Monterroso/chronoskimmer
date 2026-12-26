@@ -1,0 +1,34 @@
+# Artwork
+
+Apply attached card art files.
+
+# Delayed Damage
+
+Applying Delayed damage to Test Subject prevents it from gaining Intangible from its Nemesis buff.
+
+# Cards
+
+Rewind's prompt text gets cut off past the first line; expand its bounding box.
+
+If the Chronoskimmer would get one of the following cards, instead the player should get a modified version of them (currently only 1 is listed).
+God Byrd should be "Temporal Byrd". Its effect should be "Deal 30 (40) Delayed damage to ALL enemies."
+For the time being, these cards should have their artwork flipped horizontally and their colors inverted.
+These cards would replace any occurrences of the originals in card reward screens, discovery options, or through random generation.
+
+# Items
+
+Return the Temporal Flex potion to the game which used to replace Flex potion for Chronoskimmer only. 
+- Its sprite should be an inverted Flex potion sprite
+- Its effect should last until the start of the next turn instead of the usual end of the current turn, with the goal being that the temporary strength should affect the Delayed damage.
+
+# Writing
+
+Reaching the Architect causes a softlock; when the player hits Continue, it returns them back to the map. This is likely due to missing Architect interactions in the localization file. A log and new Architect interactions are attached, including some edits to prior ones.
+
+# Clarifications
+
+The previous file did only have two typo fixes, the interpretation was correct.
+
+Access to Monterroso/sts2-source-private should be put on hold until given a prompt from a prompt outside of a public-repo event / action.
+
+

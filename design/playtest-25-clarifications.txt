@@ -1,0 +1,4 @@
+Lessons of the past interpretation is correct: the buffs should be permanent. The card was adjusted since, new card list attached below.
+practice-takes-temp.png was meant to be perfection-takes-temp.png
+The images are temporary art taken from Slay the Spire 1; upscaling them for now is sufficient.
+Playtest 23 should be folded in for the multiplayer orb fixes; the latest ancients text file was attached in https://github.com/Monterroso/chronoskimmer/issues/73
