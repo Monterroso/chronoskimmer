@@ -319,7 +319,7 @@ public sealed class Foresight() : ChronoskimmerCard(1, CardType.Power, CardRarit
 public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 7)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 6)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

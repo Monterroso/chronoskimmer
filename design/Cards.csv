@@ -19,7 +19,7 @@ Chapter's End,Common,Attack,1,Deal 15 (19) damage.,Buried,
 Not Now,Common,Skill,1,"Gain 2 (4) Delayed block. Next turn, gain 1 (2) energy and draw 1 card.",,
 Confidence,Common,Skill,1,Block 6 (8). Double the block if any enemies have Delayed damage. ,,Should glow when active.
 Courage,Common,Attack,1,Deal 9 (12) damage. Double the damage if you have Delayed block.,,Should glow when active.
-Expect Pain,Common,Skill,1,Gain 10 (13) Delayed block. Draw 1 card.,,
+Predictable!,Common,Skill,1,Gain 10 (13) Delayed block. Draw 1 card.,,
 Speed Limit,Common,Skill,1,Gain 8 (10) block. Apply 1 (2) Weak. Gain 1 Weak.,,
 Temporal Weapon,Common,Attack,1,Deal 9 (11) damage. Discover a common (uncommon) attack. Give it Exhaust.,,
 Dazzling Blow,Uncommon,Attack,2,Deal 14 (17) damage. Apply 2 (3) weak.,,
@@ -29,7 +29,7 @@ Clarity,Uncommon,Skill,1 (0),Choose a card in your draw pile. It costs 0 until p
 Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, apply 2 vulnerable. Otherwise, apply 2 weak.",Exhaust (-Exhaust),Should glow when no cards have been played that turn yet.
 Adaptive Riposte,Uncommon,Attack,2,"Deal 6 (9) damage. If the enemy is attacking, gain 10 (13) block. Otherwise, apply 2 (3) Vulnerable.",,
 Stolen Future,Uncommon,Skill,1,"Draw 4 (5) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",,
-Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <6> damage\),,
+Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <damage> damage\),,
 Glimpse Chaos,Uncommon,Skill,1,Discover a card of the same type as the top of your deck. It's free until played. ,Exhaust (-Exhaust),"If the deck is empty, should have a purple glow to indicate it's active, and when played should discover from ANY card pool, including other colors, tokens, curses, status effects, and quests. Multiplayer cards should appear in multiplayer runs only. "
 Premonition,Uncommon,Skill,1,Discover a card with Retain or next turn effects from any color. It's free until played.,Exhaust (-Exhaust),
 The Long Game,Uncommon,Attack,2,Deal 40 (50) Delayed damage.,Buried,
@@ -41,7 +41,7 @@ Feedback,Uncommon,Skill,X (X+1),"Draw 2X cards and gain 1/2X energy, rounded dow
 Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage. Now and at the start of every turn, deal Delayed damage equal to damage dealt.",,
 Assurance,Uncommon,Skill,1,"Gain 7 (10) block. Next time Delayed block is triggered, it is reapplied.","Exhaust, (Retain)",
 Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4).",,
-Delay the Inevitable,Uncommon,Skill,1,Put any number of cards from your hand on top of your deck. Block 5 (7) for each.,,The interface prompt should clarify that the first card goes on the top of the deck.
+Delay the Inevitable,Uncommon,Skill,1,Put any number of cards from your hand on top of your deck. Block 5 (6) for each.,,The interface prompt should clarify that the first card goes on the top of the deck.
 Accelerate,Uncommon,Skill,1,You deal and take 50% extra damage this turn until you gain Delayed block.,(Retain),Should apply until the end of the enemy turn unless ended early.
 Better Tomorrow ,Uncommon,Skill,1,Gain 8 (11) Delayed block. Gain 2 energy next turn.,,
 Tempus Fugit ,Uncommon,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain),
@@ -81,7 +81,7 @@ On a Timer,Rare,Skill,2 (1),"Can't be discarded. Take 12 damage when drawn. Whil
 Now or Never,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain),Should deal 99999 damage to the player instead of ending the run.
 Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block (and Delayed block). If Fatal, increase both values by 1.",Exhaust.,
 Prophecy Fulfilled,Rare,Attack,6,Deal 50 (60) damage. Costs 1 less until played each for each time you've Scried this combat.,,
-Lessons of the Past,Rare,Skill,-,"Unplayable. While this card is in your hand or discard pile, gain 2 (3) Strength and Dexterity.",Buried,Should have a custom buff that gives vanilla Strength and dexterity and specifies that strength and dexterity would go away at the end of turn.
+Lessons of the Past,Rare,Skill,-,"Unplayable. When this card leaves your draw pile, gain 2 (3) Strength and Dexterity.",Buried,Should have a custom buff that gives vanilla Strength and dexterity and specifies that strength and dexterity would go away at the end of turn.
 Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 1 for the rest of combat.,Retain. Exhaust,
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,,
 ...Patience,Token,Attack,0,Deal 15 (20) Delayed damage to ALL enemies. Gain 10 (15) Delayed block.,Buried. Exhaust.,
@@ -91,3 +91,4 @@ Group Meditation,"Multiplayer, Uncommon",Skill,0,All players Scry 4 (6).,,
 Improvise!,"Multiplayer, Uncommon",Skill,1,Target player Discovers a card of any color. It's free until played,Exhaust (-Exhaust),
 Reverse Time,"Multiplayer, Rare",Skill,2,"Target Ally regains 5 (8) HP. If they are dead, resurrect them.",Exhaust,Can only target other players. Should be able to target dead players.
 Quantum Entanglement,"Multiplayer, Rare",Power,3,"For the rest of combat, player HP is combined.",Ethereal. Buried. (-Buried),"This means that the players have a shared HP bar. Any time a player would lose HP,  the damage is dealt to the shared HP pool. At the end of combat, divide the total damage taken equally among all players. If doing so would put a player below 1 hp, instead divide the remainder of the damage they would take among the rest of the group. If all players are at 1 hp and there's still damage to be dealt, the remaining damage should be discarded. If this card is played while one or more players are dead, those players remain dead, meaning the card only affects living players when it's played. The buff effect should be applied to all players."
+Temporal Byrd,Modification,,,Deal 30 (40) Delayed damage to ALL enemies.,,Replaces God Byrd

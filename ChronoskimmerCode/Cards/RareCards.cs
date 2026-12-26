@@ -152,17 +152,10 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
     {
         foreach (var card in await Select(context, PileType.Draw))
         {
-            // An existing Exhaust would prevent the second play.
-            bool alreadyExhausts = card.Keywords.Contains(CardKeyword.Exhaust);
-            if (alreadyExhausts) card.RemoveKeyword(CardKeyword.Exhaust);
-            try { await CardCmd.AutoPlay(context, card, null); }
-            finally
-            {
-                if (!card.Keywords.Contains(CardKeyword.Exhaust))
-                    card.AddKeyword(CardKeyword.Exhaust);
-            }
-            if (card.Pile?.Type is not (null or PileType.Exhaust))
-                await CardCmd.AutoPlay(context, card, null);
+            // Playtest 25: Powers are not exhausted, so they come into play (twice) as usual.
+            // Other cards use the game's one-shot exhaust flag instead of gaining the Exhaust keyword.
+            if (card.Type != CardType.Power) card.ExhaustOnNextPlay = true;
+            await CardReplayPower.PlayTwice(context, this, card);
         }
     }
 }

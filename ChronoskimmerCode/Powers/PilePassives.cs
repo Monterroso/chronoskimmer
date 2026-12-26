@@ -91,9 +91,14 @@ internal static class PilePassives
     internal static Task RefreshTimer(Player player)
         => Refresh<OnATimerPower>(player, player.PlayerCombatState?.DrawPile.Cards.OfType<OnATimer>().Count() ?? 0);
 
-    internal static Task RefreshLessons(Player player)
-        => Refresh<LessonsOfThePastPower>(player, player.PlayerCombatState is { } combat
-            ? combat.Hand.Cards.Concat(combat.DiscardPile.Cards).OfType<LessonsOfThePast>().Sum(card => card.PassiveBonus) : 0);
+    // Lessons of the Past grants its bonus each time it leaves the draw pile. The bonus lasts for the combat.
+    internal static Task GrantLessons(LessonsOfThePast card)
+    {
+        var creature = card.Owner.Creature;
+        if (creature.CombatState is null || !creature.IsAlive || card.PassiveBonus <= 0) return Task.CompletedTask;
+        return PowerCmd.Apply<LessonsOfThePastPower>(new ThrowingPlayerChoiceContext(), creature, card.PassiveBonus,
+            creature, card, silent: true);
+    }
 
     private static Task Refresh<T>(Player player, int amount) where T : PowerModel
     {
@@ -107,17 +112,25 @@ internal static class PilePassives
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardChangedPiles))]
     private static class RefreshOnPileChange
     {
-        private static void Postfix(CardModel card, ICombatState? combatState, ref Task __result)
+        private static void Postfix(CardModel card, ICombatState? combatState, PileType oldPile, ref Task __result)
         {
-            if (combatState is not null && card is (OnATimer or LessonsOfThePast))
-                __result = RefreshAfterMove(__result, card);
+            if (combatState is null) return;
+            if (card is OnATimer) __result = RefreshAfterMove(__result, card);
+            else if (card is LessonsOfThePast lessons && oldPile == PileType.Draw
+                && card.Pile?.Type is not (null or PileType.None or PileType.Draw or PileType.Deck))
+                __result = GrantAfterMove(__result, lessons);
         }
 
         private static async Task RefreshAfterMove(Task original, CardModel card)
         {
             await original;
-            if (card is OnATimer) await RefreshTimer(card.Owner);
-            else await RefreshLessons(card.Owner);
+            await RefreshTimer(card.Owner);
+        }
+
+        private static async Task GrantAfterMove(Task original, LessonsOfThePast card)
+        {
+            await original;
+            await GrantLessons(card);
         }
     }
 }

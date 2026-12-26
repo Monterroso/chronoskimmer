@@ -33,17 +33,42 @@ public sealed class ForeseeCalamityPower : ChronoskimmerBuff, IAfterScryed
 }
 
 [CustomID("CHRONOSKIMMER-CARD_REPLAY_POWER")]
+// Plays specific cards one extra time through the game's own play-count hook (used by Omniscience).
+// The game replays the card inside one play series, so Powers come into play twice and
+// Exhaust cards are exhausted only after the last play.
 public sealed class CardReplayPower : ChronoskimmerBuff
 {
-    internal CardModel? Source { get; set; }
+    private readonly List<CardModel> _targets = [];
+
+    internal static async Task PlayTwice(PlayerChoiceContext context, CardModel source, CardModel card)
+    {
+        var owner = source.Owner.Creature;
+        var power = await PowerCmd.Apply<CardReplayPower>(context, owner, 1, owner, source, silent: true);
+        if (power is null)
+        {
+            await CardCmd.AutoPlay(context, card, null);
+            return;
+        }
+        power._targets.Add(card);
+        try { await CardCmd.AutoPlay(context, card, null); }
+        finally
+        {
+            // The card wasn't played (for example, it was unplayable), so drop the pending replay.
+            if (power._targets.Remove(card)) await power.Consume();
+        }
+    }
 
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount)
-        => card.Owner.Creature == Owner && card != Source ? playCount + Amount : playCount;
+        => _targets.Contains(card) ? playCount + 1 : playCount;
 
-    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
-        => play.Card.Owner.Creature == Owner && play.Card != Source && play.IsLastInSeries
-            ? PowerCmd.Remove(this)
-            : Task.CompletedTask;
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.IsLastInSeries && _targets.Remove(play.Card)) await Consume();
+    }
+
+    private Task Consume()
+        => Amount <= 1 ? PowerCmd.Remove(this)
+            : PowerCmd.Apply<CardReplayPower>(new ThrowingPlayerChoiceContext(), Owner, -1, Owner, null, silent: true);
 }
 
 [CustomID("CHRONOSKIMMER-LOSE_ENERGY_NEXT_TURN_POWER")]

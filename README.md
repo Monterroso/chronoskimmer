@@ -28,6 +28,7 @@ Use `dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true` 
 | Shape Reality | The native overlay stack, Back button, and arrows handle the edit flow. The controls sit beside the game’s HP, Block, power, and card-cost displays where available. Test cancellation, an edit, and a pile adjustment using the native selector. |
 | Hand and pile selection | Card effects choose through the native hand, draw, discard, or exhaust picker. Check Vivid Visions can skip its discard selection, and test effects that select multiple hand cards. |
 | Replacement cards and potions | For the Chronoskimmer, God Byrd is replaced by Temporal Byrd (30 (40) Delayed damage to ALL enemies) wherever a card is created: rewards, shops, events, Discovery and other random generation. Its cost and rarity follow God Byrd, and its artwork is God Byrd's, flipped and inverted at runtime. Temporal Flex replaces the Flex Potion: its Strength lasts until the start of the next turn, and its sprite is the Flex Potion's, inverted. |
+| Omniscience and Lessons of the Past | Omniscience plays the chosen card twice through the game's replay count. Powers come into play twice and are not exhausted; other cards are exhausted after the second play. Lessons of the Past grants 2 (3) Strength and Dexterity for the rest of combat each time it leaves the Draw Pile (drawn, Scry-discarded, exhausted or played from it). |
 | Ancient dialogue | Every Ancient, including the Architect, has Chronoskimmer dialogue. The Architect needs it to finish the run. |
 
 ## Verification and references
