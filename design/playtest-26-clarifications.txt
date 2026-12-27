@@ -1,0 +1,13 @@
+# Version 26 clarifications
+
+Missing card list for version 26:
+[Cards-26.csv](https://github.com/user-attachments/files/36897939/Cards-26.csv)
+
+Time Walk, Remember and Premeditated Murder art updates are correct.
+Instant Gratification adjustment is correct.
+
+Temporary background art:
+
+<img width="1000" height="760" alt="temp-art-background" src="https://github.com/user-attachments/assets/64c8983a-49c7-4909-9c72-94f1f6df95c8" />
+
+Additionally, currently Follow-Up doesn't glow as active when the previous card played is an attack. Add the glow highlight, similar to cards like Courage. The glow should be present even if an attack was played as the last card on a previous turn. For example, ending turn 1 with Strike, starting next turn with Follow-Up in hand would make it glow as its condition is fulfilled.

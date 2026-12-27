@@ -300,14 +300,6 @@ internal static class DeferHpLoss
                 SetKilled(result, false);
                 result.IntendedHpLoss = 0;
             }
-            else if (target.IsPlayer)
-            {
-                int local = QuantumEntanglementPower.Remaining(target, damage);
-                if (local == damage) continue;
-                SetUnblocked(result, Math.Min(local, target.CurrentHp));
-                SetOverkill(result, Math.Max(0, local - target.CurrentHp));
-                SetKilled(result, local >= target.CurrentHp);
-            }
         }
     }
 
@@ -322,8 +314,6 @@ internal static class DeferHpLoss
             int before = borrowed?.PendingDamage ?? 0;
             if (hit.Damage > 0 && hit.Deferred)
                 borrowed?.Defer(hit.Damage, RecordDeferredDamageDealer.GetDealer(result), result.Props.HasFlag(ValueProp.Move));
-            else if (hit.Damage > 0 && target.IsPlayer)
-                QuantumEntanglementPower.Redirect(target, hit.Damage);
             if (target.IsPlayer && (borrowed is not null || ChronoskimmerConfig.TraceDeferredDamage))
                 ChronoskimmerBorrowedTimePower.Trace($"round={combatState.RoundNumber} slot={target.CombatId} hp_before={target.CurrentHp} incoming={hit.Damage} blocked={result.BlockedDamage} debt_before={before} debt_after={borrowed?.PendingDamage ?? 0} power_present={borrowed is not null}");
         }

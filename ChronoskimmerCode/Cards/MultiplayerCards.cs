@@ -8,8 +8,9 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
-public abstract class ChronoskimmerMultiplayerCard(int cost, CardType type, CardRarity rarity, TargetType target)
-    : ChronoskimmerCard(cost, type, rarity, target)
+public abstract class ChronoskimmerMultiplayerCard(int cost, CardType type, CardRarity rarity, TargetType target,
+    bool gainsBlock = false)
+    : ChronoskimmerCard(cost, type, rarity, target, gainsBlock)
 {
     public sealed override CardMultiplayerConstraint MultiplayerConstraint => CardMultiplayerConstraint.MultiplayerOnly;
 }
@@ -40,26 +41,11 @@ public sealed class Improvise() : ChronoskimmerMultiplayerCard(1, CardType.Skill
             : Task.CompletedTask;
 }
 
-[CustomID("CHRONOSKIMMER-QUANTUM_ENTANGLEMENT")]
-public sealed class QuantumEntanglement() : ChronoskimmerMultiplayerCard(3, CardType.Power, CardRarity.Rare, TargetType.AllAllies)
-{
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, ChronoskimmerKeywords.Buried];
-    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        if (CombatState is not { } combat) return;
-        QuantumEntanglementPower.Start(combat);
-        foreach (var player in combat.Players.Where(player => player.Creature.IsAlive))
-            if (player.Creature.GetPower<QuantumEntanglementPower>() is null)
-                await Apply<QuantumEntanglementPower>(context, player.Creature, 1);
-    }
-}
-
 [CustomID("CHRONOSKIMMER-REVERSE_TIME")]
 public sealed class ReverseTime() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 8)];
+    // Playtest 26 card list (#88): 6 (9) HP.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 9)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -72,10 +58,12 @@ public sealed class ReverseTime() : ChronoskimmerMultiplayerCard(2, CardType.Ski
     }
 }
 
+// Playtest 26 card list (#88): Rare, and the upgrade adds Retain.
 [CustomID("CHRONOSKIMMER-THE_OTHER_YOU")]
-public sealed class TheOtherYou() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyAlly)
+public sealed class TheOtherYou() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Rare, TargetType.AnyAlly)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
+    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
         => play.Target is { } ally

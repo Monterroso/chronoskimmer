@@ -1,0 +1,5 @@
+Playtest 26-1 feedback (issue #91)
+
+Starting a new run seems to add God Byrd to the deck.
+
+When Temporal Byrd's Delayed damage resolves, make sure that the God Byrd effect animation still plays as it does for the basegame card. Flip the Temporal Byrd effect horizontally to contrast.

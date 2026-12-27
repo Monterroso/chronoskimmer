@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -111,17 +112,21 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
         => PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
 
-    protected Task DelayBlock(PlayerChoiceContext context, CardPlay play, int amount)
+    protected async Task DelayBlock(PlayerChoiceContext context, CardPlay play, int amount)
     {
-        if (CombatState is not { } combat) return Task.CompletedTask;
+        if (CombatState is not { } combat) return;
         var creature = Owner.Creature;
-        int adjusted = DelayedBlock.Calculate(combat, creature, amount, this, play);
-        return DelayedBlock.Enqueue(context, creature, adjusted, this);
+        int adjusted = DelayedBlock.Calculate(combat, creature, amount, ValueProp.Move, this, play, out var modifiers);
+        // Playtest 26: tell the block modifiers they were used, as gaining block does. Pael's Legion doubles the
+        // Delayed block and then goes on cooldown, instead of doubling it again on every card.
+        await Hook.AfterModifyingBlockAmount(combat, adjusted, this, play, modifiers);
+        await DelayedBlock.Enqueue(context, creature, adjusted, this);
     }
 
     protected DrawPileRelic? TimeRelic => Owner.Relics.OfType<DrawPileRelic>().FirstOrDefault();
 
-    protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true, bool ownerOnly = false)
+    protected async Task FlushDelayed(PlayerChoiceContext context, bool consume = true, bool ownerOnly = false,
+        bool includeBlock = true)
     {
         if (CombatState is not { } combat) return;
         var creatures = combat.GetOpponentsOf(Owner.Creature).Concat(combat.GetTeammatesOf(Owner.Creature))
@@ -133,6 +138,7 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
                 await borrowed.Resolve(consume);
         }
         if (consume) DelayedDamagePower.ClearArea(combat, ownerOnly ? Owner : null);
+        if (!includeBlock) return;
         foreach (var creature in creatures.Where(creature => creature.IsAlive))
             if ((!ownerOnly || creature == Owner.Creature) && creature.GetPower<BlockNextTurnPower>() is { } power)
                 await DelayedBlock.Resolve(context, power, consume);

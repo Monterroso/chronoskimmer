@@ -1,0 +1,38 @@
+# Artwork
+
+Added new art for Toll of Time.
+
+Current Lessons of the Past artwork is replaced with new temporary artwork. Its icon effect should now be used for Omniscience (see below).
+
+Slow Down! should use the Slow status effect icon over the temporary card background image provided earlier (should be somewhere in the repo).
+
+# Delayed Block
+
+Delayed block gets doubled by Pael's Legion but doesn't consume the relic. The relic is supposed to double block gained from a card and become inactive for 2 turns. Make sure the relic is consumed by Delayed block cards.
+
+# Cards
+
+Omniscience briefly applies a custom buff to the player as it resolves. Use the status effect icon of Lessons of the Past for this buff.
+The status effect is applied after a card is selected; apply it before the selection screen appears instead.
+
+Lessons of the past no longer needs a custom effect icon as it only grants strength.
+The current interpretation of strength gained whenever the card enters the discard pile by any means is correct.
+
+Temporal Byrd is currently unattainable through normal means. Typically, it can be received when the player receives the Byrdine relic. This changes the Byrd Swoop card into God Byrd. It's likely that the current implementation interferes with this. As a result, the card is not transformed. Log is attached.
+
+Protect was changed to a multiplayer-only card.
+Quantum Entanglement was removed.
+Deja vu is a new common card replacing Protect. Use the same status effect for it as the basegame Rebound card.
+
+Instant Gratification triggers Delayed block already applied to the player; Delayed block gained after its in play works as expected. Remove the immediate application of Delayed block.
+
+Echoing Strike's initial Delayed damage application should count as an attack. Its wording was updated.
+
+Reverberations effect icon should show the full fraction of the effect. For examble, currently it shows 1 for 1/3; make it show 1/3 instead. It should always show a fraction, even if it would be a whole number, such as 3/3 or 6/3.
+
+# Items
+
+Flex potion's sprite isn't inverted. Its status effect icon doesn't render. A log is attached.
+
+Adjust Mercury Knuckles wording to say, "The first time you would apply Delayed damage from a card in combat, double the amount applied."
+Currently the relic doesn't work with powers or other effects; leave this functionality as is. 

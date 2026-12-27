@@ -94,13 +94,14 @@ public sealed class SlowDown() : ChronoskimmerCard(2, CardType.Skill, CardRarity
 public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4), (1, 2)];
+    // Playtest 26 card list (#88): return 2 (3) cards.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4), (2, 3)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Scry(context, Value(1));
-        foreach (var card in await Select(context, PileType.Discard, Scale(1, 2), Scale(1, 2)))
+        foreach (var card in await Select(context, PileType.Discard, Value(2), Value(2)))
         {
             if (!card.Keywords.Contains(CardKeyword.Retain)) CardCmd.ApplyKeyword(card, CardKeyword.Retain);
             await CardPileCmd.Add(card, PileType.Hand);

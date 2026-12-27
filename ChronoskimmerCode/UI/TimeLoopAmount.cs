@@ -10,7 +10,13 @@ internal static class TimeLoopAmount
 {
     private static void Postfix(NPower __instance)
     {
-        if (__instance.Model is TimeLoopPower loop)
-            __instance.GetNode<MegaLabel>("%AmountLabel").SetTextAutoSize($"{loop.DisplayAmount}%");
+        string? text = __instance.Model switch
+        {
+            TimeLoopPower loop => $"{loop.DisplayAmount}%",
+            // Playtest 26: Reverberations counts thirds, so its icon always shows the fraction (1/3, 3/3, 6/3).
+            AllInTheirHeadsPower reverberations => $"{reverberations.Amount}/3",
+            _ => null
+        };
+        if (text is not null) __instance.GetNode<MegaLabel>("%AmountLabel").SetTextAutoSize(text);
     }
 }

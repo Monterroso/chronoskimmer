@@ -52,6 +52,8 @@ internal static class CardSaveMigration
             // Playtest 20 named this card Fear. Playtest 21 restored Confidence.
             "CHRONOSKIMMER-FEAR" => ModelDb.Card<Confidence>().Id,
             "CHRONOSKIMMER-STUNNING_BLOW" => ModelDb.Card<DazzlingBlow>().Id,
+            // Playtest 26 removed Quantum Entanglement. Saved copies load as Protect, the other multiplayer card.
+            "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT" => ModelDb.Card<Protect>().Id,
             _ => save.Id
         };
     }

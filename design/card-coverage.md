@@ -19,7 +19,8 @@ The following models are registered for this playtest build.
 | Vivid Visions | Source |
 | Branching Paths | Source |
 | Carve Future | Source |
-| Protect | Source |
+| Déjà vu | Source |
+| Protect | Source (multiplayer only) |
 | Realization | Source |
 | Promised Death | Source |
 | Not Now | Source |
@@ -34,7 +35,7 @@ The following models are registered for this playtest build.
 | Clarity | Source |
 | Time Dilation | Source |
 | Adaptive Riposte | Source |
-| Stolen Future | Source |
+| Pull from Tomorrow (formerly Stolen Future) | Source |
 | Toll of Time | Source |
 | Glimpse Chaos | Source |
 | Premonition | Source |

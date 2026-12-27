@@ -46,7 +46,9 @@ public sealed class InstantGratification() : ChronoskimmerCard(2, CardType.Power
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<InstantGratificationPower>(context, Owner.Creature, 1);
-        await FlushDelayed(context, ownerOnly: true);
+        // Playtest 26: Delayed block already queued is no longer granted when this is played; it waits for the next
+        // turn like Delayed block gained afterwards. Queued Delayed damage still resolves now.
+        await FlushDelayed(context, ownerOnly: true, includeBlock: false);
     }
 }
 
@@ -150,13 +152,17 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        foreach (var card in await Select(context, PileType.Draw))
+        // Playtest 26: the buff appears before the selection screen opens, not after the card is chosen.
+        var replay = await CardReplayPower.Begin(context, this);
+        var chosen = await Select(context, PileType.Draw);
+        foreach (var card in chosen)
         {
             // Playtest 25: Powers are not exhausted, so they come into play (twice) as usual.
             // Other cards use the game's one-shot exhaust flag instead of gaining the Exhaust keyword.
             if (card.Type != CardType.Power) card.ExhaustOnNextPlay = true;
-            await CardReplayPower.PlayTwice(context, this, card);
+            await CardReplayPower.PlayTwice(context, replay, card);
         }
+        if (chosen.Count == 0 && replay is not null) await replay.Cancel();
     }
 }
 
@@ -175,7 +181,8 @@ public sealed class MasterReality() : ChronoskimmerCard(1, CardType.Power, CardR
 public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(0, 1), (1, 1)];
+    // Playtest 26 card list (#88): draws 0 cards until Retained.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(0, 1), (0, 0)];
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
         if (retainedCards.Contains(this))
@@ -191,7 +198,8 @@ public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill
     {
         int energy = DynamicVars["Value1"].IntValue;
         if (energy > 0) await PlayerCmd.GainEnergy(energy, Owner);
-        await Draw(context, DynamicVars["Value2"].IntValue);
+        int cards = DynamicVars["Value2"].IntValue;
+        if (cards > 0) await Draw(context, cards);
     }
 }
 

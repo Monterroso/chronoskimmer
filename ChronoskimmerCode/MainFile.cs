@@ -25,6 +25,7 @@ public static class MainFile
         Harmony harmony = new(ModId);
 
         harmony.PatchAll(assembly);
+        Cards.CardReplacements.KeepTypedCreateCard.Apply(harmony);
         ModConfigRegistry.Register(ModId, new ChronoskimmerConfig());
         if (ChronoskimmerConfig.TraceDeferredDamage)
             Powers.ChronoskimmerBorrowedTimePower.Trace("damage tracing enabled");
