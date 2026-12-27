@@ -62,9 +62,13 @@ internal static class CardReplacements
         => Replacements.TryGetValue(card.GetType(), out var replacement) ? replacement() : card;
 
     // Playtest 26: the generic CreateCard<T>() casts its result to T, so it must get the card it asked for. Byrdine
-    // calls CreateCard<GodByrd>() and crashed with an InvalidCastException when Temporal Byrd came back. Cards made
-    // that way are left alone here and swapped where they are transformed into (see ReplaceTransformTarget).
-    [ThreadStatic] private static int _typedCreateDepth;
+    // calls CreateCard<GodByrd>() and crashed with an InvalidCastException when Temporal Byrd came back. While
+    // Byrdine's own code runs, God Byrd is left alone here and swapped where it is transformed into (see
+    // ReplaceTransformTarget) or, failing that, once Byrdine is obtained (see ReplaceByrdineCard).
+    // Playtest 26-1: this used to be done by patching CreateCard<GodByrd>. Reference-type instantiations of a generic
+    // method share one compiled body, and Harmony compiles its replacement with T = GodByrd, so every CreateCard<T>()
+    // in the game returned a God Byrd (a new run started with one in the deck). Only Byrdine's methods are patched now.
+    [ThreadStatic] private static int _keepOriginalDepth;
 
     // Every card the game gives a player, whether from a reward, a shop, an event, Discovery or other random
     // generation, is created from its canonical model by one of these two methods.
@@ -73,7 +77,7 @@ internal static class CardReplacements
     {
         private static void Prefix(ref CardModel canonicalCard, Player owner)
         {
-            if (_typedCreateDepth == 0 && IsChronoskimmer(owner)) canonicalCard = Replace(canonicalCard);
+            if (_keepOriginalDepth == 0 && IsChronoskimmer(owner)) canonicalCard = Replace(canonicalCard);
         }
     }
 
@@ -82,11 +86,12 @@ internal static class CardReplacements
     {
         private static void Prefix(ref CardModel canonicalCard, Player owner)
         {
-            if (_typedCreateDepth == 0 && IsChronoskimmer(owner)) canonicalCard = Replace(canonicalCard);
+            if (_keepOriginalDepth == 0 && IsChronoskimmer(owner)) canonicalCard = Replace(canonicalCard);
         }
     }
 
-    // Reference-type instantiations of a generic method share one body, so this covers CreateCard<T> for every card.
+    // Byrdine's async methods run their steps in compiler-generated MoveNext methods, so each step is wrapped.
+    // Inside them only God Byrd is kept (the only card with a replacement), so other cards are unaffected.
     // It is applied by hand from MainFile, after PatchAll, so a failure here only logs a warning.
     internal static class KeepTypedCreateCard
     {
@@ -94,25 +99,25 @@ internal static class CardReplacements
         {
             var prefix = new HarmonyMethod(AccessTools.Method(typeof(KeepTypedCreateCard), nameof(Prefix)));
             var finalizer = new HarmonyMethod(AccessTools.Method(typeof(KeepTypedCreateCard), nameof(Finalizer)));
-            foreach (var type in new[] { typeof(RunState), typeof(CombatState) })
+            foreach (var name in new[] { nameof(Byrdine.AfterObtained), nameof(Byrdine.BeforeCombatStart), nameof(Byrdine.SummonPet) })
             {
                 try
                 {
-                    var generic = AccessTools.GetDeclaredMethods(type).First(method =>
-                        method.Name == nameof(RunState.CreateCard) && method.IsGenericMethodDefinition);
-                    harmony.Patch(generic.MakeGenericMethod(typeof(GodByrd)), prefix: prefix, finalizer: finalizer);
+                    var step = AccessTools.AsyncMoveNext(AccessTools.Method(typeof(Byrdine), name))
+                        ?? throw new MissingMethodException(nameof(Byrdine), name);
+                    harmony.Patch(step, prefix: prefix, finalizer: finalizer);
                 }
                 catch (Exception error)
                 {
-                    MainFile.Logger.Warn($"Could not patch {type.Name}.CreateCard<T>: {error.Message}");
+                    MainFile.Logger.Warn($"Could not patch Byrdine.{name}: {error.Message}");
                 }
             }
         }
 
-        private static void Prefix() => _typedCreateDepth++;
+        private static void Prefix() => _keepOriginalDepth++;
         private static Exception? Finalizer(Exception? __exception)
         {
-            _typedCreateDepth--;
+            _keepOriginalDepth--;
             return __exception;
         }
     }

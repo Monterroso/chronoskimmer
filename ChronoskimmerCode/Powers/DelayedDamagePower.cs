@@ -581,6 +581,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     {
         var first = entries.Values.First();
         Task Impact() => Task.WhenAll(waits.Select(wait => wait()));
+        UI.TemporalByrdFx.Play(first);
         var areaTargets = new AreaTargets(entries);
         int count = entries.Values.Max(entry => entry.Hits);
         var results = new List<List<DamageResult>>();
@@ -660,6 +661,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     private static async Task DealAreaImmediately(PlayerChoiceContext context, ICombatState combat,
         Dictionary<Creature, DelayedAttack> entries, Func<Task>[]? firstWaits = null)
     {
+        if (entries.Count > 0) UI.TemporalByrdFx.Play(entries.Values.First());
         var strikes = new Queue<Dictionary<Creature, DelayedAttack>>();
         strikes.Enqueue(entries);
         while (strikes.TryDequeue(out var wave) && !CombatManager.Instance.IsOverOrEnding)
