@@ -38,15 +38,18 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
 public sealed class EndOfTimePower : ChronoskimmerBuff
 {
     public override PowerStackType StackType => PowerStackType.Single;
-    private bool _spent;
+    // Playtest 26 card list (#88): the next three attacks deal triple damage.
+    internal const int TripledAttacks = 3;
+    private int _attacksPlayed;
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
-        => !_spent && props.HasFlag(ValueProp.Move) && dealer == Owner && cardSource?.Type == CardType.Attack ? 3m : 1m;
+        => _attacksPlayed < TripledAttacks && props.HasFlag(ValueProp.Move) && dealer == Owner
+            && cardSource?.Type == CardType.Attack ? 3m : 1m;
 
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Card.Owner.Creature == Owner && play.Card.Type == CardType.Attack) _spent = true;
+        if (play.Card.Owner.Creature == Owner && play.Card.Type == CardType.Attack) _attacksPlayed++;
         return Task.CompletedTask;
     }
 

@@ -13,7 +13,7 @@ Recurring Disaster,Common,Attack,1,Deal 9 (12) damage to all enemies. Shuffle th
 Vivid Visions,Common,Skill,0,Scry 3 (5). You may put a card from the discard pile on top of your deck.,Exhaust,
 Branching Paths,Common,Skill,1,"Discover an uncommon card between an attack, skill and power (It costs 1 less until played).",Exhaust,"If Curiosity is in play, additional options should cycle through the same card types in the same order."
 Carve Future,Common,Attack,1,Deal 7 (10) damage. The next card you play costs 1 less energy.,,
-Deja Vu,Common,Skill,1,Gain 8 (11) block. The next card you play this turn is placed on top of your draw pile.,,"Playtest 26: replaces Protect as a common card and uses the base game Rebound status effect. The playtest 26 notes give no numbers or text, so this effect is an interim implementation."
+Déjà vu,Common,Skill,1,Gain 7 (10) block. Put the next card you play on top of your Draw Pile.,,
 Realization,Common,Skill,1,Draw 3 (4) cards.,Buried,
 Chapter's End,Common,Attack,1,Deal 15 (19) damage.,Buried,
 Not Now,Common,Skill,1,"Gain 2 (4) Delayed block. Next turn, gain 1 (2) energy and draw 1 card.",,
@@ -28,7 +28,7 @@ Follow-up,Uncommon,Attack,2,"Deal 21 (26) Delayed damage. If the last card you'v
 Clarity,Uncommon,Skill,1 (0),Choose a card in your draw pile. It costs 0 until played.,,
 Time Dilation,Uncommon,Skill,0,"If this is the first card played this turn, apply 2 vulnerable. Otherwise, apply 2 weak.",Exhaust (-Exhaust),Should glow when no cards have been played that turn yet.
 Adaptive Riposte,Uncommon,Attack,2,"Deal 6 (9) damage. If the enemy is attacking, gain 10 (13) block. Otherwise, apply 2 (3) Vulnerable.",,
-Stolen Future,Uncommon,Skill,1,"Draw 4 (5) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",,
+Pull from Tomorrow,Uncommon,Skill,1,"Draw 4 (5) cards and gain 1 energy. Next turn, draw 1 less card and lose 1 energy.",,
 Toll of Time,Uncommon,Attack,1,Deal 5 (6) damage for each turn you've taken. \(Deals <damage> damage\),,
 Glimpse Chaos,Uncommon,Skill,1,Discover a card of the same type as the top of your deck. It's free until played. ,Exhaust (-Exhaust),"If the deck is empty, should have a purple glow to indicate it's active, and when played should discover from ANY card pool, including other colors, tokens, curses, status effects, and quests. Multiplayer cards should appear in multiplayer runs only. "
 Premonition,Uncommon,Skill,1,Discover a card with Retain or next turn effects from any color. It's free until played.,Exhaust (-Exhaust),
@@ -38,7 +38,7 @@ Curiosity,Uncommon,Power,0,"When you discover, you have 1 (2) more option(s) to 
 Perfection Takes...,Uncommon,Attack,2,Deal 10 (15) damage. Put ...Patience on the bottom of your deck.,,
 Carpe Diem ,Uncommon,Power,0,"Draw 2 (3) cards. At the end of your turn, exhaust the top card of your deck.",,
 Feedback,Uncommon,Skill,X (X+1),"Draw 2X cards and gain 1/2X energy, rounded down.",Exhaust.,
-Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage. Now and at the start of every turn, deal Delayed damage equal to damage dealt.",,
+Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage and Delayed damage. At the start of every turn, deal that much Delayed damage to the target.",,
 Assurance,Uncommon,Skill,1,"Gain 7 (10) block. Next time Delayed block is triggered, it is reapplied.","Exhaust, (Retain)",
 Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4).",,
 Delay the Inevitable,Uncommon,Skill,1,Put any number of cards from your hand on top of your deck. Block 5 (6) for each.,,The interface prompt should clarify that the first card goes on the top of the deck.
@@ -62,12 +62,12 @@ Instant Gratification,Rare,Power,2,All of your Delayed damage is applied immedia
 Chaos Form,Rare,Power,3,"Gain 2 Strength and Dexterity. Each turn, gain 1 star, summon 1, channel a random orb, and add (Discover) a random card to your hand(- to your hand).",,
 Future Me's Problem,Rare,Power,3 (2),"Damage you take is Delayed. Instead of gaining block, subtract from Delayed damage you've taken.",,"While under the effect, the player should receive Delayed damage orbs that are fully red."
 One with Everything,Rare,Attack,1,"Deal 1 damage (and Delayed damage), gain 1 block (and Delayed block), gain 1 energy, gain 1 gold, heal 1 hp, scry 1, draw 1 card.",Exhaust,
-Remember,Rare,Skill,1,Scry 3 (4). Choose 1 (2) card(s) from your discard pile to add to your hand. Give it (them) Retain.,Exhaust,
+Remember,Rare,Skill,1,Scry 3 (4). Choose 2 (3) card(s) from your discard pile to return to your hand. Give it (them) Retain.,Exhaust,
 Time Loop,Rare,Power,2,"When triggered, Delayed block and damage are re-applied for 25% (50%) of their original value. \n\(max 99%\).",,Re-applied damage should always be effect damage and not attack damage.
 Rewrite Future,Rare,Skill,1 ,Choose a card in your draw pile. Discover a new card to transform it into. It's free until played.,Exhaust (-Exhaust),
 Omniscience,Rare,Skill,4 (3),Choose a card in your draw pile. Play it twice and exhaust it.,Exhaust.,
 Master Reality,Rare,Power,1 (0),"Whenever you create a card during combat, upgrade it.",,
-Delayed Gratification,Rare,Skill,0,"Gain 0 (1) energy and draw 1 card. When Retained, increase these values by 1.","Retain, Exhaust",
+Delayed Gratification,Rare,Skill,0,"Gain 0 (1) energy and draw 0 cards. When Retained, increase these values by 1.","Retain, Exhaust","""cards"" should be made plural or singular when aproppriate"
 Epiphany,Rare,Skill,2 (1),"Discover an attack, a skill, and a power. Reduce their costs by 1 until played.",Exhaust,
 This Ends...,Rare,Attack,X (X+1),Deal 9 (15) damage. Shuffle a ...NOW! with X (X+1) into your draw pile.,Exhaust,
 Time Investment,Rare,Power,2,"Whenever a card is Retained, lower its cost by 1 until played.",(Innate),
@@ -78,7 +78,7 @@ Wanderlust,Rare,Power,2,"At the start of your turn, Discover a card. (Reduce its
 Stuck on Replay,Rare,Skill,1,Trigger ALL Delayed damage and block without consuming them.,Exhaust (-Exhaust),
 Double Time,Rare,Skill,1,The next card is played twice. Lose 2 (1) energy next turn.,,
 On a Timer,Rare,Skill,2 (1),"Can't be discarded. Take 12 damage when drawn. While in your deck, draw an extra card at the start of your turn. ",Buried. Retain.,"Should have a custom status effect that blinks when the player has a number of cards in the deck equal to the number of cards drawn each turn, including cards drawn due to buffs. "
-Now or Never,Rare,Skill,1,Gain 3 energy. Your next attack deals triple damage. Die next turn.,Exhaust (Retain),Should deal 99999 damage to the player instead of ending the run.
+Now or Never,Rare,Skill,1,Gain 3 energy. Your next three attacks deal triple damage. Die next turn.,Exhaust (Retain),Should deal 99999 damage to the player instead of ending the run.
 Chronology,Rare,Attack,2,"Deal 5 damage and Delayed damage, gain 5 block (and Delayed block). If Fatal, increase both values by 1.",Exhaust.,
 Prophecy Fulfilled,Rare,Attack,6,Deal 50 (60) damage. Costs 1 less until played each for each time you've Scried this combat.,,
 Lessons of the Past,Rare,Skill,-,"Unplayable. When this card enters your discard pile, gain 2 Strength.",Buried (-Buried),
@@ -86,9 +86,9 @@ Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,,
 ...Patience,Token,Attack,0,Deal 15 (20) Delayed damage to ALL enemies. Gain 10 (15) Delayed block.,Buried. Exhaust.,
 ...NOW!,Token,Attack,1,Deal 7 (10) damage and Delayed damage X times.,,
-The Other You,"Multiplayer, Uncommon",Skill,2,"For the rest of the turn, target player's instant damage is duplicated as Delayed damage.",,
+Protect,"Multiplayer, Uncommon",Skill,2,Target player gains 13 (16) block.,Retain.,
 Group Meditation,"Multiplayer, Uncommon",Skill,0,All players Scry 4 (6).,,
 Improvise!,"Multiplayer, Uncommon",Skill,1,Target player Discovers a card of any color. It's free until played,Exhaust (-Exhaust),
-Protect,"Multiplayer, Common",Skill,2,Gain 13 (16) block.,Retain,Playtest 26: multiplayer only.
-Reverse Time,"Multiplayer, Rare",Skill,2,"Target Ally regains 5 (8) HP. If they are dead, resurrect them.",Exhaust,Can only target other players. Should be able to target dead players.
+Reverse Time,"Multiplayer, Rare",Skill,2,"Target player regains 6 (9) HP. If they are dead, resurrect them.",Exhaust,Can only target other players. Should be able to target dead players.
+The Other You,"Multiplayer, Rare",Skill,2,"For the rest of the turn, target player's instant damage is duplicated as Delayed damage.",(Retain),
 Temporal Byrd,Modification,,,Deal 30 (40) Delayed damage to ALL enemies.,,Replaces God Byrd

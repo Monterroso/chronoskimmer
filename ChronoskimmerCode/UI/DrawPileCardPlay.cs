@@ -137,7 +137,7 @@ internal static class DrawPileCardPlay
                 return false;
             }
 
-            bool targeted = card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly;
+            bool targeted = card.TargetType is TargetType.AnyEnemy or TargetType.AnyAlly or TargetType.AnyPlayer;
             if (!targeted) target = null;
             if (!edge.Relic.CanPlayEdge(card, edge.Bottom) || !card.CanPlayTargeting(target)
                 || (target is not null && !target.IsHittable))

@@ -181,7 +181,8 @@ public sealed class MasterReality() : ChronoskimmerCard(1, CardType.Power, CardR
 public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(0, 1), (1, 1)];
+    // Playtest 26 card list (#88): draws 0 cards until Retained.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(0, 1), (0, 0)];
     public override Task AfterFlush(PlayerChoiceContext context, Player player, IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
     {
         if (retainedCards.Contains(this))
@@ -197,7 +198,8 @@ public sealed class DelayedGratification() : ChronoskimmerCard(0, CardType.Skill
     {
         int energy = DynamicVars["Value1"].IntValue;
         if (energy > 0) await PlayerCmd.GainEnergy(energy, Owner);
-        await Draw(context, DynamicVars["Value2"].IntValue);
+        int cards = DynamicVars["Value2"].IntValue;
+        if (cards > 0) await Draw(context, cards);
     }
 }
 

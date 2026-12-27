@@ -63,10 +63,17 @@ public sealed class FollowUp() : ChronoskimmerCard(2, CardType.Attack, CardRarit
     protected override (int Basic, int Upgraded)[] DisplayValues => [(21, 26)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
+    // Playtest 26 clarifications (#88): glow like Courage when the owner's last finished card play in this combat
+    // was an Attack, including one played on an earlier turn. The game's combat history lasts the whole combat.
+    private bool FollowsAttack => CombatState is not null && CombatManager.Instance.History.CardPlaysFinished
+        .LastOrDefault(entry => entry.Actor == Owner.Creature)?.CardPlay.Card.Type == CardType.Attack;
+
+    protected override bool ShouldGlowGoldInternal => FollowsAttack;
+
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        bool followsAttack = TimeRelic?.LastCard?.Type == CardType.Attack;
+        bool followsAttack = FollowsAttack;
         await Delay(context, play, play.Target!, Scale(21, 26));
         if (followsAttack) await DelayedDamagePower.Resolve(context, play.Target!, consume: true);
     }
@@ -123,6 +130,7 @@ public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Attack, Ca
     }
 }
 
+// Playtest 26 card list (#88): shown as "Pull from Tomorrow". The ID is kept so saves and decks still load.
 [CustomID("CHRONOSKIMMER-STOLEN_FUTURE")]
 public sealed class StolenFuture() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {

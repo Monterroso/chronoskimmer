@@ -7,9 +7,10 @@ using MegaCrit.Sts2.Core.Models.Powers;
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 // Playtest 26: Slow Down! shows the game's Slow icon over the temporary card background, like Assurance, Manifesting
-// and On a Timer. The background image itself is not in the repository, so it is rebuilt in memory from the mod's
-// existing icon portraits, which all share it: for each pixel, the portrait closest to the smooth background
-// gradient is the one whose icon doesn't cover that pixel. No image file is added.
+// and On a Timer. Playtest 26 clarifications (#88): the background is the attached temp-art-background image, kept
+// unchanged as images/card_portraits/temp_art_background.webp and scaled to the portrait size here. If it can't be
+// loaded, the background is rebuilt in memory from the mod's existing icon portraits, which all share it: for each
+// pixel, the portrait closest to the smooth background gradient is the one whose icon doesn't cover that pixel.
 internal static class IconCardPortraits
 {
     private const int BigWidth = 720, BigHeight = 547, SmallWidth = 420, SmallHeight = 319;
@@ -66,7 +67,20 @@ internal static class IconCardPortraits
         return background;
     }
 
-    private static Image? Background()
+    private static Image? Background() => SuppliedBackground() ?? RebuiltBackground();
+
+    private static Image? SuppliedBackground()
+    {
+        string path = $"{MainFile.ResPath}/images/card_portraits/temp_art_background.webp";
+        if (!ResourceLoader.Exists(path) || ResourceLoader.Load<Texture2D>(path) is not { } texture
+            || InvertedTextures.ReadPixels(texture) is not { } image) return null;
+        if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
+        if (image.GetWidth() != BigWidth || image.GetHeight() != BigHeight)
+            image.Resize(BigWidth, BigHeight, Image.Interpolation.Lanczos);
+        return image;
+    }
+
+    private static Image? RebuiltBackground()
     {
         var layers = new List<byte[]>();
         foreach (string name in BackgroundSources)
