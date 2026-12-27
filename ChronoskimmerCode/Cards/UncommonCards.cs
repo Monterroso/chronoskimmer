@@ -283,7 +283,9 @@ public sealed class EchoingStrike() : ChronoskimmerCard(2, CardType.Attack, Card
         if (!target.IsAlive || dealt <= 0) return;
         var power = await PowerCmd.Apply<EchoingDamagePower>(context, target, dealt, Owner.Creature, this);
         power?.Record(this, dealt);
-        await DelayedDamagePower.Enqueue(context, target, this, dealt, 1, alreadyModified: true, nonAttack: true);
+        // Playtest 26: the first Delayed damage is an attack (the amount stays the damage dealt). The repeats at the
+        // start of each turn are still ability damage.
+        await DelayedDamagePower.Enqueue(context, target, this, dealt, 1, alreadyModified: true, nonAttack: false);
     }
 }
 

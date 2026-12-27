@@ -19,7 +19,8 @@ The following models are registered for this playtest build.
 | Vivid Visions | Source |
 | Branching Paths | Source |
 | Carve Future | Source |
-| Protect | Source |
+| Deja Vu | Source |
+| Protect | Source (multiplayer only) |
 | Realization | Source |
 | Promised Death | Source |
 | Not Now | Source |

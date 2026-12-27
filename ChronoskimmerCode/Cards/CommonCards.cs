@@ -172,8 +172,25 @@ public sealed class CarveFuture() : ChronoskimmerCard(1, CardType.Attack, CardRa
     }
 }
 
+// Playtest 26: Deja Vu replaces Protect as a common card. It uses the vanilla Rebound buff: the next card played
+// this turn goes on top of the Draw Pile.
+[CustomID("CHRONOSKIMMER-DEJA_VU")]
+public sealed class DejaVu() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+{
+    protected override int BlockDisplayValue => 1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => base.ExtraHoverTips.Concat([HoverTipFactory.FromPower<ReboundPower>()]);
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Block(play, Value(1));
+        await Apply<ReboundPower>(context, Owner.Creature, 1);
+    }
+}
+
+// Playtest 26: Protect is now a multiplayer-only card.
 [CustomID("CHRONOSKIMMER-PROTECT")]
-public sealed class Protect() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
+public sealed class Protect() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Common, TargetType.Self, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 16)];

@@ -13,7 +13,7 @@ Recurring Disaster,Common,Attack,1,Deal 9 (12) damage to all enemies. Shuffle th
 Vivid Visions,Common,Skill,0,Scry 3 (5). You may put a card from the discard pile on top of your deck.,Exhaust,
 Branching Paths,Common,Skill,1,"Discover an uncommon card between an attack, skill and power (It costs 1 less until played).",Exhaust,"If Curiosity is in play, additional options should cycle through the same card types in the same order."
 Carve Future,Common,Attack,1,Deal 7 (10) damage. The next card you play costs 1 less energy.,,
-Protect,Common,Skill,2,Gain 13 (16) block.,Retain,
+Deja Vu,Common,Skill,1,Gain 8 (11) block. The next card you play this turn is placed on top of your draw pile.,,"Playtest 26: replaces Protect as a common card and uses the base game Rebound status effect. The playtest 26 notes give no numbers or text, so this effect is an interim implementation."
 Realization,Common,Skill,1,Draw 3 (4) cards.,Buried,
 Chapter's End,Common,Attack,1,Deal 15 (19) damage.,Buried,
 Not Now,Common,Skill,1,"Gain 2 (4) Delayed block. Next turn, gain 1 (2) energy and draw 1 card.",,
@@ -89,6 +89,6 @@ Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemie
 The Other You,"Multiplayer, Uncommon",Skill,2,"For the rest of the turn, target player's instant damage is duplicated as Delayed damage.",,
 Group Meditation,"Multiplayer, Uncommon",Skill,0,All players Scry 4 (6).,,
 Improvise!,"Multiplayer, Uncommon",Skill,1,Target player Discovers a card of any color. It's free until played,Exhaust (-Exhaust),
+Protect,"Multiplayer, Common",Skill,2,Gain 13 (16) block.,Retain,Playtest 26: multiplayer only.
 Reverse Time,"Multiplayer, Rare",Skill,2,"Target Ally regains 5 (8) HP. If they are dead, resurrect them.",Exhaust,Can only target other players. Should be able to target dead players.
-Quantum Entanglement,"Multiplayer, Rare",Power,3,"For the rest of combat, player HP is combined.",Ethereal. Buried. (-Buried),"This means that the players have a shared HP bar. Any time a player would lose HP,  the damage is dealt to the shared HP pool. At the end of combat, divide the total damage taken equally among all players. If doing so would put a player below 1 hp, instead divide the remainder of the damage they would take among the rest of the group. If all players are at 1 hp and there's still damage to be dealt, the remaining damage should be discarded. If this card is played while one or more players are dead, those players remain dead, meaning the card only affects living players when it's played. The buff effect should be applied to all players."
 Temporal Byrd,Modification,,,Deal 30 (40) Delayed damage to ALL enemies.,,Replaces God Byrd

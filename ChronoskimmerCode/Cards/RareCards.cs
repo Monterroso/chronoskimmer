@@ -46,7 +46,9 @@ public sealed class InstantGratification() : ChronoskimmerCard(2, CardType.Power
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Apply<InstantGratificationPower>(context, Owner.Creature, 1);
-        await FlushDelayed(context, ownerOnly: true);
+        // Playtest 26: Delayed block already queued is no longer granted when this is played; it waits for the next
+        // turn like Delayed block gained afterwards. Queued Delayed damage still resolves now.
+        await FlushDelayed(context, ownerOnly: true, includeBlock: false);
     }
 }
 
@@ -150,13 +152,17 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        foreach (var card in await Select(context, PileType.Draw))
+        // Playtest 26: the buff appears before the selection screen opens, not after the card is chosen.
+        var replay = await CardReplayPower.Begin(context, this);
+        var chosen = await Select(context, PileType.Draw);
+        foreach (var card in chosen)
         {
             // Playtest 25: Powers are not exhausted, so they come into play (twice) as usual.
             // Other cards use the game's one-shot exhaust flag instead of gaining the Exhaust keyword.
             if (card.Type != CardType.Power) card.ExhaustOnNextPlay = true;
-            await CardReplayPower.PlayTwice(context, this, card);
+            await CardReplayPower.PlayTwice(context, replay, card);
         }
+        if (chosen.Count == 0 && replay is not null) await replay.Cancel();
     }
 }
 

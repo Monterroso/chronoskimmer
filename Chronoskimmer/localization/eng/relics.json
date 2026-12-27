@@ -6,7 +6,7 @@
   "CHRONOSKIMMER-AEONDUST.description": "You can always see the top and bottom cards of your deck. Twice per combat, you may play one of them. Scrying affects both cards in addition to the [gold]Scry[/gold] value.",
   "CHRONOSKIMMER-AEONDUST.flavor": "",
   "CHRONOSKIMMER-MERCURY_KNUCKLES.title": "Mercury Knuckles",
-  "CHRONOSKIMMER-MERCURY_KNUCKLES.description": "The first time you would apply [gold]Delayed[/gold] damage in combat, double the amount applied.",
+  "CHRONOSKIMMER-MERCURY_KNUCKLES.description": "The first time you would apply [gold]Delayed damage[/gold] from a card in combat, double the amount applied.",
   "CHRONOSKIMMER-MERCURY_KNUCKLES.flavor": "",
   "CHRONOSKIMMER-CLOCKWORK_GEARS.title": "Clockwork Gears",
   "CHRONOSKIMMER-CLOCKWORK_GEARS.description": "The first time you draw an unplayable card each combat, draw 2 cards.",

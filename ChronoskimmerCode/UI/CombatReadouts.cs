@@ -77,13 +77,6 @@ internal static class CombatReadouts
             var areaItems = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             area.AddChild(areaItems);
             layer.AddChild(area);
-            var sharedHp = new ProgressBar { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
-                ShowPercentage = false, Size = new Vector2(255, 24) };
-            var sharedHpText = LabelOf("", Colors.White);
-            sharedHpText.HorizontalAlignment = HorizontalAlignment.Center;
-            sharedHp.AddChild(sharedHpText);
-            sharedHpText.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            layer.AddChild(sharedHp);
             area.MouseEntered += () =>
             {
                 var tips = DelayedDamagePower.AreaEntries(combat).Select(EntryTip).ToArray();
@@ -112,15 +105,6 @@ internal static class CombatReadouts
                     return;
                 }
                 layer.Show();
-                var health = QuantumEntanglementPower.Status(combat);
-                sharedHp.Visible = health.HasValue;
-                if (health is { } pool)
-                {
-                    sharedHp.Position = new Vector2((layer.GetViewportRect().Size.X - sharedHp.Size.X) / 2, 80);
-                    sharedHp.MaxValue = pool.Maximum;
-                    sharedHp.Value = pool.Current;
-                    sharedHpText.Text = $"{pool.Current} / {pool.Maximum}";
-                }
                 var targets = combat.HittableEnemies.Concat(combat.Players.Select(p => p.Creature)).Distinct().ToArray();
                 foreach (var dead in displays.Keys.Where(c => !c.IsAlive || !targets.Contains(c)).ToArray())
                 {

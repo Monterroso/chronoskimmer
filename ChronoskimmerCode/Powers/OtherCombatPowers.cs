@@ -40,10 +40,16 @@ public sealed class CardReplayPower : ChronoskimmerBuff
 {
     private readonly List<CardModel> _targets = [];
 
-    internal static async Task PlayTwice(PlayerChoiceContext context, CardModel source, CardModel card)
+    // Playtest 26: the buff is applied before Omniscience's selection screen opens. Its icon is the former
+    // Lessons of the Past buff icon (card_replay_power.png).
+    internal static Task<CardReplayPower?> Begin(PlayerChoiceContext context, CardModel source)
     {
         var owner = source.Owner.Creature;
-        var power = await PowerCmd.Apply<CardReplayPower>(context, owner, 1, owner, source, silent: true);
+        return PowerCmd.Apply<CardReplayPower>(context, owner, 1, owner, source, silent: true);
+    }
+
+    internal static async Task PlayTwice(PlayerChoiceContext context, CardReplayPower? power, CardModel card)
+    {
         if (power is null)
         {
             await CardCmd.AutoPlay(context, card, null);
@@ -57,6 +63,9 @@ public sealed class CardReplayPower : ChronoskimmerBuff
             if (power._targets.Remove(card)) await power.Consume();
         }
     }
+
+    // Nothing was chosen, so the buff applied by Begin goes away again.
+    internal Task Cancel() => _targets.Count == 0 ? Consume() : Task.CompletedTask;
 
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount)
         => _targets.Contains(card) ? playCount + 1 : playCount;

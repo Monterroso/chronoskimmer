@@ -61,42 +61,19 @@ public sealed class OnATimerPower : ChronoskimmerBuff
     }
 }
 
-[CustomID("CHRONOSKIMMER-LESSONS_OF_THE_PAST_POWER")]
-public sealed class LessonsOfThePastPower : ChronoskimmerBuff
-{
-    private int _granted;
-
-    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
-        => Reconcile(Owner, Amount, new ThrowingPlayerChoiceContext());
-
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
-        Creature? applier, CardModel? cardSource)
-        => power == this ? Reconcile(Owner, Amount, context) : Task.CompletedTask;
-
-    public override Task AfterRemoved(Creature oldOwner)
-        => Reconcile(oldOwner, 0, new ThrowingPlayerChoiceContext());
-
-    private async Task Reconcile(Creature owner, int desired, PlayerChoiceContext context)
-    {
-        int change = desired - _granted;
-        if (change == 0 || owner.CombatState is null || !owner.IsAlive) return;
-        _granted = desired;
-        await PowerCmd.Apply<StrengthPower>(context, owner, change, owner, null, silent: true);
-    }
-}
-
 internal static class PilePassives
 {
     internal static Task RefreshTimer(Player player)
         => Refresh<OnATimerPower>(player, player.PlayerCombatState?.DrawPile.Cards.OfType<OnATimer>().Count() ?? 0);
 
     // Lessons of the Past grants its Strength each time it enters the discard pile. The bonus lasts for the combat.
+    // Playtest 26: it is plain Strength, without a separate Lessons of the Past buff icon.
     internal static Task GrantLessons(LessonsOfThePast card)
     {
         var creature = card.Owner.Creature;
         if (creature.CombatState is null || !creature.IsAlive || card.PassiveBonus <= 0) return Task.CompletedTask;
-        return PowerCmd.Apply<LessonsOfThePastPower>(new ThrowingPlayerChoiceContext(), creature, card.PassiveBonus,
-            creature, card, silent: true);
+        return PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), creature, card.PassiveBonus,
+            creature, card);
     }
 
     private static Task Refresh<T>(Player player, int amount) where T : PowerModel

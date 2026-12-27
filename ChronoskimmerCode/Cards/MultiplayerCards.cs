@@ -8,8 +8,9 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
-public abstract class ChronoskimmerMultiplayerCard(int cost, CardType type, CardRarity rarity, TargetType target)
-    : ChronoskimmerCard(cost, type, rarity, target)
+public abstract class ChronoskimmerMultiplayerCard(int cost, CardType type, CardRarity rarity, TargetType target,
+    bool gainsBlock = false)
+    : ChronoskimmerCard(cost, type, rarity, target, gainsBlock)
 {
     public sealed override CardMultiplayerConstraint MultiplayerConstraint => CardMultiplayerConstraint.MultiplayerOnly;
 }
@@ -38,22 +39,6 @@ public sealed class Improvise() : ChronoskimmerMultiplayerCard(1, CardType.Skill
         => play.Target?.Player is { } player
             ? DiscoverySelection.Run(context, player, _ => true, int.MaxValue, anyColor: true, source: this)
             : Task.CompletedTask;
-}
-
-[CustomID("CHRONOSKIMMER-QUANTUM_ENTANGLEMENT")]
-public sealed class QuantumEntanglement() : ChronoskimmerMultiplayerCard(3, CardType.Power, CardRarity.Rare, TargetType.AllAllies)
-{
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, ChronoskimmerKeywords.Buried];
-    protected override CardKeyword[] RemoveOnUpgrade => [ChronoskimmerKeywords.Buried];
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        if (CombatState is not { } combat) return;
-        QuantumEntanglementPower.Start(combat);
-        foreach (var player in combat.Players.Where(player => player.Creature.IsAlive))
-            if (player.Creature.GetPower<QuantumEntanglementPower>() is null)
-                await Apply<QuantumEntanglementPower>(context, player.Creature, 1);
-    }
 }
 
 [CustomID("CHRONOSKIMMER-REVERSE_TIME")]
