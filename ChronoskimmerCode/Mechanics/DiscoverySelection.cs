@@ -49,14 +49,52 @@ internal static class DiscoverySelection
 
     private static readonly Dictionary<string, bool> RetainOnUpgrade = new(StringComparer.Ordinal);
 
-    private static bool MentionsTurnStart(CardModel card)
+    // Playtest 28: the check reads the English text whatever the game's language, so every language offers the same
+    // cards. The English tables are loaded once; a card they don't hold (a modded card the game's tables don't
+    // contain) uses its text in the current language. Answers are cached by card for the session.
+    private static readonly Dictionary<string, bool> TurnStartCards = new(StringComparer.Ordinal);
+    private static Dictionary<string, LocTable>? _englishTables;
+    private static bool _englishLoaded;
+    private static readonly Dictionary<string, Dictionary<string, string>?> ModEnglish = new(StringComparer.Ordinal);
+
+    private static string? EnglishText(LocString text)
     {
         try
         {
-            string text = card.Description.GetRawText();
-            return TurnPhrases.Any(phrase => text.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+            if (LocManager.Instance.Language == "eng") return text.GetRawText();
+            if (!_englishLoaded)
+            {
+                _englishLoaded = true;
+                _englishTables = LocManager.Instance._engTables ?? LocManager.LoadTablesFromPath("eng", allowOverride: false).tables;
+            }
+            if (_englishTables?.GetValueOrDefault(text.LocTable) is { } table && table.HasEntry(text.LocEntryKey))
+                return table.GetRawText(text.LocEntryKey);
+            // The mod's own cards: its English file.
+            if (!ModEnglish.TryGetValue(text.LocTable, out var mod))
+            {
+                string path = $"{MainFile.ResPath}/localization/eng/{text.LocTable}.json";
+                ModEnglish[text.LocTable] = mod = Godot.FileAccess.FileExists(path) ? LocManager.LoadTable(path) : null;
+            }
+            if (mod?.GetValueOrDefault(text.LocEntryKey) is { } entry) return entry;
         }
-        catch { return false; }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not read the English text of {text.LocEntryKey}: {error.Message}");
+        }
+        return null;
+    }
+
+    private static bool MentionsTurnStart(CardModel card)
+    {
+        if (TurnStartCards.TryGetValue(card.Id.Entry, out bool cached)) return cached;
+        bool result;
+        try
+        {
+            string text = EnglishText(card.Description) ?? card.Description.GetRawText();
+            result = TurnPhrases.Any(phrase => text.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+        }
+        catch { result = false; }
+        return TurnStartCards[card.Id.Entry] = result;
     }
 
     // Playtest 27: with Master Reality in play, the options are shown upgraded, so cards that gain Retain
@@ -109,7 +147,10 @@ internal static class DiscoverySelection
         var options = Roll(player, GetPool(player, c => c.Id != original.Id),
             3 + ExtraOptions(player));
         if (options.Count == 0) return;
-        var chosen = await ChooseOne(context, options, player, canSkip: true);
+        // Playtest 28: the prompt names the card being transformed.
+        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-REWRITE_FUTURE.prompt");
+        prompt.Add("Card", original.Title);
+        var chosen = await ChooseOne(context, options, player, canSkip: true, prompt);
         if (chosen is null || original.Pile?.Type != PileType.Draw) return;
         MakeFreeUntilPlayed(chosen);
         await CardCmd.Transform(original, chosen);
@@ -179,14 +220,23 @@ internal static class DiscoverySelection
         await Choose(context, player, options, int.MaxValue);
     }
 
+    // Playtest 28: a prompt that replaces the choose-a-card screen's banner while that screen is open.
+    private static string? _bannerOverride;
+
     internal static async Task<CardModel?> ChooseOne(PlayerChoiceContext context, IReadOnlyList<CardModel> cards,
-        Player player, bool canSkip)
+        Player player, bool canSkip, LocString? customPrompt = null)
     {
         if (cards.Count == 0) return null;
         UpgradeOptions(cards, player);
-        if (cards.Count <= 3) return await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip);
+        if (cards.Count <= 3)
+        {
+            string? previous = _bannerOverride;
+            _bannerOverride = customPrompt?.GetFormattedText();
+            try { return await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip); }
+            finally { _bannerOverride = previous; }
+        }
 
-        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-DISCOVER.prompt");
+        var prompt = customPrompt ?? new LocString("static_hover_tips", "CHRONOSKIMMER-DISCOVER.prompt");
         var prefs = new CardSelectorPrefs(prompt, canSkip ? 0 : 1, 1) { RequireManualConfirmation = true };
         return (await CardSelectCmd.FromSimpleGrid(context, cards, player, prefs)).FirstOrDefault();
     }
@@ -206,6 +256,28 @@ internal static class DiscoverySelection
                 card.EnergyCost.SetUntilPlayed(Math.Max(0, card.EnergyCost.GetResolved() - discount), reduceOnly: true);
             if (exhaust && !card.Keywords.Contains(CardKeyword.Exhaust)) CardCmd.ApplyKeyword(card, CardKeyword.Exhaust);
             await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, creator: player);
+        }
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen), "_Ready")]
+    private static class ChooseScreenPrompt
+    {
+        internal static void Postfix(MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen __instance)
+        {
+            if (_bannerOverride is not { } text) return;
+            try { __instance._banner?.label?.SetTextAutoSize(text); }
+            catch (Exception error) { MainFile.Logger.Warn($"Could not set the selection prompt: {error.Message}"); }
+        }
+    }
+
+    // The screen may set its banner after _Ready, so the text is set again once the screen is shown.
+    [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen),
+        nameof(MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen.ShowScreen))]
+    private static class ChooseScreenPromptAfterShow
+    {
+        private static void Postfix(MegaCrit.Sts2.Core.Nodes.Screens.CardSelection.NChooseACardSelectionScreen? __result)
+        {
+            if (__result is not null) ChooseScreenPrompt.Postfix(__result);
         }
     }
 }

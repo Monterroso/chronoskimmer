@@ -74,8 +74,23 @@ public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await OrderedScry.Execute(context, Owner, Value(1), fromBottom: true);
-        await DrawFromBottom(context, 1);
+        var scry = await OrderedScry.Run(context, Owner, Value(1), fromBottom: true);
+        // Playtest 28: like Scry, the leftmost card of the selection is drawn: the highest of the kept bottom cards.
+        // With nothing kept it draws the bottom card, and an empty Draw Pile is reshuffled first, as a draw is.
+        var draw = PileType.Draw.GetPile(Owner);
+        if (draw.Cards.Count == 0)
+        {
+            await Draw(context, 1);
+            return;
+        }
+        var pick = scry.Kept.FirstOrDefault(card => card.Pile == draw) ?? draw.Cards[^1];
+        if (draw.Cards[0] != pick)
+        {
+            draw.RemoveInternal(pick, silent: true);
+            draw.AddInternal(pick, 0, silent: true);
+            draw.InvokeContentsChanged();
+        }
+        await Draw(context, 1);
     }
 }
 

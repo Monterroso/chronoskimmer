@@ -14,12 +14,12 @@ When a session starts from a playtest issue, do the following.
    git fetch origin playtest-input/issue-<N> && git worktree add --detach <scratch>/input FETCH_HEAD
    ```
    `manifest.json` lists the saved files and any that failed. Unzip ZIPs into their own empty folder and read every file. If the branch never appears or a download failed, say so in the PR.
-2. **Base branch:** the newest numbered playtest branch.
+2. **Base branch:** `main`. Playtest work is merged into `main`, so the numbered `review/chronoskimmer-playtest-*` branches are out of date and are not used as bases.
    ```bash
-   git ls-remote --heads origin | sed -n 's#.*refs/heads/\(review/chronoskimmer-playtest-[0-9][0-9-]*\)$#\1#p' | sort -V | tail -1
+   git fetch origin main && git checkout -b claude/issue-<N> origin/main
    ```
-   Create `claude/issue-<N>` from it. Push there, and open the draft PR against the base branch. This file and `.github/` exist only on `main`. You have already read this file.
-3. **Scope:** change only the mod files: `Chronoskimmer/`, `ChronoskimmerCode/`, `design/`, `README.md`, `Chronoskimmer.csproj`, `Chronoskimmer.json`, `Chronoskimmer.sln`, `Sts2PathDiscovery.props`, `export_presets.cfg` and `project.godot`.
+   Push to `claude/issue-<N>` and open the draft PR against `main`. If the issue builds on an earlier PR that is merged into another branch but not yet into `main`, include that PR's commits and say so in the PR. You have already read this file.
+3. **Scope:** change only the mod files: `Chronoskimmer/`, `ChronoskimmerCode/`, `design/`, `README.md`, `Chronoskimmer.csproj`, `Chronoskimmer.json`, `Chronoskimmer.sln`, `Sts2PathDiscovery.props`, `export_presets.cfg` and `project.godot`, plus this file when an issue asks for a change to it.
 4. **Build:** the environment already has `dotnet` and `godot` installed. Don't download them again. Run these from the repo root:
    ```bash
    dotnet build Chronoskimmer.sln -c Release -p:UseSts2ReferencePackage=true

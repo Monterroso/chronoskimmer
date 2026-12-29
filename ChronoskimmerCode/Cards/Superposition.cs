@@ -42,14 +42,7 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
         if (Type == type && ShownArt == art) return;
         _shownType = type;
         ShownArt = art;
-        try
-        {
-            if (NCard.FindOnTable(this, null) is { } node && GodotObject.IsInstanceValid(node)) node.Reload();
-        }
-        catch (Exception error)
-        {
-            MainFile.Logger.Warn($"Could not refresh Superposition's frame: {error.Message}");
-        }
+        Refresh();
     }
 
     internal void ShowUntargeted() => Show(CardType.Skill, SuperpositionArt.Split);
@@ -72,17 +65,49 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
         if (IsUpgraded && copy.IsUpgradable) CardCmd.Upgrade(copy, MegaCrit.Sts2.Core.Nodes.CommonUi.CardPreviewStyle.None);
         if (!copy.Keywords.Contains(CardKeyword.Exhaust)) CardCmd.ApplyKeyword(copy, CardKeyword.Exhaust);
         if (!copy.Keywords.Contains(CardKeyword.Ethereal)) CardCmd.ApplyKeyword(copy, CardKeyword.Ethereal);
-        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, creator: Owner));
+        // Playtest 28: no add-to-hand preview animation for the copy.
+        await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, creator: Owner);
     }
 
     // The card goes back to being a Skill, with both artworks, when it returns to the hand or Draw Pile.
     public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
     {
-        if (card == this && Pile?.Type is PileType.Hand or PileType.Draw) ShowUntargeted();
+        if (card == this && Pile?.Type is PileType.Hand or PileType.Draw)
+        {
+            _playPending = false;
+            ShowUntargeted();
+        }
         return Task.CompletedTask;
     }
 
     private static Superposition? Targeting;
+    // Playtest 28: set from the moment a play is submitted until the card is played, so the target unhover that
+    // follows the submission does not turn the card back into a Skill before hooks see it as an Attack.
+    private bool _playPending;
+
+    private void Refresh()
+    {
+        try
+        {
+            if (NCard.FindOnTable(this, null) is { } node && GodotObject.IsInstanceValid(node)) node.Reload();
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not refresh Superposition's frame: {error.Message}");
+        }
+    }
+
+    // Playtest 28: the card is played as the type of its target on every peer, whatever the local hover state.
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.OnPlayWrapper))]
+    private static class PlayWithTargetType
+    {
+        private static void Prefix(CardModel __instance, Creature? target)
+        {
+            if (__instance is not Superposition card) return;
+            card._playPending = false;
+            card.ShowFor(target);
+        }
+    }
 
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
     private static class AllowOwnerTarget
@@ -129,7 +154,8 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
     {
         private static void Postfix(NCardPlay __instance)
         {
-            if (__instance.Card is Superposition card && card.Pile?.Type != PileType.Play) card.ShowUntargeted();
+            if (__instance.Card is Superposition card && card.Pile?.Type != PileType.Play && !card._playPending)
+                card.ShowUntargeted();
         }
     }
 
@@ -138,14 +164,28 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
     {
         private static void Prefix(NCardPlay __instance, Creature? target)
         {
-            if (__instance.Card is Superposition card) card.ShowFor(target);
+            if (__instance.Card is not Superposition card) return;
+            card.ShowFor(target);
+            if (target is not null) card._playPending = true;
         }
     }
 
+    // Playtest 28: a play that was cancelled, or refused, returns the card to the hand: it shows both halves again.
+    // The node is reloaded even if the model already says Split, since the hand holder can redraw it with the
+    // plain frame when it returns.
     [HarmonyPatch(typeof(NCardPlay), "Cleanup")]
     private static class StopTracking
     {
-        private static void Postfix() => Targeting = null;
+        private static void Postfix(NCardPlay __instance, bool isFinished)
+        {
+            Targeting = null;
+            if (__instance.Card is not Superposition card || card.Pile?.Type != PileType.Hand) return;
+            if (!isFinished) card._playPending = false;
+            if (card._playPending) return;
+            card._shownType = CardType.Skill;
+            card.ShownArt = SuperpositionArt.Split;
+            card.Refresh();
+        }
     }
 
     // Autoplay (for example a replayed card) picks an enemy; the card is an Attack then.

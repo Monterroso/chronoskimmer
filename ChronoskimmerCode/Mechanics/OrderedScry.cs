@@ -15,31 +15,53 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
 internal static class OrderedScry
 {
-    // fromBottom (playtest 27, Contemplate): the Scried cards are the bottom cards of the Draw Pile instead of the
-    // top ones. The rest of the flow is the same; kept cards return to the bottom slots in the chosen order.
+    // The kept cards in their new order (leftmost first) and the card Aeondust moved to the far edge, if any.
+    internal sealed record Result(IReadOnlyList<CardModel> Discarded, IReadOnlyList<CardModel> Kept, CardModel? EdgeCard);
+
+    private static readonly Result Empty = new([], [], null);
+
     public static async Task<IReadOnlyList<CardModel>> Execute(PlayerChoiceContext context, Player player, int amount,
         bool fromBottom = false)
+        => (await Run(context, player, amount, fromBottom)).Discarded;
+
+    // fromBottom (playtest 27, Contemplate): the Scried cards are the bottom cards of the Draw Pile instead of the
+    // top ones. Kept cards return to the bottom slots in the chosen order, the leftmost one highest.
+    // Playtest 28: Aeondust applies to Contemplate as it does to Scry. Scry sees one more card from the top and the
+    // bottom card; Contemplate sees one more card from the bottom and the top card, shown last. Mirroring Scry, where
+    // the last card of the arrangement goes to the bottom, Contemplate puts its last card on top of the Draw Pile.
+    internal static async Task<Result> Run(PlayerChoiceContext context, Player player, int amount,
+        bool fromBottom = false)
     {
-        if (CombatManager.Instance.IsOverOrEnding || player.Creature.CombatState is not { } combat) return [];
+        if (CombatManager.Instance.IsOverOrEnding || player.Creature.CombatState is not { } combat) return Empty;
         int modified = BaseLibHooks.ModifyScryAmount(player, amount, out var modifiers);
         await BaseLibHooks.AfterModifyingScryAmount(context, player, modifiers, amount, modified);
-        if (modified <= 0 || CombatManager.Instance.IsOverOrEnding) return [];
+        if (modified <= 0 || CombatManager.Instance.IsOverOrEnding) return Empty;
 
         var draw = PileType.Draw.GetPile(player);
-        bool edgeBonus = !fromBottom && player.Relics.OfType<Aeondust>().Any();
-        bool IsRevealed(CardModel card) => fromBottom
-            ? draw.Cards.Skip(Math.Max(0, draw.Cards.Count - modified)).Contains(card)
-            : draw.Cards.Take(modified + (edgeBonus ? 1 : 0)).Contains(card)
-              || (edgeBonus && card == draw.Cards.LastOrDefault());
+        bool aeondust = player.Relics.OfType<Aeondust>().Any();
+        int count = draw.Cards.Count;
+        List<CardModel> seen;
+        if (fromBottom)
+        {
+            int group = Math.Min(count, modified + (aeondust ? 1 : 0));
+            seen = draw.Cards.Skip(count - group).ToList();
+            if (aeondust && count > group) seen.Add(draw.Cards[0]);
+        }
+        else
+        {
+            seen = draw.Cards.Take(modified + (aeondust ? 1 : 0)).ToList();
+            if (aeondust && draw.Cards.LastOrDefault() is { } last && !seen.Contains(last)) seen.Add(last);
+        }
+        bool edgeBonus = aeondust && seen.Count > 1;
 
-        var seen = draw.Cards.Where(IsRevealed).ToList();
         if (seen.Count == 0)
         {
             await BaseLibHooks.AfterScryed(context, player, modified, 0, [], []);
-            return [];
+            return Empty;
         }
         var unknown = draw.Cards.Where(c => !seen.Contains(c)).OrderBy(c => c.Rarity).ThenBy(c => c).ToArray();
-        var choice = await CombatChoice.SelectMany(context, player, () => ScrySelection.Show(draw, seen, unknown, edgeBonus));
+        var choice = await CombatChoice.SelectMany(context, player,
+            () => ScrySelection.Show(draw, seen, unknown, edgeBonus, fromBottom));
         bool complete = choice.Count == seen.Count && choice.All(i => i >= 0 && i / 2 < seen.Count)
             && choice.Select(i => i / 2).Distinct().Count() == seen.Count;
         var codes = complete ? choice : Enumerable.Range(0, seen.Count).Select(i => i * 2).ToList();
@@ -53,33 +75,29 @@ internal static class OrderedScry
             await Hook.AfterCardDiscarded(combat, context, card);
         }
 
-        var remaining = seen.Except(discarded).Where(c => c.Pile == draw).ToList();
-        var order = codes.Select(i => seen[i / 2]).Where(c => c.Pile == draw && !discarded.Contains(c)).ToList();
-        if (edgeBonus && order.Count > 0)
+        var arranged = codes.Select(i => seen[i / 2]).ToList();
+        var order = arranged.Where(c => c.Pile == draw && !discarded.Contains(c)).ToList();
+        // Aeondust: the last card of the arrangement goes to the far edge (the bottom for Scry, the top for
+        // Contemplate). When it is discarded, the edge slot is not used.
+        var edge = edgeBonus && order.Count > 1 && order[^1] == arranged[^1] ? order[^1] : null;
+        var main = order.Where(card => card != edge).ToList();
+        if (order.Count > 0)
         {
-            // Aeondust: the first card of the arrangement goes on top and the last goes on the bottom.
-            // When the last card is discarded, the bottom slot is not used and every kept card goes on top.
-            var arranged = codes.Select(i => seen[i / 2]).ToList();
-            var bottom = arranged.Count > 1 && order[^1] == arranged[^1] && order.Count > 1 ? order[^1] : null;
-            var top = order.Where(card => card != bottom).ToList();
             foreach (var card in order) draw.RemoveInternal(card, silent: true);
-            for (int i = 0; i < top.Count; i++) draw.AddInternal(top[i], i, silent: true);
-            if (bottom is not null) draw.AddInternal(bottom, draw.Cards.Count, silent: true);
-            draw.InvokeContentsChanged();
-        }
-        else if (!remaining.SequenceEqual(order) && remaining.All(c => c.Pile == draw))
-        {
-            var slots = draw.Cards.Select((card, i) => (card, i))
-                .Where(item => remaining.Contains(item.card)).Select(item => item.i).ToArray();
-            if (slots.Length == order.Count)
+            if (fromBottom)
             {
-                foreach (var card in remaining) draw.RemoveInternal(card, silent: true);
-                for (int i = 0; i < order.Count; i++) draw.AddInternal(order[i], slots[i], silent: true);
-                draw.InvokeContentsChanged();
+                if (edge is not null) draw.AddInternal(edge, 0, silent: true);
+                foreach (var card in main) draw.AddInternal(card, draw.Cards.Count, silent: true);
             }
+            else
+            {
+                for (int i = 0; i < main.Count; i++) draw.AddInternal(main[i], i, silent: true);
+                if (edge is not null) draw.AddInternal(edge, draw.Cards.Count, silent: true);
+            }
+            draw.InvokeContentsChanged();
         }
 
         await BaseLibHooks.AfterScryed(context, player, modified, discarded.Count, seen, discarded);
-        return discarded;
+        return new Result(discarded, main, edge);
     }
 }

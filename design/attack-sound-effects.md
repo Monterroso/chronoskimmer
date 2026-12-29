@@ -51,6 +51,14 @@ Requested in playtest 27: the attack sound effects the game ships, each with one
 |---|---|
 | `Chronoskimmer/sounds/bell-toll.ogg` | Toll of Time's hit, its pitch shifted randomly by up to 5% either way |
 | `Chronoskimmer/sounds/bell-tense.ogg` | Now or Never, when played |
-| `Chronoskimmer/sounds/rough-clock-ticking.ogg` | On a Timer, while it's in the Draw Pile |
+| `Chronoskimmer/sounds/clock-ticking-rough-1a.ogg`, `-1b.ogg` | On a Timer's odd ticks, once a second while it's in the Draw Pile (playtest 28) |
+| `Chronoskimmer/sounds/clock-ticking-rough-2a.ogg`, `-2b.ogg` | On a Timer's even ticks |
+| `blunt_attack.mp3` (`TmpSfx.bluntAttack`) | Every Chronoskimmer attack without its own sound (playtest 28) |
+| `heavy_attack.mp3` (`TmpSfx.heavyAttack`) | Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW!, Prophecy Fulfilled (playtest 28) |
+| `Chronoskimmer/sounds/blunt-attack.mp3`, `heavy-attack.mp3`, `slash-attack.mp3` | Supplied copies, used only if the game's `TmpSfx` files can't be loaded |
 | `Chronoskimmer/sounds/old-clock-ticking.ogg` | Shape Reality, while its selection is open (with reverb) |
 | `Chronoskimmer/sounds/firework-*.ogg` | Area Delayed damage fireworks |
+
+## Delayed damage (playtest 28)
+
+Delayed damage plays its hit sound backwards, timed so that the reversed sound ends as each hit lands. Only Godot audio files can be reversed (they are decoded and reversed in memory), so this covers the Chronoskimmer's hit sounds above and Toll of Time's bell. FMOD events, such as God Byrd's attack that Temporal Byrd plays, still play forwards.

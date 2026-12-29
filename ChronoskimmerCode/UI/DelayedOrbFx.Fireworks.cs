@@ -47,7 +47,7 @@ internal sealed partial class DelayedOrbFx
                 Position = Point(origin),
                 Velocity = Vector2.Right.Rotated(GD.Randf() * Mathf.Tau)
                     * (float)GD.RandRange(55.0, 250.0) * _scale,
-                Color = GD.Randf() < 0.5f ? FireworkTeal : accent,
+                Color = GD.Randf() < 0.5f ? (BaseColor(orb) is var body && body != Cyan ? body : FireworkTeal) : accent,
                 Angle = GD.Randf() * Mathf.Tau,
                 Radius = radius,
                 PopTime = (float)GD.RandRange(0.22, 0.9)

@@ -16,49 +16,31 @@ namespace Chronoskimmer.ChronoskimmerCode.Powers;
 [CustomID("CHRONOSKIMMER-ON_A_TIMER_POWER")]
 public sealed class OnATimerPower : ChronoskimmerBuff
 {
-    private CardPile? _drawPile;
-    private bool _pulsing;
-
-    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    // Playtest 28: On a Timer is about to be drawn when it is within the next hand draw: its position from the top of
+    // the Draw Pile is at most the number of cards drawn at the start of the turn. The status effect then blinks with
+    // each tick of the clock (ModSounds.TimerTicking), once a second, with the game's own power flash. This replaces
+    // the native pulse, whose own rhythm couldn't follow the ticks, and which only ran when the Draw Pile held
+    // exactly one hand of cards.
+    internal bool AboutToBeDrawn
     {
-        _drawPile = Owner.Player?.PlayerCombatState?.DrawPile;
-        if (_drawPile is not null)
+        get
         {
-            _drawPile.ContentsChanged += UpdatePulse;
-            UpdatePulse();
+            try
+            {
+                if (Owner.Player is not { } player || Owner.CombatState is not { } combat
+                    || player.PlayerCombatState?.DrawPile is not { } pile) return false;
+                int draw = (int)Hook.ModifyHandDraw(combat, player, CombatManager.baseHandDrawCount, out _);
+                var cards = pile.Cards;
+                for (int i = 0; i < cards.Count && i < draw; i++)
+                    if (cards[i] is OnATimer) return true;
+            }
+            catch { }
+            return false;
         }
-        return Task.CompletedTask;
-    }
-
-    public override Task AfterRemoved(Creature oldOwner)
-    {
-        if (_drawPile is not null) _drawPile.ContentsChanged -= UpdatePulse;
-        _drawPile = null;
-        if (_pulsing) StopPulsing();
-        _pulsing = false;
-        return Task.CompletedTask;
-    }
-
-    private void UpdatePulse()
-    {
-        bool shouldPulse = _drawPile is { } pile && Owner.Player is { } player && Owner.CombatState is { } combat
-            && pile.Cards.Any(card => card is OnATimer)
-            && pile.Cards.Count == (int)Hook.ModifyHandDraw(combat, player, CombatManager.baseHandDrawCount, out _);
-        if (shouldPulse == _pulsing) return;
-        _pulsing = shouldPulse;
-        if (_pulsing) StartPulsing();
-        else StopPulsing();
     }
 
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player.Creature == Owner ? count + Amount : count;
-
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
-        Creature? applier, CardModel? cardSource)
-    {
-        if (power.Owner == Owner) UpdatePulse();
-        return Task.CompletedTask;
-    }
 }
 
 internal static class PilePassives
@@ -83,6 +65,35 @@ internal static class PilePassives
         int change = amount - creature.GetPowerAmount<T>();
         return change == 0 ? Task.CompletedTask
             : PowerCmd.Apply<T>(new ThrowingPlayerChoiceContext(), creature, change, creature, null, silent: true);
+    }
+
+    // Playtest 28: transforming On a Timer in the Draw Pile swaps the card without moving it between piles, so its
+    // status effect was kept for the rest of combat. The status is recounted after every transformation.
+    [HarmonyPatch(typeof(CardCmd), nameof(CardCmd.Transform),
+        [typeof(IEnumerable<CardTransformation>), typeof(MegaCrit.Sts2.Core.Random.Rng),
+            typeof(MegaCrit.Sts2.Core.Nodes.CommonUi.CardPreviewStyle)])]
+    private static class RefreshAfterTransform
+    {
+        private static void Prefix(ref IEnumerable<CardTransformation> transformations, out Player[] __state)
+        {
+            var list = transformations.ToList();
+            transformations = list;
+            __state = list.Where(item => item.Original is OnATimer || item.Replacement is OnATimer)
+                .Select(item => item.Original.Owner).Where(owner => owner is not null).Distinct().ToArray();
+        }
+
+        private static void Postfix(Player[] __state, ref Task<IEnumerable<CardPileAddResult>> __result)
+        {
+            if (__state.Length > 0) __result = Refresh(__result, __state);
+        }
+
+        private static async Task<IEnumerable<CardPileAddResult>> Refresh(Task<IEnumerable<CardPileAddResult>> original,
+            Player[] owners)
+        {
+            var result = await original;
+            foreach (var owner in owners) await RefreshTimer(owner);
+            return result;
+        }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardChangedPiles))]

@@ -62,6 +62,9 @@ internal static class SuperpositionArtwork
         }
     }
 
+    // Playtest 28: one artwork at the big portrait size, for the sliding blend (SuperpositionBlend).
+    internal static Texture2D? Art(SuperpositionArt art) => Portrait(art, big: true);
+
     // The supplied art at the big portrait size.
     private static Image? Load(string name)
     {

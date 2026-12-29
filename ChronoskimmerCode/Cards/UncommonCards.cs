@@ -358,6 +358,8 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 {
     protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 1;
+    // Playtest 28: not generated or Discovered during combat.
+    public override bool CanBeGeneratedInCombat => false;
     // Playtest 27 card list: 7 (9).
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (7, 9)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
