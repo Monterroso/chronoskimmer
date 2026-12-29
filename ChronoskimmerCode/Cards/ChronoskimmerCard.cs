@@ -109,23 +109,6 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     protected Task Draw(PlayerChoiceContext context, int amount) => CardPileCmd.Draw(context, amount, Owner);
     protected Task Scry(PlayerChoiceContext context, int amount) => OrderedScry.Execute(context, Owner, amount);
 
-    // Draws from the bottom of the Draw Pile: each bottom card is moved to the top, then drawn normally.
-    protected async Task DrawFromBottom(PlayerChoiceContext context, int amount)
-    {
-        var draw = PileType.Draw.GetPile(Owner);
-        for (int i = 0; i < amount && draw.Cards.Count > 0; i++)
-        {
-            var bottom = draw.Cards[^1];
-            if (draw.Cards.Count > 1)
-            {
-                draw.RemoveInternal(bottom, silent: true);
-                draw.AddInternal(bottom, 0, silent: true);
-                draw.InvokeContentsChanged();
-            }
-            await CardPileCmd.Draw(context, 1, Owner);
-        }
-    }
-
     protected Task Apply<T>(PlayerChoiceContext context, Creature target, int amount) where T : PowerModel
         => PowerCmd.Apply<T>(context, target, amount, Owner.Creature, this);
 

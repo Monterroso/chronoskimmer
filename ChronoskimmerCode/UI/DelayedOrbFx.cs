@@ -109,6 +109,38 @@ internal sealed partial class DelayedOrbFx : Control
     private static readonly Color Attack = new("ff0000");
     private static readonly Color Ability = new("d8d800");
     private static readonly Color AreaColor = new("ff8000");
+    private static readonly Color Cyan = new("00ffc6");
+
+    // Playtest 28: the orb's body (cyan for the Chronoskimmer) takes the color of the other character involved: the
+    // player it is on when a player gains Delayed damage, otherwise the player who applied it. The color is the
+    // character's own name color from the game. Characters whose model can't be read use the colors from the brief.
+    private static readonly Dictionary<string, Color> FallbackColors = new(StringComparer.Ordinal)
+    {
+        ["IRONCLAD"] = new("ff0000"), ["SILENT"] = new("00ff00"), ["DEFECT"] = new("0000ff"),
+        ["NECROBINDER"] = new("ff00ff"), ["FOOL"] = new("ffb600"),
+    };
+
+    private static Color CharacterColor(Creature? creature)
+    {
+        if (creature?.Player?.Character is not { } character || character is Character.ChronoskimmerCharacter) return Cyan;
+        var listed = FallbackColors.GetValueOrDefault(character.Id.Entry, Cyan);
+        try
+        {
+            var name = character.NameColor;
+            return name.A > 0 ? new Color(name.R, name.G, name.B) : listed;
+        }
+        catch { return listed; }
+    }
+
+    private static Color BaseColor(Orb orb)
+    {
+        try
+        {
+            if (orb.Target?.Player is not null) return CharacterColor(orb.Target);
+            return CharacterColor(orb.Entry.Dealer);
+        }
+        catch { return Cyan; }
+    }
     private static readonly ConditionalWeakTable<NCombatUi, DelayedOrbFx> Layers = new();
     private readonly List<Orb> _orbs = [];
     private readonly List<(Creature? Target, DelayedAttack Entry, Creature? BorrowedFrom)> _waiting = [];
@@ -610,6 +642,9 @@ internal sealed partial class DelayedOrbFx : Control
             }
         }
         Log(orb, "strike", orb.Motes[0]);
+        // Playtest 28: the hit sounds play backwards and end as each hit lands.
+        ReversedHitSounds.Schedule(orb.Entry,
+            orb.Motes.Select(mote => (orb.StartDelay + mote.WindupDuration + mote.StrikeDuration) / orb.PlaybackSpeed));
         var last = orb.Motes[^1];
         return impacts is null ? null : WaitForImpacts(impacts, (orb.StartDelay + last.WindupDuration + last.StrikeDuration) / orb.PlaybackSpeed);
     }
@@ -1347,6 +1382,7 @@ internal sealed partial class DelayedOrbFx : Control
         material.SetShaderParameter("accent_color", orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability);
         // Delayed damage on a player swaps the colors: red outside, cyan inside.
         material.SetShaderParameter("inverted_colors", orb.Borrowed);
+        material.SetShaderParameter("base_color", BaseColor(orb));
         material.SetShaderParameter("trail_opacity", opacity);
         view.SetBounds(bounds.Grow(2));
     }

@@ -1,0 +1,97 @@
+# Artwork
+
+Apply supplied art.
+
+# Delayed damage FX
+
+If Delayed Damage is applied or gained by other characters, instead of using the provided cyan color, use the respective character's primary color.
+If this isn't accessible in the game files, use the following colors:
+- #ff0000 for Ironclad
+- #00ff00 for Silent
+- #0000ff for Defect
+- #ff00ff for Necrobinder
+- #ffb600 for Fool
+
+# Scry
+
+Aeondust should apply to Contemplate in the same way normal Scry works: the top and bottom cards are added to the number of cards being Scried.
+
+Adjust the Scry prompt wording to say:
+"Click to mark cards to be discarded. Drag to reorder.\nThe leftmost card will be the topmost in the deck, meaning it will be drawn first."
+Make sure the prompt can fit both lines of text.
+
+Contemplate should have the text:
+"Click to mark cards to be discarded. Drag to reorder.\nThe leftmost card will be the <insert the card order numerator>st/nd/rd/th card in the deck. The others will be below it."
+For example, if there are 10 cards in the deck and Contemplate+ is played, then the leftmost card in the Scry interface would be the 6th.
+
+Similar to the current implementation of Rewind and Delay the Inevitable, add a number next to the cards being Scried showing their order in the deck, with the top card of the deck being the 1st.
+
+# Cards
+
+Contingency Plan should be in the list of cards that can't be generated / discovered during combat.
+Contingency Plan's numbers should be separated vertically. Current implementation can make the counter appear too close to the counter of adjacent effects. The top number would be the expected healing, and the bottom number would be the maximum healing.
+
+Superposition card frame implementation being two frames cut down the middle is the correct interpretation.
+In combat, targeting and returning the card to hand defaults the card border back to being a Skill.
+
+Superposition plays an animation of a card being added to hand; this is unnecessary.
+
+Type plaque reading Attack / Skill is a good idea, but the size of the plaque is static across all cards; writing out both would break that convention. Instead, create a diagonal line from the bottom left corner to the top right corner of the plaque. The left side would say Attack, and the right side would say skill.
+Superposition should count as an attack play when used as an attack, and as a skill play when used as a skill. Currently it always counts as a skill. 
+
+Superposition split card artwork should be separated with a vertical shifting sine wave. The period of the wave should span the height of the card portrait. 
+Superposition should have a fade effect where it gradually shifts to an attack or a defend state, similar to before and after filters used on websites where there's a slider on an image that can be dragged to either side to see different versions of an image. Currently it snaps into one of the two.
+
+To avoid Premonition diverging in different languages, use the English localization to determine eligible cards when the game starts.
+
+Contemplate should draw the leftmost card in its interface to have parity with normal Scry effects. Currently it draws the rightmost card. 
+Accordingly, the leftmost card should be the topmost card from the bottom. For example, if there are 10 cards, and Strike is the 10th while Defend is the 9th, then Defend is "on top" of that set of cards and should appear on the left of the Contemplate prompt. 
+
+Since Contemplate was introduced, Scrying seems to cause freeze frames again, both when the interface appears and when it closes.
+Contemplate should cause a reshuffle before drawing a card if the Draw pile is empty.
+
+On a Timer status effect seems to no longer blink when the card is about to be drawn.
+If On a Timer is transformed while in deck, its status effect doesn't clear and stays for the rest of combat.
+
+The prompt for Rewrite Future says "Choose a card to add to your hand" when the effect transforms a card in deck. Change the prompt to say, "Choose a card to transform <insert selected card name> into."
+
+# Sound
+
+I've found a potential way to play sounds in reverse:
+https://qa.fmod.com/t/is-there-a-way-to-play-an-fmod-event-backwards-ie-reverse-the-audio-playback/16351/8
+"FMOD engine had always been able to back an FMOD::Sound in reverse.
+
+First, make sure you load it as FMOD_CREATESAMPLE, this decompresses the asset up front, which is required as you cannot decompress piecemeal in reverse (that’s not how compression algorithms are designed).
+
+Next, when you play the FMOD::Sound, set the frequency of the FMOD::Channel to the negative of its sample rate. You can use FMOD::Channel::getFrequency to get the current value, then FMOD::Channel::setFrequency to apply the negative."
+
+Let me know if this is applicable.
+If not, some attack sounds are attached with this prompt.
+
+All of the Chronoskimmer's attacks should default to blunt_attack unless otherwise specified.
+The following should use heavy_attack:
+- Dazzling Blow
+- Flollow-up
+- The Long Game
+- Premeditated Murder
+- Inspiration
+- ...NOW!
+- Prophecy Fulfilled	
+
+Remove clock-ticking-rough.ogg for On a Timer effect.
+Instead, use clock-ticking-rough-1a, 1b, 2a, and 2b for each tick. The ticks should have an interval of 1 second and be timed with the blinking of the On a Timer status effect. Use 1a and 1b for odd ticks; 2a and 2b for even ticks.
+
+# Writing
+
+Dialogue with the Architect seems to render the character's text in a different font than usual, like the dialogue with other ancients.
+
+# Clarifications
+
+Attributions refer to the sound names as listed on the website; the file names were changed for the mod.
+
+File grandfather-clock-chime.ogg is unused for now.
+
+Update CLAUDE.md to target the main branch to avoid future deviations in pull request entries. 
+
+
+

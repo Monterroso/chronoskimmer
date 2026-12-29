@@ -202,11 +202,40 @@ public sealed class ContingencyPlanPower : ChronoskimmerBuff
     [HarmonyPatch(typeof(NPower), "RefreshAmount")]
     private static class ShowRecovery
     {
+        private const string RecoveryName = "ChronoskimmerRecoveryLabel";
+
+        // Playtest 28: the two numbers are stacked instead of written as "a/b", so the counter stays as narrow as
+        // other powers' counters. The expected healing sits on top, in a copy of the native amount label, and the
+        // maximum healing stays in the native label below it.
         private static void Postfix(NPower __instance)
         {
-            if (__instance.Model is ContingencyPlanPower plan
-                && __instance.GetNodeOrNull<MegaLabel>("%AmountLabel") is { } label)
+            if (__instance.GetNodeOrNull<MegaLabel>("%AmountLabel") is not { } label) return;
+            var recovery = label.GetParent()?.GetNodeOrNull<MegaLabel>(RecoveryName);
+            if (__instance.Model is not ContingencyPlanPower plan)
+            {
+                recovery?.QueueFree();
+                return;
+            }
+            try
+            {
+                label.SetTextAutoSize(plan.Amount.ToString());
+                if (recovery is null && label.GetParent() is { } parent)
+                {
+                    recovery = (MegaLabel)label.Duplicate();
+                    recovery.Name = RecoveryName;
+                    recovery.UniqueNameInOwner = false;
+                    parent.AddChild(recovery);
+                }
+                if (recovery is null) return;
+                recovery.Visible = label.Visible;
+                recovery.Position = label.Position - new Godot.Vector2(0, Math.Max(14, label.Size.Y * 0.8f));
+                recovery.SetTextAutoSize(plan.CurrentRecovery.ToString());
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not stack Contingency Plan's counter: {error.Message}");
                 label.SetTextAutoSize($"{plan.CurrentRecovery}/{plan.Amount}");
+            }
         }
     }
 

@@ -19,19 +19,37 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 internal static partial class ScrySelection
 {
     private static PackedScene? _gridScene;
+    // English ordinal: 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, ...
+    internal static string Ordinal(int number)
+    {
+        int tens = number % 100;
+        string suffix = tens is >= 11 and <= 13 ? "th" : (number % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return $"{number}{suffix}";
+    }
+
     internal static async Task<List<int>> Show(CardPile pile, IReadOnlyList<CardModel> current,
-        IReadOnlyList<CardModel> unknown, bool highlightEdges)
+        IReadOnlyList<CardModel> unknown, bool highlightEdges, bool fromBottom = false)
     {
         if (NOverlayStack.Instance is not { } overlays || current.Count == 0) return [];
         NPlayerHand.Instance?.CancelAllCardPlay();
-        var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-SCRY.prompt");
+        int pileCount = pile.Cards.Count;
+        LocString prompt;
+        if (fromBottom)
+        {
+            // Playtest 28: Contemplate's prompt names the deck position of the leftmost card.
+            int group = current.Count - (highlightEdges && current.Count > 1 ? 1 : 0);
+            prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-CONTEMPLATE.prompt");
+            prompt.Add("Position", Ordinal(Math.Max(1, pileCount - group + 1)));
+        }
+        else prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-SCRY.prompt");
         var upper = NCombatPileCardSelectScreen.Create(pile,
             new CardSelectorPrefs(prompt, 0, current.Count) { RequireManualConfirmation = true }, current.Contains);
         upper.SetMeta("chronoskimmer_scry", true);
         upper.GetNode<NCardGrid>("%CardGrid").SetMeta("chronoskimmer_scry_grid", true);
         overlays.Push(upper);
+        FitTwoLinePrompt(upper);
         var interaction = new ScryControls { Grid = upper.GetNode<NCardGrid>("%CardGrid"),
-            Order = current.ToList(), HighlightEdges = highlightEdges };
+            Order = current.ToList(), HighlightEdges = highlightEdges, FromBottom = fromBottom, PileCount = pileCount };
         upper.AddChild(interaction);
         if (unknown.Count > 0)
         {
@@ -75,6 +93,33 @@ internal static partial class ScrySelection
         finally
         {
             if (GodotObject.IsInstanceValid(interaction.Grid)) interaction.ClearDecorations();
+        }
+    }
+
+    // Playtest 28: the prompts have two lines. The native label is sized for one, so its box grows upwards by a line
+    // and its text may wrap; the font size stays the game's.
+    private static void FitTwoLinePrompt(NCombatPileCardSelectScreen screen)
+    {
+        try
+        {
+            if (screen._infoLabel is not { } label) return;
+            var font = label.GetThemeFont("normal_font");
+            int size = label.GetThemeFontSize("normal_font_size");
+            float line = font is not null && size > 0 ? font.GetHeight(size) : 32;
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.ScrollActive = false;
+            float needed = line * 2 + 6;
+            if (label.Size.Y < needed)
+            {
+                float grow = needed - label.Size.Y;
+                label.CustomMinimumSize = new Vector2(label.CustomMinimumSize.X, needed);
+                if (screen._bottomTextContainer is { } container) container.OffsetTop -= grow;
+                else label.OffsetTop -= grow;
+            }
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not fit the Scry prompt: {error.Message}");
         }
     }
 
@@ -124,6 +169,9 @@ internal static partial class ScrySelection
         internal NCardGrid? LowerGrid { get; set; }
         internal List<CardModel> Order { get; init; } = [];
         internal bool HighlightEdges { get; init; }
+        internal bool FromBottom { get; init; }
+        internal int PileCount { get; init; }
+        private readonly Dictionary<NCard, Label> _numbers = [];
 
         internal void ResetGrid()
         {
@@ -142,16 +190,69 @@ internal static partial class ScrySelection
                 DeckEdgeBadge.Set(card, null);
             }
             _decorated.Clear();
+            foreach (var label in _numbers.Values)
+                if (GodotObject.IsInstanceValid(label)) label.QueueFree();
+            _numbers.Clear();
+        }
+
+        // Playtest 28: each Scried card shows where it will be in the Draw Pile once the Scry ends, with the top card
+        // as 1, like Rewind and Delay the Inevitable. Cards marked for discard show no number.
+        private Dictionary<CardModel, int> Positions(List<CardModel> selected)
+        {
+            var positions = new Dictionary<CardModel, int>();
+            var kept = Order.Where(card => !selected.Contains(card)).ToList();
+            int total = PileCount - (Order.Count - kept.Count);
+            var edge = HighlightEdges && kept.Count > 1 && kept[^1] == Order[^1] ? kept[^1] : null;
+            var main = kept.Where(card => card != edge).ToList();
+            int first = FromBottom ? total - main.Count + 1 : 1;
+            for (int i = 0; i < main.Count; i++) positions[main[i]] = first + i;
+            if (edge is not null) positions[edge] = FromBottom ? 1 : total;
+            return positions;
+        }
+
+        private void ShowNumber(NCard visual, int? position)
+        {
+            if (!_numbers.TryGetValue(visual, out var label) || !GodotObject.IsInstanceValid(label))
+            {
+                if (position is null) return;
+                label = new Label
+                {
+                    Name = "ChronoskimmerScryOrder", MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 4,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                };
+                if (visual._titleLabel?.GetThemeFont("font") is { } font) label.AddThemeFontOverride("font", font);
+                label.AddThemeFontSizeOverride("font_size", 44);
+                label.AddThemeColorOverride("font_color", Colors.White);
+                label.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.05f, 0.1f));
+                label.AddThemeConstantOverride("outline_size", 14);
+                // Above the card's top edge, centred, clear of the cost and the edge badges.
+                label.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+                label.OffsetLeft = -60;
+                label.OffsetRight = 60;
+                label.OffsetTop = -72;
+                label.OffsetBottom = -16;
+                visual.AddChild(label);
+                _numbers[visual] = label;
+            }
+            string text = position?.ToString() ?? "";
+            // Scry refreshes every frame; only touch the label when its number changes.
+            if (label.Text != text) label.Text = text;
+            bool visible = position is not null;
+            if (label.Visible != visible) label.Visible = visible;
         }
 
         private void RefreshHighlights()
         {
             var selected = Selected(Grid);
+            var positions = Positions(selected);
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
-                bool? bottom = HighlightEdges && Order.Count > 0
-                    ? card == Order[0] ? false : card == Order[^1] ? true : null : null;
+                ShowNumber(visual, positions.TryGetValue(card, out int position) ? position : null);
+                // Contemplate with Aeondust: only its last card has an edge, the top of the Draw Pile.
+                bool? bottom = !HighlightEdges || Order.Count == 0 ? null
+                    : FromBottom ? card == Order[^1] ? false : null
+                    : card == Order[0] ? false : card == Order[^1] ? true : null;
                 bool rotate = selected.Contains(card);
                 if (!rotate && !bottom.HasValue && !_decorated.Contains(visual)) continue;
                 if (rotate) visual.PivotOffset = visual.Size / 2;

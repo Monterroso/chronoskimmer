@@ -13,7 +13,10 @@ internal static class ModSounds
 {
     internal const string BellToll = "bell-toll";
     internal const string BellTense = "bell-tense";
-    internal const string RoughTicking = "rough-clock-ticking";
+    internal const string TickOddA = "clock-ticking-rough-1a";
+    internal const string TickOddB = "clock-ticking-rough-1b";
+    internal const string TickEvenA = "clock-ticking-rough-2a";
+    internal const string TickEvenB = "clock-ticking-rough-2b";
     internal const string OldTicking = "old-clock-ticking";
     private const string ReverbBus = "ChronoskimmerReverb";
 
@@ -30,6 +33,9 @@ internal static class ModSounds
         }
     }
 
+    // The gain the mod's sounds play at, for a sound at the given share of its volume.
+    internal static float Gain(float volume) => GameVolume * volume;
+
     private static Node? Root => Engine.GetMainLoop() is SceneTree tree ? tree.Root : null;
 
     private static AudioStream? Load(string name)
@@ -43,9 +49,15 @@ internal static class ModSounds
     // Plays a sound once. pitchVariance 0.05 picks a random pitch between -5% and +5%.
     internal static void Play(string name, float volume = 1, float pitchVariance = 0)
     {
+        HitSounds.RecordMod(name, volume, pitchVariance);
+        PlayQuiet(name, volume, pitchVariance);
+    }
+
+    // Plays a sound once without recording it as the hit sound of the attack that is running, if any.
+    internal static void PlayQuiet(string name, float volume = 1, float pitchVariance = 0)
+    {
         try
         {
-            HitSounds.RecordMod(name, volume, pitchVariance);
             float gain = GameVolume * volume;
             if (gain <= 0 || Root is not { } root || Load(name) is not { } stream) return;
             var player = new AudioStreamPlayer
@@ -131,14 +143,17 @@ internal static class ModSounds
         return ReverbBus;
     }
 
-    // On a Timer ticks while it is in the local player's Draw Pile. The ticking gets louder as the card nears the
-    // top and is at full volume from the 6th card from the top onwards.
+    // Playtest 28: On a Timer ticks once a second while it is in the local player's Draw Pile, with the supplied
+    // clock-ticking-rough sounds instead of a loop: 1a or 1b (picked at random) on odd ticks, 2a or 2b on even ones.
+    // The ticks get louder as the card nears the top and are at full volume from the 6th card from the top onwards.
+    // When the card is about to be drawn, its status effect flashes on each tick, so the blink follows the clock.
     internal static class TimerTicking
     {
         private const int FullVolumePosition = 6;
-        private static Loop? _loop;
+        private const double Interval = 1.0;
         private static bool _hooked;
-        private static double _nextCheck;
+        private static double _nextTick;
+        private static int _tick;
 
         internal static void Ensure()
         {
@@ -153,31 +168,46 @@ internal static class ModSounds
         private static void Update()
         {
             double now = Time.GetTicksMsec() / 1000.0;
-            if (now < _nextCheck) return;
-            _nextCheck = now + 0.2;
             int position = 0;
+            Powers.OnATimerPower? power = null;
             try
             {
-                if (ChronoskimmerConfig.TickingSounds && CombatManager.Instance is { IsInProgress: true } manager
+                if (CombatManager.Instance is { IsInProgress: true } manager
                     && !manager.IsOverOrEnding && manager.DebugOnlyGetState() is { } combat
                     && LocalContext.GetMe(combat) is { } me)
                 {
                     var draw = PileType.Draw.GetPile(me).Cards;
                     for (int i = 0; i < draw.Count; i++)
                         if (draw[i] is OnATimer) { position = i + 1; break; }
+                    power = me.Creature.GetPower<Powers.OnATimerPower>();
                 }
             }
             catch { position = 0; }
 
             if (position == 0)
             {
-                _loop?.Stop();
-                _loop = null;
+                // The next time the card is in the Draw Pile, the clock starts again from its first tick.
+                _tick = 0;
+                _nextTick = 0;
                 return;
             }
-            float volume = VolumeAt(position);
-            if (_loop is null) _loop = Loop.Start(RoughTicking, volume);
-            else _loop.Volume = volume;
+            if (now < _nextTick) return;
+            _nextTick = _tick == 0 || now - _nextTick > Interval ? now + Interval : _nextTick + Interval;
+            _tick++;
+            if (ChronoskimmerConfig.TickingSounds)
+            {
+                bool a = GD.Randf() < 0.5f;
+                string name = _tick % 2 == 1 ? (a ? TickOddA : TickOddB) : (a ? TickEvenA : TickEvenB);
+                PlayQuiet(name, VolumeAt(position));
+            }
+            try
+            {
+                if (power is not null && power.AboutToBeDrawn) power.Flash();
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not flash On a Timer: {error.Message}");
+            }
         }
     }
 }
