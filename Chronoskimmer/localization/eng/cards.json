@@ -92,7 +92,7 @@
   "CHRONOSKIMMER-CONTEMPLATE.title": "Contemplate",
   "CHRONOSKIMMER-CONTEMPLATE.description": "[gold]Scry[/gold] {Value1:diff()}. Draw 1 card. This card Scries and draws from the bottom of the deck.",
   "CHRONOSKIMMER-PERFECT_TIMING.title": "Perfect Timing",
-  "CHRONOSKIMMER-PERFECT_TIMING.description": "Deal {Value1:diff()} damage. If Fatal, gain {Value2:diff()} {energyPrefix:energyIcons(1)} and [gold]Discover[/gold] a card.",
+  "CHRONOSKIMMER-PERFECT_TIMING.description": "Deal {Value1:diff()} damage. If this kills the enemy, gain {Value2:diff()} {energyPrefix:energyIcons(1)} and [gold]Discover[/gold] a card.",
   "CHRONOSKIMMER-SLOW_DOWN.title": "Slow Down!",
   "CHRONOSKIMMER-SLOW_DOWN.description": "Apply [gold]Slow[/gold] and 2 [gold]Weak[/gold] to the enemy. Gain {Value1:diff()} [gold]Weak[/gold].",
   "CHRONOSKIMMER-CONTINGENCY_PLAN.title": "Contingency Plan",

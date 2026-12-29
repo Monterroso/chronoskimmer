@@ -46,7 +46,7 @@ Accelerate,Uncommon,Skill,1,Draw 2 cards. You deal and take 50% extra damage thi
 Better Tomorrow ,Uncommon,Skill,1,Gain 8 (11) Delayed block. Gain 2 energy next turn.,,
 Tempus Fugit ,Uncommon,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain),
 Contemplate,Uncommon,Skill,0,Scry 2 (4). Draw 1 card. This card Scries and draws from the bottom of the deck.,Exhaust.,
-Perfect Timing,Uncommon,Attack,1,"Deal 11 (14) damage. If Fatal, gain 1 (2) energy and Discover a card. ",,
+Perfect Timing,Uncommon,Attack,1,"Deal 11 (14) damage. If this kills the enemy, gain 1 (2) energy and Discover a card. ",,
 Slow Down!,Uncommon,Skill,2,Apply Slow and 2 Weak to the enemy. Gain 2 (1) weak.,Exhaust.,
 Contingency Plan,Uncommon,Power,1,"Gain 7 (9) Delayed block. At the end of combat, regain up to 7 (9) hp lost this combat.",,The effect should show both the maximum and expected healing values.
 Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain,
