@@ -291,12 +291,11 @@ public sealed class Rewind() : ChronoskimmerCard(2, CardType.Attack, CardRarity.
 public sealed class Wanderlust() : ChronoskimmerCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
+    // Playtest 27 card list: the upgrade lowers the cost to 1 instead of discounting the Discovered card.
+    protected override int CostUpgrade => -1;
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        var power = await PowerCmd.Apply<WanderlustPower>(context, Owner.Creature, 1, Owner.Creature, this);
-        if (IsUpgraded) power?.AddDiscountedStack();
-    }
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
+        => PowerCmd.Apply<WanderlustPower>(context, Owner.Creature, 1, Owner.Creature, this);
 }
 
 [CustomID("CHRONOSKIMMER-STUCK_ON_REPLAY")]

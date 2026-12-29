@@ -1,0 +1,142 @@
+using BaseLib.Utils.Attributes;
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+
+namespace Chronoskimmer.ChronoskimmerCode.Cards;
+
+// Playtest 27: replaces Stolen Future (saves load it as Superposition). The card targets an enemy or its owner.
+// Aimed at an enemy it is an Attack and deals damage; aimed at the owner it is a Skill and gains Block.
+// The game has no target type for "an enemy or yourself", so the card uses AnyEnemy and the patches below
+// also let the owner be hovered and chosen. While a target is hovered, and when the card is played, the card's
+// type follows the target, so hooks that count Attacks or Skills see the right type and the frame updates.
+[CustomID("CHRONOSKIMMER-SUPERPOSITION")]
+public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
+{
+    private CardType _shownType = CardType.Skill;
+    public override CardType Type => _shownType;
+
+    protected override int DamageDisplayValue => 2;
+    protected override int BlockDisplayValue => 1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(6, 9), (7, 10)];
+
+    internal bool TargetsOwner(Creature? target) => target is not null && target == Owner.Creature;
+
+    internal void ShowAs(CardType type)
+    {
+        if (Type == type) return;
+        _shownType = type;
+        try
+        {
+            if (NCard.FindOnTable(this, null) is { } node && GodotObject.IsInstanceValid(node)) node.Reload();
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not refresh Superposition's frame: {error.Message}");
+        }
+    }
+
+    internal void ShowFor(Creature? target)
+        => ShowAs(target is null || TargetsOwner(target) ? CardType.Skill : CardType.Attack);
+
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Target is { } target && !TargetsOwner(target) && target.IsHittable)
+            await Attack(context, play, Value(2));
+        else
+            await Block(play, Value(1));
+
+        if (CombatState is not { } combat) return;
+        var copy = combat.CreateCard<Superposition>(Owner);
+        if (IsUpgraded && copy.IsUpgradable) CardCmd.Upgrade(copy, MegaCrit.Sts2.Core.Nodes.CommonUi.CardPreviewStyle.None);
+        if (!copy.Keywords.Contains(CardKeyword.Exhaust)) CardCmd.ApplyKeyword(copy, CardKeyword.Exhaust);
+        if (!copy.Keywords.Contains(CardKeyword.Ethereal)) CardCmd.ApplyKeyword(copy, CardKeyword.Ethereal);
+        CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, creator: Owner));
+    }
+
+    // The card goes back to being a Skill when it returns to the hand or Draw Pile.
+    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
+    {
+        if (card == this && Pile?.Type is PileType.Hand or PileType.Draw) ShowAs(CardType.Skill);
+        return Task.CompletedTask;
+    }
+
+    private static Superposition? Targeting;
+
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
+    private static class AllowOwnerTarget
+    {
+        private static void Postfix(CardModel __instance, Creature? target, ref bool __result)
+        {
+            if (!__result && __instance is Superposition card && card.TargetsOwner(target) && target!.IsAlive)
+                __result = true;
+        }
+    }
+
+    [HarmonyPatch(typeof(NTargetManager), nameof(NTargetManager.AllowedToTargetCreature))]
+    private static class AllowOwnerHover
+    {
+        private static void Postfix(Creature creature, ref bool __result)
+        {
+            if (!__result && Targeting is { } card && card.TargetsOwner(creature) && creature.IsAlive) __result = true;
+        }
+    }
+
+    [HarmonyPatch(typeof(NMouseCardPlay), "SingleCreatureTargeting")]
+    private static class TrackMouseTargeting
+    {
+        private static void Prefix(NCardPlay __instance) => Targeting = __instance.Card as Superposition;
+    }
+
+    [HarmonyPatch(typeof(NControllerCardPlay), "SingleCreatureTargeting")]
+    private static class TrackControllerTargeting
+    {
+        private static void Prefix(NCardPlay __instance) => Targeting = __instance.Card as Superposition;
+    }
+
+    [HarmonyPatch(typeof(NCardPlay), "OnCreatureHover")]
+    private static class HoverTarget
+    {
+        private static void Postfix(NCardPlay __instance, NCreature creature)
+        {
+            if (__instance.Card is Superposition card) card.ShowFor(creature?.Entity);
+        }
+    }
+
+    [HarmonyPatch(typeof(NCardPlay), "OnCreatureUnhover")]
+    private static class UnhoverTarget
+    {
+        private static void Postfix(NCardPlay __instance)
+        {
+            if (__instance.Card is Superposition card && card.Pile?.Type != PileType.Play) card.ShowAs(CardType.Skill);
+        }
+    }
+
+    [HarmonyPatch(typeof(NCardPlay), "TryPlayCard")]
+    private static class PlayAsTarget
+    {
+        private static void Prefix(NCardPlay __instance, Creature? target)
+        {
+            if (__instance.Card is Superposition card) card.ShowFor(target);
+        }
+    }
+
+    [HarmonyPatch(typeof(NCardPlay), "Cleanup")]
+    private static class StopTracking
+    {
+        private static void Postfix() => Targeting = null;
+    }
+
+    // Autoplay (for example a replayed card) picks an enemy; the card is an Attack then.
+    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    {
+        if (cardPlay.Card == this) ShowFor(cardPlay.Target);
+        return Task.CompletedTask;
+    }
+}

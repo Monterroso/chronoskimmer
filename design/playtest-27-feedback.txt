@@ -1,0 +1,39 @@
+# Artwork
+
+Add and update the supplied artwork.
+
+# Delayed Damage FX
+
+When Delayed damage is dealt, the damage sound effects should be played backwards, with the sound ending at the moment the enemy is hit. For example, if the sound plays for 0.3s, then it should begin playing 0.3s before the enemy would take damage so that its typical beginning (ending when reversed) would coincide with the hit.
+
+Reverberations hits should play the sound effect of the origin with its volume scaled in proportion to the Reverberations % effect, capped at the volume of the origin. 
+For example, having 2/3 reverberations and playing a Strike would cause the Reverberations damage play the Strike sound effect at 2/3 the usual volume. Having 6/3 reverberations and playing a Strike would cause the Reverberations damage to play at the same volume as the Strike itself.
+
+# Cards
+
+Remember's prompt says "choose a card" even when more than 1 can be selected.
+
+Premonition was updated to include cards which say "At the start of your turn."
+If Master Reality is in play, the pool should be updated to include cards which gain Retain on upgrade.
+
+If Master Reality is in play, all discover and discover-like effects should show upgraded card versions before the selection is made.
+
+Toll of time should use bell-toll.ogg effect as its attack sound. Randomly shift the pitch by -5 to +5% whenever it's played.
+
+Now or Never should play bell-tense.ogg when played.
+
+Stolen Future is deprecated and replaced with Superposition. Follow the instructions in Cards.csv to implement it.
+
+On a Timer should play rough-clock-ticking.ogg with increasing volume the closer the card is to being drawn, with full volume being reached once it's the 6th card on top of the deck. 
+Shape Reality should play old-clock-ticking.ogg with added reverb while the selection is active. 
+
+Add an option to disable ticking sounds.
+
+Implement other changes in Cards.csv
+
+# Other
+
+Provide a list of attack sound effects available in the game. List the effect name and 1 or 2 cards its used for is sufficient.
+
+Add the attached Attributions.txt file to the repo.
+

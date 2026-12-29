@@ -16,6 +16,12 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigTextInput(MaxLength = 32)]
     public static string BottomdeckShortcut { get; set; } = "Shift+2";
 
+    [ConfigSection("Sounds")]
+    public static bool TickingSounds { get; set; } = true;
+
+    [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
+    public static float SoundVolumePercent { get; set; } = 50f;
+
     [ConfigSection("Scry")]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconHorizontalOffset { get; set; } = 6f;

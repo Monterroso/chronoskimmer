@@ -54,6 +54,8 @@ internal static class CardSaveMigration
             "CHRONOSKIMMER-STUNNING_BLOW" => ModelDb.Card<DazzlingBlow>().Id,
             // Playtest 26 removed Quantum Entanglement. Saved copies load as Protect, the other multiplayer card.
             "CHRONOSKIMMER-QUANTUM_ENTANGLEMENT" => ModelDb.Card<Protect>().Id,
+            // Playtest 27 replaced Stolen Future (shown as Pull from Tomorrow in playtest 26) with Superposition.
+            "CHRONOSKIMMER-STOLEN_FUTURE" => ModelDb.Card<Superposition>().Id,
             _ => save.Id
         };
     }

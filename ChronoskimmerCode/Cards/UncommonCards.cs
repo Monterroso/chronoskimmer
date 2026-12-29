@@ -130,22 +130,6 @@ public sealed class AdaptiveRiposte() : ChronoskimmerCard(2, CardType.Attack, Ca
     }
 }
 
-// Playtest 26 card list (#88): shown as "Pull from Tomorrow". The ID is kept so saves and decks still load.
-[CustomID("CHRONOSKIMMER-STOLEN_FUTURE")]
-public sealed class StolenFuture() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
-{
-    protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 5)];
-
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
-    {
-        await Draw(context, Value(1));
-        await PlayerCmd.GainEnergy(1, Owner);
-        await Apply<LoseEnergyNextTurnPower>(context, Owner.Creature, 1);
-        await Apply<FewerCardsNextTurnPower>(context, Owner.Creature, 1);
-    }
-}
-
 [CustomID("CHRONOSKIMMER-TOLL_OF_TIME")]
 public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
@@ -162,8 +146,16 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is not { } target) return;
-        await DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCardCompatibility(this, play)
-            .Targeting(target).Execute(context);
+        // Playtest 27: the supplied bell toll is the attack sound, its pitch shifted randomly by up to 5%.
+        var attack = DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCardCompatibility(this, play).Targeting(target);
+        attack.HitSfx = null;
+        attack.TmpHitSfx = null;
+        attack.BeforeDamage(() =>
+        {
+            UI.ModSounds.Play(UI.ModSounds.BellToll, pitchVariance: 0.05f);
+            return Task.CompletedTask;
+        });
+        await attack.Execute(context);
     }
 }
 
@@ -188,7 +180,7 @@ public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Discover(context, DiscoverySelection.IsPremonitionCandidate, int.MaxValue, anyColor: true);
+        await Discover(context, DiscoverySelection.PremonitionFilter(Owner), int.MaxValue, anyColor: true);
     }
 }
 
@@ -366,12 +358,13 @@ public sealed class ContingencyPlan() : ChronoskimmerCard(1, CardType.Power, Car
 {
     protected override bool BlockIsDelayed => true;
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 10), (8, 10)];
+    // Playtest 27 card list: 7 (9).
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 9), (7, 9)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayBlock(context, play, Scale(8, 10));
+        await DelayBlock(context, play, Scale(7, 9));
         var applied = await PowerCmd.Apply<ContingencyPlanPower>(context, Owner.Creature, Value(2), Owner.Creature, this);
         applied?.SetStartingHp(ContingencyPlanPower.StartingHpOf(Owner.Creature));
     }
@@ -485,12 +478,17 @@ public sealed class SelfImprovement() : ChronoskimmerCard(0, CardType.Power, Car
 public sealed class Feedback() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override bool HasEnergyCostX => true;
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
 
+    // Playtest 27 card list: shown as Pull from Tomorrow. Scry X, draw 2X, gain X/2 energy rounded down
+    // (rounded up when upgraded). The upgrade no longer adds 1 to X.
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int energy = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
-        if (energy > 0) await Draw(context, 2 * energy);
-        if (energy >= 2) await PlayerCmd.GainEnergy(energy / 2, Owner);
+        int energy = ResolveEnergyXValue();
+        if (energy <= 0) return;
+        await Scry(context, energy);
+        await Draw(context, 2 * energy);
+        int gained = IsUpgraded ? (energy + 1) / 2 : energy / 2;
+        if (gained > 0) await PlayerCmd.GainEnergy(gained, Owner);
     }
 }

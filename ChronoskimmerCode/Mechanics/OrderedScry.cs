@@ -15,7 +15,10 @@ namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
 internal static class OrderedScry
 {
-    public static async Task<IReadOnlyList<CardModel>> Execute(PlayerChoiceContext context, Player player, int amount)
+    // fromBottom (playtest 27, Contemplate): the Scried cards are the bottom cards of the Draw Pile instead of the
+    // top ones. The rest of the flow is the same; kept cards return to the bottom slots in the chosen order.
+    public static async Task<IReadOnlyList<CardModel>> Execute(PlayerChoiceContext context, Player player, int amount,
+        bool fromBottom = false)
     {
         if (CombatManager.Instance.IsOverOrEnding || player.Creature.CombatState is not { } combat) return [];
         int modified = BaseLibHooks.ModifyScryAmount(player, amount, out var modifiers);
@@ -23,10 +26,11 @@ internal static class OrderedScry
         if (modified <= 0 || CombatManager.Instance.IsOverOrEnding) return [];
 
         var draw = PileType.Draw.GetPile(player);
-        bool edgeBonus = player.Relics.OfType<Aeondust>().Any();
-        bool IsRevealed(CardModel card) =>
-            draw.Cards.Take(modified + (edgeBonus ? 1 : 0)).Contains(card)
-            || (edgeBonus && card == draw.Cards.LastOrDefault());
+        bool edgeBonus = !fromBottom && player.Relics.OfType<Aeondust>().Any();
+        bool IsRevealed(CardModel card) => fromBottom
+            ? draw.Cards.Skip(Math.Max(0, draw.Cards.Count - modified)).Contains(card)
+            : draw.Cards.Take(modified + (edgeBonus ? 1 : 0)).Contains(card)
+              || (edgeBonus && card == draw.Cards.LastOrDefault());
 
         var seen = draw.Cards.Where(IsRevealed).ToList();
         if (seen.Count == 0)

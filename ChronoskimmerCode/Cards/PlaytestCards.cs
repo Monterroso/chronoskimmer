@@ -41,8 +41,13 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
 public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
-    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
-        => Apply<ChronoskimmerWrathPower>(context, Owner.Creature, 1);
+
+    // Playtest 27 card list: Accelerate also draws 2 cards.
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        await Draw(context, 2);
+        await Apply<ChronoskimmerWrathPower>(context, Owner.Creature, 1);
+    }
 }
 
 [CustomID("CHRONOSKIMMER-BETTER_TOMORROW")]
@@ -63,13 +68,14 @@ public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, Card
 public sealed class Contemplate() : ChronoskimmerCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
+    // Playtest 27 card list: Scry 2 (4) and draw 1, both from the bottom of the Draw Pile.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Scry(context, Value(1));
-        await Draw(context, 1);
+        await OrderedScry.Execute(context, Owner, Value(1), fromBottom: true);
+        await DrawFromBottom(context, 1);
     }
 }
 
@@ -117,6 +123,8 @@ public sealed class NowOrNever() : ChronoskimmerCard(1, CardType.Skill, CardRari
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
+        // Playtest 27: the supplied tense bell plays when the card is played.
+        UI.ModSounds.Play(UI.ModSounds.BellTense);
         await PlayerCmd.GainEnergy(3, Owner);
         await Apply<EndOfTimePower>(context, Owner.Creature, 1);
     }

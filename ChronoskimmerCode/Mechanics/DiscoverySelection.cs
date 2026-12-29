@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.Extensions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 
 namespace Chronoskimmer.ChronoskimmerCode.Mechanics;
 
@@ -31,7 +32,6 @@ internal static class DiscoverySelection
         "DODGE_AND_ROLL", "OUTMANEUVER",
         "CHRONOSKIMMER-NOT_NOW", "CHRONOSKIMMER-REPEAT_DEFEND",
         "CHRONOSKIMMER-EXPECT_PAIN", "CHRONOSKIMMER-ADAPTIVE_RIPOSTE",
-        "CHRONOSKIMMER-STOLEN_FUTURE",
         "CHRONOSKIMMER-DOUBLE_TIME"
     };
 
@@ -42,8 +42,66 @@ internal static class DiscoverySelection
             card.SetStarCostUntilPlayed(0);
     }
 
+    // Playtest 27: start-of-turn effects also qualify. Cards are matched by their description text, so vanilla
+    // and modded cards that say "At the start of your turn" (or "next turn") are found without a hand-kept list.
+    private static readonly string[] TurnPhrases =
+        ["start of your turn", "start of each turn", "start of every turn", "start of your next turn", "next turn"];
+
+    private static readonly Dictionary<string, bool> RetainOnUpgrade = new(StringComparer.Ordinal);
+
+    private static bool MentionsTurnStart(CardModel card)
+    {
+        try
+        {
+            string text = card.Description.GetRawText();
+            return TurnPhrases.Any(phrase => text.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return false; }
+    }
+
+    // Playtest 27: with Master Reality in play, the options are shown upgraded, so cards that gain Retain
+    // when upgraded qualify too. Each card is upgraded once on a throwaway copy and the answer is cached.
+    private static bool GainsRetainOnUpgrade(CardModel card)
+    {
+        if (RetainOnUpgrade.TryGetValue(card.Id.Entry, out bool cached)) return cached;
+        bool result = false;
+        try
+        {
+            if (card.IsUpgradable)
+            {
+                // The copy has no owner, so the model's own upgrade step is used instead of CardCmd.Upgrade.
+                var copy = card.ToMutable();
+                copy.UpgradeInternal(true);
+                copy.FinalizeUpgradeInternal();
+                result = copy.Keywords.Contains(CardKeyword.Retain);
+            }
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not check whether {card.Id.Entry} gains Retain when upgraded: {error.Message}");
+        }
+        return RetainOnUpgrade[card.Id.Entry] = result;
+    }
+
+    internal static bool UpgradesOptions(Player player) => player.Creature.GetPowerAmount<MasterRealityPower>() > 0;
+
     public static bool IsPremonitionCandidate(CardModel card)
-        => card.Keywords.Contains(CardKeyword.Retain) || NextTurnCards.Contains(card.Id.Entry);
+        => card.Keywords.Contains(CardKeyword.Retain) || NextTurnCards.Contains(card.Id.Entry) || MentionsTurnStart(card);
+
+    public static Func<CardModel, bool> PremonitionFilter(Player player)
+    {
+        bool upgraded = UpgradesOptions(player);
+        return card => IsPremonitionCandidate(card) || upgraded && GainsRetainOnUpgrade(card);
+    }
+
+    // Playtest 27: Master Reality upgrades Discover options before the choice is shown, instead of after.
+    // Cards the player picks are already upgraded, so Master Reality's own hook leaves them as they are.
+    internal static void UpgradeOptions(IEnumerable<CardModel> cards, Player player)
+    {
+        if (!UpgradesOptions(player)) return;
+        foreach (var card in cards)
+            if (card.IsUpgradable) CardCmd.Upgrade(card, CardPreviewStyle.None);
+    }
 
     public static async Task Replace(PlayerChoiceContext context, CardModel original)
     {
@@ -111,7 +169,11 @@ internal static class DiscoverySelection
         }
         else
         {
-            var matching = GetPool(player, card => IsOther(card) && card.Type == top.Type);
+            // Playtest 27: the options match both the type and the color (card pool) of the top card. When no
+            // card matches both, the type alone is used, then any card.
+            var topPool = top.Pool;
+            var matching = GetPool(player, card => IsOther(card) && card.Type == top.Type && card.Pool == topPool, anyColor: true);
+            if (matching.Length == 0) matching = GetPool(player, card => IsOther(card) && card.Type == top.Type, anyColor: true);
             options = Roll(player, matching.Length > 0 ? matching : GetPool(player, IsOther, anyColor: true), count);
         }
         await Choose(context, player, options, int.MaxValue);
@@ -121,6 +183,7 @@ internal static class DiscoverySelection
         Player player, bool canSkip)
     {
         if (cards.Count == 0) return null;
+        UpgradeOptions(cards, player);
         if (cards.Count <= 3) return await CardSelectCmd.FromChooseACardScreen(context, cards, player, canSkip);
 
         var prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-DISCOVER.prompt");
