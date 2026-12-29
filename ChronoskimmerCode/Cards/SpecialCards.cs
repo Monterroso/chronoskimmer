@@ -23,7 +23,11 @@ public sealed class ShapeReality() : ChronoskimmerCard(3, CardType.Skill, CardRa
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await RealityEditor.Run(context, this);
+        // Playtest 27: an old clock ticks, with reverb, while the selection is open.
+        var ticking = ChronoskimmerConfig.TickingSounds && MegaCrit.Sts2.Core.Context.LocalContext.IsMe(Owner)
+            ? UI.ModSounds.Loop.Start(UI.ModSounds.OldTicking, reverb: true) : null;
+        try { await RealityEditor.Run(context, this); }
+        finally { ticking?.Stop(); }
     }
 }
 

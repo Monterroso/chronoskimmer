@@ -237,7 +237,8 @@ public sealed class NotNow() : ChronoskimmerCard(1, CardType.Skill, CardRarity.C
     protected override int DelayedBlockDisplayValue => 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2), (2, 4)];
+    // Playtest 27 card list: 3 (4) Delayed block.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2), (3, 4)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

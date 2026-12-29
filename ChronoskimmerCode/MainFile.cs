@@ -30,5 +30,6 @@ public static class MainFile
         if (ChronoskimmerConfig.TraceDeferredDamage)
             Powers.ChronoskimmerBorrowedTimePower.Trace("damage tracing enabled");
         CombatReadouts.Register();
+        ModSounds.TimerTicking.Ensure();
     }
 }

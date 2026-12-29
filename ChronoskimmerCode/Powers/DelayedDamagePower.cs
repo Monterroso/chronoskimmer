@@ -30,6 +30,9 @@ public sealed record DelayedAttack(CardModel? Source, int DamagePerHit, int Hits
 {
     internal long QueueOrder { get; init; }
     internal bool ReplayArea { get; init; }
+    // Playtest 27: Reverberations' share of the hit it echoes (1/3 = 0.333...). Its hits replay the origin's hit
+    // sound at this share of the volume, capped at full volume.
+    internal float? EchoVolume { get; init; }
     // The damage and single-attack multipliers frozen when the Delayed damage was applied.
     // Every other modifier is applied when the damage resolves.
     public int BaseDamage => DamagePerHit + (int)(VigorousBonus + VigorBonus);
@@ -285,12 +288,13 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
     }
 
     public static async Task Enqueue(PlayerChoiceContext context, Creature target, CardModel source, int damage, int hits,
-        CardPlay? play = null, bool alreadyModified = false, bool nonAttack = false)
+        CardPlay? play = null, bool alreadyModified = false, bool nonAttack = false, float? echoVolume = null)
     {
         if (!target.IsAlive || damage <= 0 || hits <= 0) return;
         if (!alreadyModified && !nonAttack && source.Type == CardType.Attack)
             source.Owner.Relics.OfType<MercuryKnuckles>().FirstOrDefault()?.ModifyNextAttack(ref damage);
         var entry = ForTarget(MakeEntry(source, damage, hits, play, alreadyModified, nonAttack), target);
+        if (echoVolume is not null) entry = entry with { EchoVolume = echoVolume };
         entry = await DelayedVigor.Capture(context, entry);
         await AddSnapshot(context, target, await DelayedGigantification.Capture(entry));
     }
@@ -747,6 +751,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 {
                     if (beforeHit is not null) await beforeHit();
                     if (!target.IsHittable || entry.Dealer.IsDead) break;
+                    if (entry.EchoVolume is { } share) UI.HitSounds.Replay(entry.Source, share);
                     results.AddRange(await CreatureCmd.Damage(context, target, amount, entry.Props,
                         entry.Dealer, entry.Source, entry.Play));
                 }

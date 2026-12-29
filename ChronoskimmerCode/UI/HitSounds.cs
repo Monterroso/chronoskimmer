@@ -1,0 +1,104 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Audio.Debug;
+using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Audio;
+
+namespace Chronoskimmer.ChronoskimmerCode.UI;
+
+// Playtest 27: Reverberations' Delayed damage plays the sound of the hit it echoes, quieter in proportion to
+// Reverberations (1/3 plays at a third of the volume, 3/3 and more at full volume).
+// The game's attack sounds are FMOD events chosen inside AttackCommand, so the first sound an attack plays
+// is recorded for the card that made it, and replayed at the scaled volume when the echo lands.
+internal static class HitSounds
+{
+    private sealed class Capture(CardModel card)
+    {
+        internal readonly CardModel Card = card;
+        internal bool Done;
+    }
+
+    private abstract record Sound
+    {
+        internal abstract void Play(float volume);
+    }
+
+    private sealed record FmodSound(string Path, Dictionary<string, float>? Parameters, float Volume) : Sound
+    {
+        internal override void Play(float volume)
+        {
+            if (NAudioManager.Instance is not { } audio) return;
+            if (Parameters is null) audio.PlayOneShot(Path, Volume * volume);
+            else audio.PlayOneShot(Path, Parameters, Volume * volume);
+        }
+    }
+
+    private sealed record DebugSound(string Name, float Volume, PitchVariance Variance) : Sound
+    {
+        internal override void Play(float volume) => NDebugAudioManager.Instance?.Play(Name, Volume * volume, Variance);
+    }
+
+    private sealed record ModSound(string Name, float Volume, float PitchVariance) : Sound
+    {
+        internal override void Play(float volume) => ModSounds.Play(Name, Volume * volume, PitchVariance);
+    }
+
+    private static readonly AsyncLocal<Capture?> Current = new();
+    private static readonly ConditionalWeakTable<CardModel, Sound> Last = new();
+    [ThreadStatic] private static bool _replaying;
+
+    private static void Record(Sound sound)
+    {
+        if (_replaying || Current.Value is not { Done: false } capture) return;
+        capture.Done = true;
+        Last.AddOrUpdate(capture.Card, sound);
+    }
+
+    internal static void RecordMod(string name, float volume, float pitchVariance)
+        => Record(new ModSound(name, volume, pitchVariance));
+
+    // Plays the recorded hit sound of the card at the given share of its volume, capped at its full volume.
+    internal static void Replay(CardModel? card, float share)
+    {
+        if (card is null || share <= 0 || !Last.TryGetValue(card, out var sound)) return;
+        _replaying = true;
+        try { sound.Play(Math.Min(1f, share)); }
+        catch (Exception error) { MainFile.Logger.Warn($"Could not replay the hit sound: {error.Message}"); }
+        finally { _replaying = false; }
+    }
+
+    [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
+    private static class TrackAttack
+    {
+        private static void Prefix(AttackCommand __instance, out Capture? __state)
+        {
+            __state = Current.Value;
+            Current.Value = __instance.ModelSource is CardModel card ? new Capture(card) : null;
+        }
+
+        // The attack's own continuations keep the capture; the caller goes back to what it had.
+        private static void Postfix(Capture? __state) => Current.Value = __state;
+    }
+
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), [typeof(string), typeof(float)])]
+    private static class RecordOneShot
+    {
+        private static void Prefix(string path, float volume) => Record(new FmodSound(path, null, volume));
+    }
+
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot),
+        [typeof(string), typeof(Dictionary<string, float>), typeof(float)])]
+    private static class RecordOneShotWithParameters
+    {
+        private static void Prefix(string path, Dictionary<string, float> parameters, float volume)
+            => Record(new FmodSound(path, parameters is null ? null : new(parameters), volume));
+    }
+
+    [HarmonyPatch(typeof(NDebugAudioManager), nameof(NDebugAudioManager.Play))]
+    private static class RecordDebugSound
+    {
+        private static void Prefix(string streamName, float volume, PitchVariance variance)
+            => Record(new DebugSound(streamName, volume, variance));
+    }
+}

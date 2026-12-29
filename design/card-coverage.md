@@ -35,7 +35,7 @@ The following models are registered for this playtest build.
 | Clarity | Source |
 | Time Dilation | Source |
 | Adaptive Riposte | Source |
-| Pull from Tomorrow (formerly Stolen Future) | Source |
+| Superposition (replaces Stolen Future) | Source |
 | Toll of Time | Source |
 | Glimpse Chaos | Source |
 | Premonition | Source |

@@ -1,0 +1,183 @@
+using Chronoskimmer.ChronoskimmerCode.Cards;
+using Godot;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Saves;
+
+namespace Chronoskimmer.ChronoskimmerCode.UI;
+
+// Playtest 27: the supplied sounds (Chronoskimmer/sounds). They play through Godot, like the Delayed damage
+// fireworks, and follow the game's Master and SFX volume settings.
+internal static class ModSounds
+{
+    internal const string BellToll = "bell-toll";
+    internal const string BellTense = "bell-tense";
+    internal const string RoughTicking = "rough-clock-ticking";
+    internal const string OldTicking = "old-clock-ticking";
+    private const string ReverbBus = "ChronoskimmerReverb";
+
+    private static readonly Dictionary<string, AudioStream> Streams = new();
+
+    private static float GameVolume
+    {
+        get
+        {
+            var settings = SaveManager.Instance.SettingsSave;
+            float volume = settings.VolumeMaster * settings.VolumeSfx;
+            // The same curve the firework sounds use, so the mod's sounds sit at a similar level.
+            return volume * volume * 5.2f * Mathf.Clamp(ChronoskimmerConfig.SoundVolumePercent / 100f, 0, 1);
+        }
+    }
+
+    private static Node? Root => Engine.GetMainLoop() is SceneTree tree ? tree.Root : null;
+
+    private static AudioStream? Load(string name)
+    {
+        if (Streams.TryGetValue(name, out var stream)) return stream;
+        stream = GD.Load<AudioStream>($"{MainFile.ResPath}/sounds/{name}.ogg");
+        if (stream is not null) Streams[name] = stream;
+        return stream;
+    }
+
+    // Plays a sound once. pitchVariance 0.05 picks a random pitch between -5% and +5%.
+    internal static void Play(string name, float volume = 1, float pitchVariance = 0)
+    {
+        try
+        {
+            HitSounds.RecordMod(name, volume, pitchVariance);
+            float gain = GameVolume * volume;
+            if (gain <= 0 || Root is not { } root || Load(name) is not { } stream) return;
+            var player = new AudioStreamPlayer
+            {
+                Stream = stream,
+                VolumeDb = Mathf.LinearToDb(gain),
+                PitchScale = 1 + (float)GD.RandRange(-pitchVariance, pitchVariance)
+            };
+            player.Finished += player.QueueFree;
+            root.AddChild(player);
+            player.Play();
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not play {name}: {error.Message}");
+        }
+    }
+
+    // A looping sound whose volume can change while it plays. Stop it with Stop().
+    internal sealed class Loop
+    {
+        private readonly AudioStreamPlayer _player;
+        private float _volume;
+
+        private Loop(AudioStreamPlayer player, float volume)
+        {
+            _player = player;
+            _volume = volume;
+        }
+
+        internal static Loop? Start(string name, float volume = 1, bool reverb = false)
+        {
+            try
+            {
+                if (Root is not { } root || Load(name) is not { } source) return null;
+                var stream = (AudioStream)source.Duplicate();
+                if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
+                var player = new AudioStreamPlayer { Stream = stream, Bus = reverb ? ReverbBusName() : "Master" };
+                root.AddChild(player);
+                var loop = new Loop(player, volume);
+                loop.Apply();
+                player.Play();
+                return loop;
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not loop {name}: {error.Message}");
+                return null;
+            }
+        }
+
+        internal float Volume
+        {
+            set
+            {
+                _volume = value;
+                Apply();
+            }
+        }
+
+        private void Apply()
+        {
+            if (!GodotObject.IsInstanceValid(_player)) return;
+            float gain = GameVolume * _volume;
+            _player.VolumeDb = gain <= 0 ? -80 : Mathf.LinearToDb(gain);
+        }
+
+        internal void Stop()
+        {
+            if (GodotObject.IsInstanceValid(_player)) _player.QueueFree();
+        }
+    }
+
+    // A bus with a reverb effect, created once and routed to Master.
+    private static string ReverbBusName()
+    {
+        if (AudioServer.GetBusIndex(ReverbBus) >= 0) return ReverbBus;
+        int index = AudioServer.BusCount;
+        AudioServer.AddBus(index);
+        AudioServer.SetBusName(index, ReverbBus);
+        AudioServer.SetBusSend(index, "Master");
+        AudioServer.AddBusEffect(index, new AudioEffectReverb { RoomSize = 0.85f, Damping = 0.4f, Wet = 0.45f, Dry = 0.8f, Spread = 1 });
+        return ReverbBus;
+    }
+
+    // On a Timer ticks while it is in the local player's Draw Pile. The ticking gets louder as the card nears the
+    // top and is at full volume from the 6th card from the top onwards.
+    internal static class TimerTicking
+    {
+        private const int FullVolumePosition = 6;
+        private static Loop? _loop;
+        private static bool _hooked;
+        private static double _nextCheck;
+
+        internal static void Ensure()
+        {
+            if (_hooked || Engine.GetMainLoop() is not SceneTree tree) return;
+            _hooked = true;
+            tree.ProcessFrame += Update;
+        }
+
+        internal static float VolumeAt(int position)
+            => position <= FullVolumePosition ? 1f : (float)FullVolumePosition / position;
+
+        private static void Update()
+        {
+            double now = Time.GetTicksMsec() / 1000.0;
+            if (now < _nextCheck) return;
+            _nextCheck = now + 0.2;
+            int position = 0;
+            try
+            {
+                if (ChronoskimmerConfig.TickingSounds && CombatManager.Instance is { IsInProgress: true } manager
+                    && !manager.IsOverOrEnding && manager.DebugOnlyGetState() is { } combat
+                    && LocalContext.GetMe(combat) is { } me)
+                {
+                    var draw = PileType.Draw.GetPile(me).Cards;
+                    for (int i = 0; i < draw.Count; i++)
+                        if (draw[i] is OnATimer) { position = i + 1; break; }
+                }
+            }
+            catch { position = 0; }
+
+            if (position == 0)
+            {
+                _loop?.Stop();
+                _loop = null;
+                return;
+            }
+            float volume = VolumeAt(position);
+            if (_loop is null) _loop = Loop.Start(RoughTicking, volume);
+            else _loop.Volume = volume;
+        }
+    }
+}
