@@ -338,12 +338,29 @@ public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, Card
     protected override int DamageDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 14), (1, 2)];
 
+    // Playtest 28-1: the hit plays the supplied anvil drop, or the metal pipe one time in a hundred. The pick uses the
+    // run's shared Niche random stream while the card is played, which every client does in the same order, so all
+    // players hear the same sound.
+    internal const string AnvilDrop = "anvil-drop";
+    internal const string MetalPipe = "jixaw-metal-pipe";
+
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
         var target = play.Target!;
         bool alive = target.IsAlive;
-        await Attack(context, play, Value(1));
+        string sound = Owner.RunState.Rng.Niche.NextInt(100) == 0 ? MetalPipe : AnvilDrop;
+        var attack = DamageCmd.Attack(Value(1)).FromCardCompatibility(this, play).Targeting(target);
+        attack.HitSfx = null;
+        attack.TmpHitSfx = null;
+        attack.BeforeDamage(() =>
+        {
+            UI.ModSounds.Play(sound);
+            return Task.CompletedTask;
+        });
+        await attack.Execute(context);
+        // Playtest 28-1: any kill counts, minions included. The card no longer uses the Fatal keyword, which
+        // excludes minions.
         if (alive && !target.IsAlive)
         {
             await PlayerCmd.GainEnergy(Value(2), Owner);

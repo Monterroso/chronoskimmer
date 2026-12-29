@@ -11,14 +11,15 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 
 // Playtest 28: the Chronoskimmer's attacks play the game's blunt_attack hit sound unless a card names its own.
 // Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW! and Prophecy Fulfilled play
-// heavy_attack. Toll of Time keeps its bell, and Temporal Byrd keeps God Byrd's sound.
+// heavy_attack. Toll of Time keeps its bell, Perfect Timing plays its anvil (playtest 28-1), and Temporal Byrd keeps God Byrd's
+// sound.
 // These are the game's own temporary sounds (TmpSfx), which NDebugAudioManager plays. The supplied blunt-attack,
 // heavy-attack and slash-attack files in Chronoskimmer/sounds are only used if the game's copies can't be loaded.
 internal static class AttackSounds
 {
     internal static string? TmpSfxFor(CardModel? card) => card switch
     {
-        TollOfTime or TemporalByrd => null,
+        TollOfTime or TemporalByrd or PerfectTiming => null,
         DazzlingBlow or FollowUp or TheLongGame or PremeditatedMurder or Inspiration or NowToken or ProphecyFulfilled
             => TmpSfx.heavyAttack,
         ChronoskimmerCard => TmpSfx.bluntAttack,
@@ -85,6 +86,7 @@ internal static class ReversedHitSounds
     private static (string Key, Func<AudioStream?> Load)? SoundFor(CardModel? card)
     {
         if (card is TollOfTime) return (ModSounds.BellToll, () => LoadMod($"{ModSounds.BellToll}.ogg"));
+        if (card is PerfectTiming) return (PerfectTiming.AnvilDrop, () => LoadMod($"{PerfectTiming.AnvilDrop}.ogg"));
         if (AttackSounds.TmpSfxFor(card) is { } sfx) return (sfx, () => LoadGame(sfx));
         return null;
     }

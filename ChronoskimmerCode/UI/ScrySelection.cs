@@ -16,6 +16,18 @@ using MegaCrit.Sts2.Core.Nodes.Screens.CardLibrary;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
+// Playtest 28-1: the "Detailed Scry logging" setting writes the Scry screen's timings to godot.log, to find the
+// cause of the short freeze when it opens.
+internal static class ScryLog
+{
+    internal static void Info(string message)
+    {
+        if (ChronoskimmerConfig.DetailedScryLogging) MainFile.Logger.Info($"[Scry] {message}");
+    }
+
+    internal static string Ms(ulong sinceUsec) => $"{(Time.GetTicksUsec() - sinceUsec) / 1000.0:F2} ms";
+}
+
 internal static partial class ScrySelection
 {
     private static PackedScene? _gridScene;
@@ -31,6 +43,8 @@ internal static partial class ScrySelection
         IReadOnlyList<CardModel> unknown, bool highlightEdges, bool fromBottom = false)
     {
         if (NOverlayStack.Instance is not { } overlays || current.Count == 0) return [];
+        ulong opened = Time.GetTicksUsec();
+        ScryLog.Info($"open: scried={current.Count} unknown={unknown.Count} pile={pile.Cards.Count} edges={highlightEdges} fromBottom={fromBottom}");
         NPlayerHand.Instance?.CancelAllCardPlay();
         int pileCount = pile.Cards.Count;
         LocString prompt;
@@ -47,6 +61,7 @@ internal static partial class ScrySelection
         upper.SetMeta("chronoskimmer_scry", true);
         upper.GetNode<NCardGrid>("%CardGrid").SetMeta("chronoskimmer_scry_grid", true);
         overlays.Push(upper);
+        ScryLog.Info($"overlay pushed in {ScryLog.Ms(opened)}");
         FitTwoLinePrompt(upper);
         var interaction = new ScryControls { Grid = upper.GetNode<NCardGrid>("%CardGrid"),
             Order = current.ToList(), HighlightEdges = highlightEdges, FromBottom = fromBottom, PileCount = pileCount };
@@ -82,6 +97,11 @@ internal static partial class ScrySelection
         peek.ZIndex = 120;
         upper.MoveChild(peek, -1);
         upper.MoveChild(confirm, -1);
+        // Playtest 28-1: the numbers and badges are drawn now, before the first frame shows the screen. They used to
+        // appear one frame later.
+        interaction.Refresh();
+        ScryLog.Info($"screen ready in {ScryLog.Ms(opened)} (holders={interaction.Grid.CurrentlyDisplayedCardHolders.Count()})");
+        interaction.Opened = opened;
 
         try
         {
@@ -89,24 +109,28 @@ internal static partial class ScrySelection
             var indices = current.Select((card, index) => (card, index)).ToDictionary(pair => pair.card, pair => pair.index);
             return interaction.Order.Select(card => indices[card] * 2 + (discarded.Contains(card) ? 1 : 0)).ToList();
         }
-        catch (OperationCanceledException) { return []; }
+        catch (OperationCanceledException) { ScryLog.Info("cancelled"); return []; }
         finally
         {
             if (GodotObject.IsInstanceValid(interaction.Grid)) interaction.ClearDecorations();
+            ScryLog.Info($"closed after {ScryLog.Ms(opened)}");
         }
     }
 
-    // Playtest 28: the prompts have two lines. The native label is sized for one, so its box grows upwards by a line
-    // and its text may wrap; the font size stays the game's.
+    // Playtest 28: the prompts have two lines. The native label is sized for one, so its box grows upwards by a line;
+    // the font size stays the game's.
+    // Playtest 28-1: the label keeps the game's wrapping. Turning word wrap on let its container shrink it to almost
+    // no width, so the prompt became a narrow vertical column of letters. The lines break at the prompt's own line
+    // break instead. The prompt also lets the mouse through, so it can't keep a card under it from being hovered.
     private static void FitTwoLinePrompt(NCombatPileCardSelectScreen screen)
     {
         try
         {
             if (screen._infoLabel is not { } label) return;
+            PassMouseThrough(screen, label);
             var font = label.GetThemeFont("normal_font");
             int size = label.GetThemeFontSize("normal_font_size");
             float line = font is not null && size > 0 ? font.GetHeight(size) : 32;
-            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             label.ScrollActive = false;
             float needed = line * 2 + 6;
             if (label.Size.Y < needed)
@@ -120,6 +144,19 @@ internal static partial class ScrySelection
         catch (Exception error)
         {
             MainFile.Logger.Warn($"Could not fit the Scry prompt: {error.Message}");
+        }
+    }
+
+    // The label and the boxes around it, up to the screen, ignore the mouse, except a box that holds a button.
+    private static void PassMouseThrough(NCombatPileCardSelectScreen screen, Control label)
+    {
+        var buttons = new[] { screen.GetNodeOrNull<Control>("%Confirm"), screen.GetNodeOrNull<Control>("%PeekButton") }
+            .Where(button => button is not null).ToArray();
+        label.MouseFilter = Control.MouseFilterEnum.Ignore;
+        for (var node = label.GetParent(); node is Control box && node != screen; node = node.GetParent())
+        {
+            if (buttons.Any(button => box.IsAncestorOf(button!))) break;
+            box.MouseFilter = Control.MouseFilterEnum.Ignore;
         }
     }
 
@@ -171,7 +208,9 @@ internal static partial class ScrySelection
         internal bool HighlightEdges { get; init; }
         internal bool FromBottom { get; init; }
         internal int PileCount { get; init; }
-        private readonly Dictionary<NCard, Label> _numbers = [];
+        internal ulong Opened { get; set; }
+        private bool _loggedFirstFrame;
+        private readonly Dictionary<NGridCardHolder, Label> _numbers = [];
 
         internal void ResetGrid()
         {
@@ -195,14 +234,25 @@ internal static partial class ScrySelection
             _numbers.Clear();
         }
 
+        // Playtest 28-1: while a card is dragged, the numbers already show the order it would leave.
+        private List<CardModel> DisplayedOrder()
+        {
+            if (_dragged is null || _to == _from || (uint)_from >= Order.Count || (uint)_to >= Order.Count) return Order;
+            var order = Order.ToList();
+            var card = order[_from];
+            order.RemoveAt(_from);
+            order.Insert(_to, card);
+            return order;
+        }
+
         // Playtest 28: each Scried card shows where it will be in the Draw Pile once the Scry ends, with the top card
         // as 1, like Rewind and Delay the Inevitable. Cards marked for discard show no number.
-        private Dictionary<CardModel, int> Positions(List<CardModel> selected)
+        private Dictionary<CardModel, int> Positions(List<CardModel> order, List<CardModel> selected)
         {
             var positions = new Dictionary<CardModel, int>();
-            var kept = Order.Where(card => !selected.Contains(card)).ToList();
-            int total = PileCount - (Order.Count - kept.Count);
-            var edge = HighlightEdges && kept.Count > 1 && kept[^1] == Order[^1] ? kept[^1] : null;
+            var kept = order.Where(card => !selected.Contains(card)).ToList();
+            int total = PileCount - (order.Count - kept.Count);
+            var edge = HighlightEdges && kept.Count > 1 && kept[^1] == order[^1] ? kept[^1] : null;
             var main = kept.Where(card => card != edge).ToList();
             int first = FromBottom ? total - main.Count + 1 : 1;
             for (int i = 0; i < main.Count; i++) positions[main[i]] = first + i;
@@ -210,49 +260,64 @@ internal static partial class ScrySelection
             return positions;
         }
 
-        private void ShowNumber(NCard visual, int? position)
+        // Playtest 28-1: the number sits on the far right side of the card, in the label Rewind and Delay the
+        // Inevitable use (DeckOrderLabel). It belongs to the card's holder, so it moves with a dragged card.
+        private void ShowNumber(NGridCardHolder holder, int? position)
         {
-            if (!_numbers.TryGetValue(visual, out var label) || !GodotObject.IsInstanceValid(label))
+            if (!_numbers.TryGetValue(holder, out var label) || !GodotObject.IsInstanceValid(label))
             {
                 if (position is null) return;
-                label = new Label
-                {
-                    Name = "ChronoskimmerScryOrder", MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 4,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                };
-                if (visual._titleLabel?.GetThemeFont("font") is { } font) label.AddThemeFontOverride("font", font);
-                label.AddThemeFontSizeOverride("font_size", 44);
-                label.AddThemeColorOverride("font_color", Colors.White);
-                label.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.05f, 0.1f));
-                label.AddThemeConstantOverride("outline_size", 14);
-                // Above the card's top edge, centred, clear of the cost and the edge badges.
-                label.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-                label.OffsetLeft = -60;
-                label.OffsetRight = 60;
-                label.OffsetTop = -72;
-                label.OffsetBottom = -16;
-                visual.AddChild(label);
-                _numbers[visual] = label;
+                label = DeckOrderLabel.Create() ?? FallbackLabel(holder);
+                label.ZIndex = 4;
+                holder.AddChild(label);
+                _numbers[holder] = label;
+                ScryLog.Info($"number label added (labels={_numbers.Count})");
             }
-            string text = position?.ToString() ?? "";
             // Scry refreshes every frame; only touch the label when its number changes.
-            if (label.Text != text) label.Text = text;
+            DeckOrderLabel.SetText(label, position?.ToString() ?? "");
             bool visible = position is not null;
             if (label.Visible != visible) label.Visible = visible;
+        }
+
+        // Used only if the hand holder's label can't be loaded: the same place, on the right side of the card.
+        private static Label FallbackLabel(NGridCardHolder holder)
+        {
+            var label = new Label
+            {
+                Name = DeckOrderLabel.NodeName, MouseFilter = Control.MouseFilterEnum.Ignore,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (holder.CardNode?._titleLabel?.GetThemeFont("font") is { } font) label.AddThemeFontOverride("font", font);
+            label.AddThemeFontSizeOverride("font_size", 44);
+            label.AddThemeColorOverride("font_color", Colors.White);
+            label.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.05f, 0.1f));
+            label.AddThemeConstantOverride("outline_size", 14);
+            label.OffsetLeft = 120;
+            label.OffsetRight = 200;
+            label.OffsetTop = -30;
+            label.OffsetBottom = 30;
+            return label;
+        }
+
+        internal void Refresh()
+        {
+            try { RefreshHighlights(); }
+            catch (Exception error) { MainFile.Logger.Warn($"Could not refresh the Scry screen: {error.Message}"); }
         }
 
         private void RefreshHighlights()
         {
             var selected = Selected(Grid);
-            var positions = Positions(selected);
+            var order = DisplayedOrder();
+            var positions = Positions(order, selected);
             foreach (var holder in Grid.CurrentlyDisplayedCardHolders)
             {
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
-                ShowNumber(visual, positions.TryGetValue(card, out int position) ? position : null);
+                ShowNumber(holder, positions.TryGetValue(card, out int position) ? position : null);
                 // Contemplate with Aeondust: only its last card has an edge, the top of the Draw Pile.
-                bool? bottom = !HighlightEdges || Order.Count == 0 ? null
-                    : FromBottom ? card == Order[^1] ? false : null
-                    : card == Order[0] ? false : card == Order[^1] ? true : null;
+                bool? bottom = !HighlightEdges || order.Count == 0 ? null
+                    : FromBottom ? card == order[^1] ? false : null
+                    : card == order[0] ? false : card == order[^1] ? true : null;
                 bool rotate = selected.Contains(card);
                 if (!rotate && !bottom.HasValue && !_decorated.Contains(visual)) continue;
                 if (rotate) visual.PivotOffset = visual.Size / 2;
@@ -323,13 +388,17 @@ internal static partial class ScrySelection
         public override void _Process(double delta)
         {
             if (!Grid.IsVisibleInTree()) return;
+            bool logging = ChronoskimmerConfig.DetailedScryLogging;
+            ulong start = logging ? Time.GetTicksUsec() : 0;
             RefreshHighlights();
+            ulong highlighted = logging ? Time.GetTicksUsec() : 0;
             if (LowerGrid is { } lower)
             {
                 ScryLayout.PositionSeam(Grid, lower, Order.Count);
                 _upperFade.Refresh(Grid);
                 _lowerFade.Refresh(lower);
             }
+            if (logging) LogFrame(delta, start, highlighted);
 
             if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
             var pointer = Grid.GetGlobalMousePosition();
@@ -351,6 +420,22 @@ internal static partial class ScrySelection
                 if (target.Holder is not null)
                     slot.Holder.Position = slot.Holder.Position.Lerp(target.Position, Math.Min(1, (float)delta * 20));
             }
+        }
+
+        // Detailed Scry logging: the first frame after opening, and any frame that took long or followed a long gap.
+        private void LogFrame(double delta, ulong start, ulong highlighted)
+        {
+            ulong end = Time.GetTicksUsec();
+            double refresh = (highlighted - start) / 1000.0, seam = (end - highlighted) / 1000.0;
+            if (!_loggedFirstFrame)
+            {
+                _loggedFirstFrame = true;
+                ScryLog.Info($"first frame {(Opened > 0 ? ScryLog.Ms(Opened) : "?")} after opening: delta={delta * 1000:F1} ms "
+                    + $"refresh={refresh:F2} ms seam={seam:F2} ms holders={Grid.CurrentlyDisplayedCardHolders.Count()} labels={_numbers.Count}");
+            }
+            else if (delta > 0.05 || refresh + seam > 4)
+                ScryLog.Info($"slow frame: delta={delta * 1000:F1} ms refresh={refresh:F2} ms seam={seam:F2} ms "
+                    + $"fps={Engine.GetFramesPerSecond()} dragging={_dragged is not null}");
         }
 
         private void UpdateSlot(NGridCardHolder dragged, Vector2 pointer)
@@ -382,7 +467,10 @@ internal static partial class ScrySelection
             }
             Order.RemoveAt(_from);
             Order.Insert(_to, card);
+            ulong start = Time.GetTicksUsec();
             ResetGrid();
+            Refresh();
+            ScryLog.Info($"moved a card from {_from + 1} to {_to + 1}; grid rebuilt in {ScryLog.Ms(start)}");
         }
     }
 }
