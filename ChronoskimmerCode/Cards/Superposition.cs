@@ -16,11 +16,17 @@ namespace Chronoskimmer.ChronoskimmerCode.Cards;
 // The game has no target type for "an enemy or yourself", so the card uses AnyEnemy and the patches below
 // also let the owner be hovered and chosen. While a target is hovered, and when the card is played, the card's
 // type follows the target, so hooks that count Attacks or Skills see the right type and the frame updates.
+internal enum SuperpositionArt { Split, Offense, Defense }
+
 [CustomID("CHRONOSKIMMER-SUPERPOSITION")]
 public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     private CardType _shownType = CardType.Skill;
     public override CardType Type => _shownType;
+
+    // Issue #97: which supplied artwork the portrait shows. Untargeted, the two are side by side (offense on the
+    // Attack-shaped left half, defense on the Skill-shaped right half); a target picks one, shown full size.
+    internal SuperpositionArt ShownArt { get; private set; } = SuperpositionArt.Split;
 
     protected override int DamageDisplayValue => 2;
     protected override int BlockDisplayValue => 1;
@@ -28,10 +34,14 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
 
     internal bool TargetsOwner(Creature? target) => target is not null && target == Owner.Creature;
 
-    internal void ShowAs(CardType type)
+    // Used by SuperpositionArtwork to read the native Attack frame while the card shows as a Skill.
+    internal void SetTypeQuietly(CardType type) => _shownType = type;
+
+    private void Show(CardType type, SuperpositionArt art)
     {
-        if (Type == type) return;
+        if (Type == type && ShownArt == art) return;
         _shownType = type;
+        ShownArt = art;
         try
         {
             if (NCard.FindOnTable(this, null) is { } node && GodotObject.IsInstanceValid(node)) node.Reload();
@@ -42,8 +52,13 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
         }
     }
 
+    internal void ShowUntargeted() => Show(CardType.Skill, SuperpositionArt.Split);
+
     internal void ShowFor(Creature? target)
-        => ShowAs(target is null || TargetsOwner(target) ? CardType.Skill : CardType.Attack);
+    {
+        if (target is null || TargetsOwner(target)) Show(CardType.Skill, SuperpositionArt.Defense);
+        else Show(CardType.Attack, SuperpositionArt.Offense);
+    }
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -60,10 +75,10 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
         CardCmd.PreviewCardPileAdd(await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, creator: Owner));
     }
 
-    // The card goes back to being a Skill when it returns to the hand or Draw Pile.
+    // The card goes back to being a Skill, with both artworks, when it returns to the hand or Draw Pile.
     public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
     {
-        if (card == this && Pile?.Type is PileType.Hand or PileType.Draw) ShowAs(CardType.Skill);
+        if (card == this && Pile?.Type is PileType.Hand or PileType.Draw) ShowUntargeted();
         return Task.CompletedTask;
     }
 
@@ -114,7 +129,7 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
     {
         private static void Postfix(NCardPlay __instance)
         {
-            if (__instance.Card is Superposition card && card.Pile?.Type != PileType.Play) card.ShowAs(CardType.Skill);
+            if (__instance.Card is Superposition card && card.Pile?.Type != PileType.Play) card.ShowUntargeted();
         }
     }
 
