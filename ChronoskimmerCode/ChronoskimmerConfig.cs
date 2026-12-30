@@ -5,9 +5,8 @@ namespace Chronoskimmer.ChronoskimmerCode;
 [ConfigHoverTipsByDefault]
 internal sealed class ChronoskimmerConfig : SimpleModConfig
 {
+    // Playtest 29: the defaults are the playtester's settings, and the log toggles have their own Logging section.
     [ConfigSection("Basic")]
-    public static bool TraceDeferredDamage { get; set; }
-
     public static bool StatIcons { get; set; } = true;
 
     [ConfigTextInput(MaxLength = 32)]
@@ -29,12 +28,8 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconVerticalOffset { get; set; } = -16f;
 
-    public static bool DetailedScryLogging { get; set; }
-
     [ConfigSection("DelayedDamageVfx")]
     public static bool DelayedDamageEffects { get; set; } = true;
-
-    public static bool OrbPhysicsLogging { get; set; }
 
     public static bool DraggableOrbs { get; set; } = true;
 
@@ -60,7 +55,7 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     public static float OrbSizeMultiplier { get; set; } = 2f;
 
     [ConfigSlider(-200, 200, 1)]
-    public static float AreaOrbHeightOffset { get; set; } = -60f;
+    public static float AreaOrbHeightOffset { get; set; } = -70f;
 
     [ConfigSlider(0, 400, 5, Format = "{0:0}%")]
     public static float OrbDepthPercent { get; set; } = 100f;
@@ -82,6 +77,13 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
     public static float OrbitTiltPercent { get; set; } = 10f;
+
+    [ConfigSection("Logging")]
+    public static bool TraceDeferredDamage { get; set; }
+
+    public static bool DetailedScryLogging { get; set; }
+
+    public static bool OrbPhysicsLogging { get; set; }
 
     [ConfigIgnore]
     public static float OrbJumpAcceleration => 90f * OrbJumpAccelerationPercent;

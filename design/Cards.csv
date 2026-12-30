@@ -10,7 +10,7 @@ Ripple in Time,Common,Attack,1,Deal 7 (11) Delayed damage to all enemies. Gain 4
 Prescient Defend,Common,Skill,2,Gain 8 (10) block and 8 (10) Delayed block. Scry 2 (3).,,
 Prescient Strike,Common,Attack,2,Deal 11 (13) damage and 11 (13) Delayed damage. Scry 3 (5).,,
 Recurring Disaster,Common,Attack,1,Deal 9 (12) damage to all enemies. Shuffle this card into your draw pile.,,
-Vivid Visions,Common,Skill,0,Scry 3 (5). You may put a card from the discard pile on top of your deck.,Exhaust,
+Vivid Visions,Common,Skill,0,Scry 3 (5). You may put a card from the Discard pile on top of your Draw pile.,Exhaust,
 Branching Paths,Common,Skill,1,"Discover an uncommon card between an attack, skill and power (It costs 1 less until played).",Exhaust,"If Curiosity is in play, additional options should cycle through the same card types in the same order."
 Carve Future,Common,Attack,1,Deal 7 (10) damage. The next card you play costs 1 less energy.,,
 Déjà vu,Common,Skill,1,Gain 7 (10) block. Put the next card you play this turn on top of your Draw Pile.,,
@@ -46,7 +46,7 @@ Accelerate,Uncommon,Skill,1,Draw 2 cards. You deal and take 50% extra damage thi
 Better Tomorrow ,Uncommon,Skill,1,Gain 8 (11) Delayed block. Gain 2 energy next turn.,,
 Tempus Fugit ,Uncommon,Attack,1,Deal 1 damage. Trigger Delayed damage on the target without consuming it.,(Retain),
 Contemplate,Uncommon,Skill,0,Scry 2 (4). Draw 1 card. This card Scries and draws from the bottom of the deck.,Exhaust.,
-Perfect Timing,Uncommon,Attack,1,"Deal 11 (14) damage. If this kills the enemy, gain 1 (2) energy and Discover a card. ",,
+Perfect Timing,Uncommon,Attack,2,"Deal 18 (21) damage. If this kills an enemy, gain 2 (3) energy and Discover a card. ",,
 Slow Down!,Uncommon,Skill,2,Apply Slow and 2 Weak to the enemy. Gain 2 (1) weak.,Exhaust.,
 Contingency Plan,Uncommon,Power,1,"Gain 7 (9) Delayed block. At the end of combat, regain up to 7 (9) hp lost this combat.",,The effect should show both the maximum and expected healing values.
 Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain,
@@ -86,7 +86,7 @@ Shape Reality,Ancient,Skill,3 (2),Change \(almost\) any number on the screen by 
 Event Horizon,Ancient,Attack,1,Deal 20 (25) Delayed damage 2 times to all enemies.,,
 ...Patience,Token,Attack,0,Deal 15 (20) Delayed damage to ALL enemies. Gain 10 (15) Delayed block.,Buried. Exhaust.,
 ...NOW!,Token,Attack,1,Deal 7 (10) damage and Delayed damage X times.,,
-Protect,"Multiplayer, Uncommon",Skill,2,Target player gains 13 (16) block.,Retain.,
+Protect,"Multiplayer, Uncommon",Skill,2,Target ally gains 13 (16) block.,Retain.,
 Group Meditation,"Multiplayer, Uncommon",Skill,0,All players Scry 4 (6).,,
 Improvise!,"Multiplayer, Uncommon",Skill,1,Target ally Discovers a card of any color. It's free until played,Exhaust (-Exhaust),
 ...Heals All Wounds,"Multiplayer, Rare",Skill,2,"Target ally regains 6 (9) HP. If they are dead, resurrect them.",Exhaust,Can only target other players. Should be able to target dead players.

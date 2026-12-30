@@ -26,6 +26,78 @@ internal static class ScryLog
     }
 
     internal static string Ms(ulong sinceUsec) => $"{(Time.GetTicksUsec() - sinceUsec) / 1000.0:F2} ms";
+
+    // Playtest 29: the 28-1 logs show one frame of about 135 ms after most openings, while the mod's own work in that
+    // frame took under 0.1 ms. To find what the frame spends its time on, the log now also gives, from the opening
+    // to the slow frame: the frame number, garbage collections, new nodes and objects, texture and video memory, and
+    // the time the game's card grids spent setting up their cards.
+    internal sealed class Snapshot
+    {
+        internal readonly ulong Usec = Time.GetTicksUsec();
+        internal readonly ulong Frame = Engine.GetProcessFrames();
+        private readonly int[] _collections = [GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2)];
+        private readonly double _nodes = Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
+        private readonly double _objects = Performance.GetMonitor(Performance.Monitor.ObjectCount);
+        private readonly double _texture = Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed);
+        private readonly double _video = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed);
+        private readonly double _grid = GridMs;
+
+        internal string Since()
+        {
+            static string Mb(double bytes) => $"{bytes / (1024 * 1024):+0.0;-0.0;0} MB";
+            return $"frame +{Engine.GetProcessFrames() - Frame}, {Ms(Usec)} since opening; "
+                + $"GC +{GC.CollectionCount(0) - _collections[0]}/+{GC.CollectionCount(1) - _collections[1]}/+{GC.CollectionCount(2) - _collections[2]} (gen 0/1/2); "
+                + $"nodes +{Performance.GetMonitor(Performance.Monitor.ObjectNodeCount) - _nodes:0}, "
+                + $"objects +{Performance.GetMonitor(Performance.Monitor.ObjectCount) - _objects:0}; "
+                + $"texture memory {Mb(Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed) - _texture)}, "
+                + $"video memory {Mb(Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) - _video)}; "
+                + $"card grid setup {GridMs - _grid:F2} ms; "
+                + $"process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} ms, "
+                + $"draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0}";
+        }
+    }
+
+    // Time spent in the game's card grid setup (NCardGrid), counted only while Detailed Scry logging is on.
+    internal static double GridMs;
+
+    // Patched one method at a time from MainFile, so a method the game renames can't stop the mod's other patches.
+    internal static class TimeGridSetup
+    {
+        internal static void Apply(Harmony harmony)
+        {
+            var prefix = new HarmonyMethod(AccessTools.Method(typeof(TimeGridSetup), nameof(Prefix)));
+            var postfix = new HarmonyMethod(AccessTools.Method(typeof(TimeGridSetup), nameof(Postfix)));
+            foreach (var method in AccessTools.GetDeclaredMethods(typeof(NCardGrid)).Where(method => method.Name is
+                         "SetCards" or "InitGrid" or "ReallocateAll" or "ReallocateAbove" or "ReallocateBelow"
+                         or "AllocateCardHolders" or "ReflowColumns" or "UpdateGridPositions"
+                     && !method.IsGenericMethodDefinition && !method.IsAbstract))
+            {
+                try { harmony.Patch(method, prefix: prefix, postfix: postfix); }
+                catch (Exception error) { MainFile.Logger.Warn($"Could not time NCardGrid.{method.Name}: {error.Message}"); }
+            }
+        }
+
+        // Setup methods call each other: only the outermost call is counted.
+        private static int _depth;
+
+        private static void Prefix(out ulong __state)
+        {
+            __state = ChronoskimmerConfig.DetailedScryLogging ? Time.GetTicksUsec() : 0;
+            if (__state != 0) _depth++;
+        }
+
+        private static void Postfix(NCardGrid __instance, ulong __state, System.Reflection.MethodBase __originalMethod)
+        {
+            if (__state == 0) return;
+            _depth = Math.Max(0, _depth - 1);
+            if (_depth > 0) return;
+            double ms = (Time.GetTicksUsec() - __state) / 1000.0;
+            GridMs += ms;
+            if (ms > 8 && (__instance.HasMeta("chronoskimmer_scry_grid") || __instance.HasMeta("chronoskimmer_scry_lower")))
+                Info($"card grid {__originalMethod.Name} took {ms:F2} ms "
+                    + $"({(__instance.HasMeta("chronoskimmer_scry_lower") ? "unseen cards" : "Scried cards")})");
+        }
+    }
 }
 
 internal static partial class ScrySelection
@@ -44,6 +116,9 @@ internal static partial class ScrySelection
     {
         if (NOverlayStack.Instance is not { } overlays || current.Count == 0) return [];
         ulong opened = Time.GetTicksUsec();
+        var snapshot = ChronoskimmerConfig.DetailedScryLogging ? new ScryLog.Snapshot() : null;
+        // Playtest 29: Scry plays the supplied scry sound as its screen opens.
+        ModSounds.PlayQuiet(ModSounds.Scry);
         ScryLog.Info($"open: scried={current.Count} unknown={unknown.Count} pile={pile.Cards.Count} edges={highlightEdges} fromBottom={fromBottom}");
         NPlayerHand.Instance?.CancelAllCardPlay();
         int pileCount = pile.Cards.Count;
@@ -70,11 +145,15 @@ internal static partial class ScrySelection
         {
             _gridScene ??= GD.Load<PackedScene>("res://scenes/cards/card_grid.tscn");
             var lowerGrid = _gridScene.Instantiate<NCardGrid>();
+            lowerGrid.SetMeta("chronoskimmer_scry_lower", true);
             upper.AddChild(lowerGrid);
             upper.MoveChild(lowerGrid, interaction.Grid.GetIndex() + 1);
             lowerGrid.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             lowerGrid.SetAnchorAndOffset(Side.Left, interaction.Grid.AnchorLeft, interaction.Grid.OffsetLeft);
             lowerGrid.SetAnchorAndOffset(Side.Right, interaction.Grid.AnchorRight, interaction.Grid.OffsetRight);
+            // Playtest 29: the seam is placed before the unseen cards are added, so the lower grid gets its final size
+            // first. A grid that is resized afterwards can lay all of its cards out again.
+            ScryLayout.PositionSeam(interaction.Grid, lowerGrid, current.Count);
             lowerGrid.SetCards(unknown, PileType.Draw, [SortingOrders.Ascending]);
             lowerGrid.HolderAltPressed += holder =>
             {
@@ -102,6 +181,7 @@ internal static partial class ScrySelection
         interaction.Refresh();
         ScryLog.Info($"screen ready in {ScryLog.Ms(opened)} (holders={interaction.Grid.CurrentlyDisplayedCardHolders.Count()})");
         interaction.Opened = opened;
+        interaction.Snapshot = snapshot;
 
         try
         {
@@ -209,6 +289,7 @@ internal static partial class ScrySelection
         internal bool FromBottom { get; init; }
         internal int PileCount { get; init; }
         internal ulong Opened { get; set; }
+        internal ScryLog.Snapshot? Snapshot { get; set; }
         private bool _loggedFirstFrame;
         private readonly Dictionary<NGridCardHolder, Label> _numbers = [];
 
@@ -277,6 +358,26 @@ internal static partial class ScrySelection
             DeckOrderLabel.SetText(label, position?.ToString() ?? "");
             bool visible = position is not null;
             if (label.Visible != visible) label.Visible = visible;
+            if (visible) PlaceNumber(holder, label);
+        }
+
+        private const string BaseMeta = "chronoskimmer_label_base";
+
+        // Playtest 29: the number keeps the place it has on Delay the Inevitable's cards. There the label sits in the
+        // card's holder at its native offset from the card. Here the same offset is taken from the card as it is shown
+        // in the grid (its position and scale inside the holder), so the number lands on the same spot of the card
+        // and has the same size relative to it, whatever scale the grid shows its cards at.
+        private static void PlaceNumber(NGridCardHolder holder, Label label)
+        {
+            if (holder.CardNode is not { } card || !GodotObject.IsInstanceValid(card)) return;
+            if (!label.HasMeta(BaseMeta)) label.SetMeta(BaseMeta, label.Position);
+            var offset = label.GetMeta(BaseMeta).AsVector2();
+            var local = holder.GetGlobalTransform().AffineInverse() * card.GetGlobalTransform();
+            var scale = local.Scale;
+            if (scale.X <= 0.01f || scale.Y <= 0.01f) scale = Vector2.One;
+            var position = local.Origin + offset * scale;
+            if (label.Position != position) label.Position = position;
+            if (label.Scale != scale) label.Scale = scale;
         }
 
         // Used only if the hand holder's label can't be loaded: the same place, on the right side of the card.
@@ -431,11 +532,14 @@ internal static partial class ScrySelection
             {
                 _loggedFirstFrame = true;
                 ScryLog.Info($"first frame {(Opened > 0 ? ScryLog.Ms(Opened) : "?")} after opening: delta={delta * 1000:F1} ms "
-                    + $"refresh={refresh:F2} ms seam={seam:F2} ms holders={Grid.CurrentlyDisplayedCardHolders.Count()} labels={_numbers.Count}");
+                    + $"refresh={refresh:F2} ms seam={seam:F2} ms holders={Grid.CurrentlyDisplayedCardHolders.Count()} labels={_numbers.Count}"
+                    + (LowerGrid is { } lower ? $" unseen holders={lower.CurrentlyDisplayedCardHolders.Count()}" : "")
+                    + (Snapshot is { } first ? $"; {first.Since()}" : ""));
             }
             else if (delta > 0.05 || refresh + seam > 4)
                 ScryLog.Info($"slow frame: delta={delta * 1000:F1} ms refresh={refresh:F2} ms seam={seam:F2} ms "
-                    + $"fps={Engine.GetFramesPerSecond()} dragging={_dragged is not null}");
+                    + $"fps={Engine.GetFramesPerSecond()} dragging={_dragged is not null}"
+                    + (Snapshot is { } snapshot ? $"; {snapshot.Since()}" : ""));
         }
 
         private void UpdateSlot(NGridCardHolder dragged, Vector2 pointer)

@@ -152,6 +152,8 @@ public sealed class Omniscience() : ChronoskimmerCard(4, CardType.Skill, CardRar
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
+        // Playtest 29: a page turns when it is played.
+        UI.ModSounds.Play(UI.ModSounds.BookPageTurn);
         // Playtest 26: the buff appears before the selection screen opens, not after the card is chosen.
         var replay = await CardReplayPower.Begin(context, this);
         var chosen = await Select(context, PileType.Draw);
