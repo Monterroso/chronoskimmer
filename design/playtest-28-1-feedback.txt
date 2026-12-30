@@ -1,0 +1,39 @@
+# Artwork
+
+Added artwork for Perfect Timing.
+
+# Scry
+
+Add an option for detailed Scry logging to investigate any performance issues.
+The new functionality rendering the order numbers may cause lag: the numbers appear a frame after the Scry menu is opened, causing a brief freeze frame. It could also be the case that the lag was already present, and rendering numbers coincides with it.
+
+The Scry prompt now shows a distorted vertical line of text instead of the expected 2 lines of text. See the attached screenshot.
+Make it so the prompt is transparent to the mouse cursor as currently it can prevent cards from being hovered if it's covering them.
+
+The number showing the card order should be on the far right side of the card instead of its center. Refer to Delay the Inevitable or Rewind for an example.
+Change the numbers dynamically as the cards are being dragged.
+
+# Cards
+
+Adjust the text prompt of Delay the Inevitable to have a line break between sentences like for Rewind.
+When cards are selected in these prompts, the number appears in the spot where the card is moving towards rather than the card itself, resulting in the number appearing before a card gets positioned next to it.
+Add dragging functionality similar to Scrying so that the cards can be rearranged after being selected.
+
+Adjust Perfect Timing to not use the Fatal keyword so that it works on minions.
+
+Adjust multiplayer cards that specify "ally" to only work on other players.
+Protect can target any player, including its owner.
+
+# Sounds
+
+Perfect Timing should use anvil-drop.ogg with a 1% chance to use jixaw-metal-pipe.ogg instead. Sync the sound across clients in multiplayer.
+
+# Clarifications
+
+Spacy Sound refers to bell-tense.ogg
+
+clock-ticking-rough sounds are attributed to Tick Tock Clock.
+
+The "6th" example was referring to the interaction with Aeondust, but was also meant as a generic example in case the card is changed later.
+
+Using character name colors fore Delayed damage is appropriate for now.

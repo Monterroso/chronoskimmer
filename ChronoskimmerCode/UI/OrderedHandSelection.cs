@@ -14,7 +14,7 @@ using MegaCrit.Sts2.addons.mega_text;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
-internal static class OrderedHandSelection
+internal static partial class OrderedHandSelection
 {
     internal static async Task<int> MoveToTop(PlayerChoiceContext context, CardModel source, bool required)
     {
@@ -63,6 +63,8 @@ internal static class OrderedHandSelection
         {
             if (source is not (Rewind or DelayTheInevitable)) return;
             Callable.From(() => RaiseHeader(__instance)).CallDeferred();
+            if (__instance.GetNodeOrNull<HandOrderControls>(nameof(HandOrderControls)) is null)
+                __instance.AddChild(new HandOrderControls { Name = nameof(HandOrderControls), Hand = __instance });
         }
     }
 
@@ -88,6 +90,8 @@ internal static class OrderedHandSelection
         float needed = Math.Max(lineHeight * lines, header.GetContentHeight());
         float grow = Math.Max(lineHeight * (lines - 1), needed - header.Size.Y);
         if (grow <= 0) return;
+        // Playtest 28-1: the grown prompt lets the mouse through to the cards under it.
+        header.MouseFilter = Control.MouseFilterEnum.Ignore;
         hand.SetMeta(HeaderClipMeta, header.ClipContents);
         hand.SetMeta(HeaderScrollMeta, header.ScrollActive);
         header.ScrollActive = false;
@@ -117,6 +121,11 @@ internal static class OrderedHandSelection
             if (__instance.HasMeta("chronoskimmer_ordered_hand"))
                 __instance.RemoveMeta("chronoskimmer_ordered_hand");
             RestoreHeader(__instance);
+            if (__instance.GetNodeOrNull<HandOrderControls>(nameof(HandOrderControls)) is { } controls)
+            {
+                controls.Finish();
+                controls.QueueFree();
+            }
         }
     }
 
@@ -135,7 +144,7 @@ internal static class OrderedHandSelection
             {
                 if (native.Duplicate((int)(Node.DuplicateFlags.Scripts | Node.DuplicateFlags.Groups)) is not Label label)
                     return;
-                label.Name = "ChronoskimmerDeckOrder";
+                label.Name = DeckOrderLabel.NodeName;
                 label.MouseFilter = Control.MouseFilterEnum.Ignore;
                 label.Show();
                 __result.AddChild(label);
@@ -163,17 +172,7 @@ internal static class OrderedHandSelection
     {
         if (NPlayerHand.Instance?.HasMeta("chronoskimmer_ordered_hand") != true || node.GetParent() is not { } parent)
             return;
-        int position = 0;
-        foreach (var holder in parent.GetChildren().OfType<NSelectedHandCardHolder>())
-        {
-            if (removed && holder == node) continue;
-            position++;
-            switch (holder.GetNodeOrNull<Label>("ChronoskimmerDeckOrder"))
-            {
-                case MegaLabel mega: mega.SetTextAutoSize(position.ToString()); break;
-                case { } label: label.Text = position.ToString(); break;
-            }
-        }
+        Renumber(parent.GetChildren().OfType<NSelectedHandCardHolder>().Where(holder => !removed || holder != node));
         // The native confirm button and selected-card layout refresh after the change.
         if (NPlayerHand.Instance is { } hand)
             Callable.From(() =>
@@ -182,5 +181,186 @@ internal static class OrderedHandSelection
                 hand.RefreshSelectModeConfirmButton();
                 hand._selectedHandCardContainer.RefreshHolderPositions();
             }).CallDeferred();
+    }
+
+    private static void Renumber(IEnumerable<NSelectedHandCardHolder> holders)
+    {
+        int position = 0;
+        foreach (var holder in holders)
+        {
+            position++;
+            if (holder.GetNodeOrNull<Label>(DeckOrderLabel.NodeName) is { } label)
+                DeckOrderLabel.SetText(label, position.ToString());
+        }
+    }
+
+    // Playtest 28-1, while Rewind's or Delay the Inevitable's selection is open:
+    // - Each selected card's number moves with the card. The native holder is placed where the card is going and the
+    //   card slides into it, so a number fixed to the holder was shown there before the card arrived.
+    // - A selected card can be dragged to another place in the row, as in Scry. The other cards make room, the
+    //   numbers follow the order the drop would leave, and the drop reorders the selection itself, so the cards go
+    //   onto the Draw Pile in the order shown. A short click still returns a card to the hand.
+    private sealed partial class HandOrderControls : Node
+    {
+        private const string BaseMeta = "chronoskimmer_label_base";
+        internal NPlayerHand Hand { get; init; } = null!;
+        private NSelectedHandCardHolder? _pressed;
+        private Vector2 _pressPosition;
+        private Vector2 _grabOffset;
+        private NSelectedHandCardHolder? _dragged;
+        private (NSelectedHandCardHolder Holder, Vector2 Position)[] _slots = [];
+        private int _from;
+        private int _to;
+
+        private Control? Container => GodotObject.IsInstanceValid(Hand) ? Hand._selectedHandCardContainer : null;
+
+        private List<NSelectedHandCardHolder> Holders()
+            => Container?.GetChildren().OfType<NSelectedHandCardHolder>()
+                .Where(holder => GodotObject.IsInstanceValid(holder) && !holder.IsQueuedForDeletion()).ToList() ?? [];
+
+        public override void _Process(double delta)
+        {
+            if (Container is not { } container || !container.IsVisibleInTree()) return;
+            foreach (var holder in Holders()) FollowCard(holder);
+            if (_dragged is not { } dragged || !GodotObject.IsInstanceValid(dragged)) return;
+            var pointer = container.GetGlobalMousePosition();
+            if (!Input.IsMouseButtonPressed(MouseButton.Left))
+            {
+                UpdateSlot(pointer);
+                FinishDrag(commit: true);
+                return;
+            }
+            dragged.GlobalPosition = pointer + _grabOffset;
+            UpdateSlot(pointer);
+            for (int index = 0; index < _slots.Length; index++)
+            {
+                if (index == _from || !GodotObject.IsInstanceValid(_slots[index].Holder)) continue;
+                int destination = index > _from && index <= _to ? index - 1 : index < _from && index >= _to ? index + 1 : index;
+                var holder = _slots[index].Holder;
+                holder.Position = holder.Position.Lerp(_slots[destination].Position, Math.Min(1, (float)delta * 20));
+            }
+        }
+
+        // The label keeps its place on the card: the card's offset inside its holder is added to it.
+        private static void FollowCard(NSelectedHandCardHolder holder)
+        {
+            if (holder.GetNodeOrNull<Label>(DeckOrderLabel.NodeName) is not { } label) return;
+            if (!label.HasMeta(BaseMeta)) label.SetMeta(BaseMeta, label.Position);
+            var offset = holder.CardNode is { } card && GodotObject.IsInstanceValid(card) ? card.Position : Vector2.Zero;
+            var position = label.GetMeta(BaseMeta).AsVector2() + offset;
+            if (label.Position != position) label.Position = position;
+        }
+
+        public override void _Input(InputEvent input)
+        {
+            if (Container is not { } container || !container.IsVisibleInTree() || !Hand.IsInCardSelection)
+            {
+                FinishDrag(commit: false);
+                return;
+            }
+            var pointer = container.GetGlobalMousePosition();
+            if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+            {
+                if (button.Pressed)
+                {
+                    _pressed = FindHolder(GetViewport().GuiGetHoveredControl());
+                    _pressPosition = pointer;
+                    _grabOffset = (_pressed?.GlobalPosition ?? pointer) - pointer;
+                }
+                else
+                {
+                    bool dragging = _dragged is not null;
+                    if (dragging) UpdateSlot(pointer);
+                    FinishDrag(commit: true);
+                    // The release would otherwise click the card and return it to the hand.
+                    if (dragging) GetViewport().SetInputAsHandled();
+                }
+            }
+            else if (_pressed is not null && _dragged is null && input is InputEventMouseMotion
+                && pointer.DistanceSquaredTo(_pressPosition) > 100f)
+            {
+                BeginDrag();
+                if (_dragged is not null) GetViewport().SetInputAsHandled();
+            }
+        }
+
+        private NSelectedHandCardHolder? FindHolder(Node? hovered)
+        {
+            for (; hovered is not null && hovered != Hand; hovered = hovered.GetParent())
+                if (hovered is NSelectedHandCardHolder holder && holder.GetParent() == Container) return holder;
+            return null;
+        }
+
+        private void BeginDrag()
+        {
+            var holders = Holders();
+            if (_pressed is not { } pressed || holders.IndexOf(pressed) is var from && from < 0 || holders.Count < 2) return;
+            _from = from;
+            _to = from;
+            _slots = holders.Select(holder => (holder, holder.Position)).ToArray();
+            _dragged = pressed;
+            pressed.Hitbox.SetEnabled(false);
+            pressed.ZIndex = 100;
+        }
+
+        private void UpdateSlot(Vector2 pointer)
+        {
+            if (_dragged is not { } dragged || _slots.Length == 0 || dragged.GetParent() is not Control parent) return;
+            var local = parent.GetGlobalTransformWithCanvas().AffineInverse() * pointer;
+            int to = Enumerable.Range(0, _slots.Length).MinBy(index => _slots[index].Position.DistanceSquaredTo(local));
+            if (to == _to) return;
+            _to = to;
+            var order = _slots.Select(slot => slot.Holder).ToList();
+            order.RemoveAt(_from);
+            order.Insert(_to, dragged);
+            Renumber(order);
+        }
+
+        internal void Finish() => FinishDrag(commit: false);
+
+        private void FinishDrag(bool commit)
+        {
+            _pressed = null;
+            if (_dragged is not { } dragged) return;
+            _dragged = null;
+            foreach (var slot in _slots)
+                if (GodotObject.IsInstanceValid(slot.Holder)) slot.Holder.Position = slot.Position;
+            if (GodotObject.IsInstanceValid(dragged))
+            {
+                dragged.ZIndex = 0;
+                dragged.Hitbox.SetEnabled(true);
+            }
+            var holders = _slots.Select(slot => slot.Holder).ToList();
+            _slots = [];
+            if (commit && _to != _from && Container is { } container && GodotObject.IsInstanceValid(dragged))
+            {
+                holders.RemoveAt(_from);
+                holders.Insert(_to, dragged);
+                Reorder(container, holders);
+            }
+            Renumber(Holders());
+        }
+
+        // The holders change places in the container, and the native selection list takes the same order: it is the
+        // order the cards are returned in, and the one sent to the other players.
+        private void Reorder(Control container, List<NSelectedHandCardHolder> holders)
+        {
+            try
+            {
+                int first = holders.Where(GodotObject.IsInstanceValid).Min(holder => holder.GetIndex());
+                for (int i = 0; i < holders.Count; i++)
+                    if (GodotObject.IsInstanceValid(holders[i])) container.MoveChild(holders[i], first + i);
+                var order = holders.Select(holder => holder.CardNode?.Model).ToList();
+                var selected = Hand._selectedCards;
+                var sorted = selected.OrderBy(card => order.IndexOf(card) is var index && index < 0 ? int.MaxValue : index).ToList();
+                selected.Clear();
+                selected.AddRange(sorted);
+                Hand._selectedHandCardContainer.RefreshHolderPositions();
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not reorder the selected cards: {error.Message}");
+            }
+        }
     }
 }

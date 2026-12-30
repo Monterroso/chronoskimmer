@@ -29,6 +29,8 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconVerticalOffset { get; set; } = -16f;
 
+    public static bool DetailedScryLogging { get; set; }
+
     [ConfigSection("DelayedDamageVfx")]
     public static bool DelayedDamageEffects { get; set; } = true;
 
