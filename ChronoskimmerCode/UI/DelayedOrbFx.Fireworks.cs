@@ -115,7 +115,7 @@ internal sealed partial class DelayedOrbFx
         if (!IsVisibleInTree()) return;
         var settings = SaveManager.Instance.SettingsSave;
         float volume = settings.VolumeMaster * settings.VolumeSfx;
-        float gain = FireworkGain(volume, ChronoskimmerConfig.FireworkVolumePercent);
+        float gain = FireworkGain(volume, ChronoskimmerConfig.FireworkVolumePercent) * ModSounds.Loudness($"firework-{name}");
         if (gain <= 0) return;
         if (!FireworkSounds.TryGetValue(name, out var stream))
         {

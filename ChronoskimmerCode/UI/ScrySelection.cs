@@ -361,21 +361,44 @@ internal static partial class ScrySelection
             if (visible) PlaceNumber(holder, label);
         }
 
-        private const string BaseMeta = "chronoskimmer_label_base";
+        private const string PlacedMeta = "chronoskimmer_label_placed";
 
-        // Playtest 29: the number keeps the place it has on Delay the Inevitable's cards. There the label sits in the
-        // card's holder at its native offset from the card. Here the same offset is taken from the card as it is shown
-        // in the grid (its position and scale inside the holder), so the number lands on the same spot of the card
-        // and has the same size relative to it, whatever scale the grid shows its cards at.
+        // Where the number's centre sits on Delay the Inevitable's and Rewind's selected cards, as a share of the card
+        // frame from its top left corner: on the right edge, a little below the middle (measured from the playtest
+        // 29-1 screenshot).
+        private static readonly Vector2 NumberAnchor = new(0.95f, 0.573f);
+
+        // Playtest 29: the number keeps the place it has on Delay the Inevitable's cards, at the same size relative to
+        // the card, whatever scale the grid shows its cards at.
+        // Playtest 29-1: it was drawn above the card instead. The copied label kept the anchors it has in the hand
+        // holder, which the grid's holder (a different size) turned into another place. The label is now pinned to
+        // the holder's top left corner and its centre is put on the card frame itself (%Frame, the box the Top and
+        // Bottom badges use), at NumberAnchor, so it no longer depends on the holder's size.
         private static void PlaceNumber(NGridCardHolder holder, Label label)
         {
             if (holder.CardNode is not { } card || !GodotObject.IsInstanceValid(card)) return;
-            if (!label.HasMeta(BaseMeta)) label.SetMeta(BaseMeta, label.Position);
-            var offset = label.GetMeta(BaseMeta).AsVector2();
-            var local = holder.GetGlobalTransform().AffineInverse() * card.GetGlobalTransform();
+            if (!label.HasMeta(PlacedMeta))
+            {
+                var size = label.Size;
+                // A box too small for the number (the hand holder's anchors can leave it empty) gets the fallback's.
+                if (size.X < 40 || size.Y < 40) size = new Vector2(Math.Max(size.X, 80), Math.Max(size.Y, 60));
+                label.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+                label.Size = size;
+                label.PivotOffset = size / 2;
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.VerticalAlignment = VerticalAlignment.Center;
+                label.SetMeta(PlacedMeta, true);
+            }
+            var toHolder = holder.GetGlobalTransform().AffineInverse();
+            var local = toHolder * card.GetGlobalTransform();
             var scale = local.Scale;
             if (scale.X <= 0.01f || scale.Y <= 0.01f) scale = Vector2.One;
-            var position = local.Origin + offset * scale;
+            Vector2 centre;
+            if (card.GetNodeOrNull<Control>("%Frame") is { } frame && frame.Size.X > 1 && frame.Size.Y > 1)
+                centre = toHolder * frame.GetGlobalTransform() * (frame.Size * NumberAnchor);
+            else
+                centre = local * ((NumberAnchor - new Vector2(0.5f, 0.5f)) * NCard.defaultSize);
+            var position = centre - label.Size / 2;
             if (label.Position != position) label.Position = position;
             if (label.Scale != scale) label.Scale = scale;
         }

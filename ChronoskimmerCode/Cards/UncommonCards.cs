@@ -155,13 +155,8 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
         // Playtest 27: the supplied bell toll is the attack sound.
         // Playtest 29: its pitch follows the turn instead of shifting at random (BellPitch).
         var attack = DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCardCompatibility(this, play).Targeting(target);
-        attack.HitSfx = null;
-        attack.TmpHitSfx = null;
-        attack.BeforeDamage(() =>
-        {
-            UI.ModSounds.Play(UI.ModSounds.BellToll, pitch: BellPitch);
-            return Task.CompletedTask;
-        });
+        // Playtest 29-1: the bell starts first and the hit lands at its impact (AttackSounds.SetTimedSound).
+        UI.AttackSounds.SetTimedSound(attack, UI.ModSounds.BellToll, BellPitch);
         await attack.Execute(context);
     }
 }
@@ -359,13 +354,8 @@ public sealed class PerfectTiming() : ChronoskimmerCard(2, CardType.Attack, Card
         bool alive = target.IsAlive;
         string sound = Owner.RunState.Rng.Niche.NextInt(100) == 0 ? MetalPipe : AnvilDrop;
         var attack = DamageCmd.Attack(Value(1)).FromCardCompatibility(this, play).Targeting(target);
-        attack.HitSfx = null;
-        attack.TmpHitSfx = null;
-        attack.BeforeDamage(() =>
-        {
-            UI.ModSounds.Play(sound);
-            return Task.CompletedTask;
-        });
+        // Playtest 29-1: the sound starts first and the hit lands at its impact (AttackSounds.SetTimedSound).
+        UI.AttackSounds.SetTimedSound(attack, sound);
         await attack.Execute(context);
         // Playtest 28-1: any kill counts, minions included. The card no longer uses the Fatal keyword, which
         // excludes minions.
