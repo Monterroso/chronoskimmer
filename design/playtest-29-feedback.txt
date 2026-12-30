@@ -1,0 +1,51 @@
+# Scry
+
+Attached two log excerpts. I got the impression that the more cards there are in the draw pile, the more likely and more intense the freeze frames are.
+
+The scry renders card order numbers above the cards, similar to how it's done in hand. Try to match the number position with the one used for Delay the Inevitable.
+
+# Cards
+
+Superposition renders as mostly black, though the sine wave is visible.
+The attack/skill plaque implementation is clunky. Let's implement the previous idea of having both attack and skill written in the tag.
+Increase the tag size to fit both. If this requires the tag to be re-drawn, let me know. If the plaque is stored as a separate asset, stretch it to fit the custom tag.
+Write Attack / Skill with native font properties used to render the plaques.
+
+Delay the Inevitable and Rewind prompts are working perfectly!
+
+# Sound
+
+Added more sound effects.
+Each attached attack sound file has metadata with impact-time specifying the moment of impact in the file. Use this to time Delayed damage hits: the enemies should take damage when impact time is reached as the sound effect is being played backwards. These timings will also be later used to match character-specific animations. Let me know if the metadata is readable or if it should be included as separate text file.
+
+Toll of Time's bell-toll.ogg was updated. It should scale in pitch depending on the current turn count. The pitch should start at +60% on turn 1, and be lowered by 10% on every subsequent turn, meaning it would be at +0% on turn 7. This effect should cap at -40%.
+
+The default attack sound should be switched to thud-default.wav.
+
+Cut through fate should use the slash-attack sound effect provided in one of the previous prompts.
+
+anvil drop and jixaw-metal-pipe-falling-sound have been updated and now include aforementioned metadata.
+
+Chapter's End should play book-clap.ogg as its damage sound.
+
+Temporal Weapon should play metal-bonk.ogg as its damage sound.
+
+Just Lucky should play coin-flick.ogg
+
+Omniscience should play book-page-turn.ogg.
+
+Scrying effects should play scry.ogg.
+
+Shape Reality should play snap.ogg when played.
+
+# Clarifications
+
+
+
+# Config
+
+Put the log toggles in a separate Logging section.
+
+Set the following values, excluding log toggles, as defaults:
+
+{"Kind":"ritsulib.settings.ui.page","TypeName":"ritsulib.settings.ui.page.data.v1","TargetSignature":"Chronoskimmer|baselib","SchemaSignature":"","Scope":0,"Payload":"{\u0022ModId\u0022:\u0022Chronoskimmer\u0022,\u0022PageId\u0022:\u0022baselib\u0022,\u0022Sections\u0022:{\u0022sec_BASIC_0\u0022:{\u0022bl_TRACE_DEFERRED_DAMAGE\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022},\u0022bl_STAT_ICONS\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022},\u0022bl_TOPDECK_SHORTCUT\u0022:{\u0022TypeFullName\u0022:\u0022System.String\u0022,\u0022SchemaSignature\u0022:\u0022string\u0022,\u0022JsonPayload\u0022:\u0022\\u0022Shift\\\\u002B1\\u0022\u0022},\u0022bl_BOTTOMDECK_SHORTCUT\u0022:{\u0022TypeFullName\u0022:\u0022System.String\u0022,\u0022SchemaSignature\u0022:\u0022string\u0022,\u0022JsonPayload\u0022:\u0022\\u0022Shift\\\\u002B2\\u0022\u0022}},\u0022sec_SOUNDS_1\u0022:{\u0022bl_TICKING_SOUNDS\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022},\u0022bl_SOUND_VOLUME_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u002250\u0022}},\u0022sec_SCRY_2\u0022:{\u0022bl_SCRY_ICON_HORIZONTAL_OFFSET\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u00226\u0022},\u0022bl_SCRY_ICON_VERTICAL_OFFSET\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022-16\u0022},\u0022bl_DETAILED_SCRY_LOGGING\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022}},\u0022sec_DELAYED_DAMAGE_VFX_3\u0022:{\u0022bl_DELAYED_DAMAGE_EFFECTS\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022},\u0022bl_ORB_PHYSICS_LOGGING\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022false\u0022},\u0022bl_DRAGGABLE_ORBS\u0022:{\u0022TypeFullName\u0022:\u0022System.Boolean\u0022,\u0022SchemaSignature\u0022:\u0022bool\u0022,\u0022JsonPayload\u0022:\u0022true\u0022},\u0022bl_FIREWORK_VOLUME_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u002250\u0022},\u0022bl_ORBS_PER_ENEMY\u0022:{\u0022TypeFullName\u0022:\u0022System.Int32\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Int32\u0022,\u0022JsonPayload\u0022:\u00225\u0022},\u0022bl_AREA_ORBS\u0022:{\u0022TypeFullName\u0022:\u0022System.Int32\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Int32\u0022,\u0022JsonPayload\u0022:\u00225\u0022},\u0022bl_SINGLE_TARGET_LAUNCH_DELAY\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022150\u0022},\u0022bl_AREA_LAUNCH_DELAY\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022150\u0022},\u0022bl_ORB_SPEED\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_ORB_SIZE_MULTIPLIER\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u00222\u0022},\u0022bl_AREA_ORB_HEIGHT_OFFSET\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022-70\u0022},\u0022bl_ORB_DEPTH_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_ORB_TRAIL_OPACITY\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_ORB_ACCELERATION_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_ORB_SIZE_RESISTANCE\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_ORB_JUMP_ACCELERATION_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u0022100\u0022},\u0022bl_CLUSTER_SPEED_INFLUENCE\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u002280\u0022},\u0022bl_ORBIT_TILT_PERCENT\u0022:{\u0022TypeFullName\u0022:\u0022System.Single\u0022,\u0022SchemaSignature\u0022:\u0022number:System.Single\u0022,\u0022JsonPayload\u0022:\u002210\u0022}}}}"}

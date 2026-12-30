@@ -50,6 +50,8 @@ internal static class SuperpositionArtwork
                 return null;
             }
             if (!big) image.Resize(SmallWidth, SmallHeight, Image.Interpolation.Lanczos);
+            // Playtest 29: with mipmaps the art is sampled correctly however small the card is shown.
+            image.GenerateMipmaps();
             var texture = ImageTexture.CreateFromImage(image);
             Portraits[key] = texture;
             return texture;

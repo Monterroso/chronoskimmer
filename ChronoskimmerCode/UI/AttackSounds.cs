@@ -6,23 +6,40 @@ using MegaCrit.Sts2.Core.Audio.Debug;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Audio;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
-// Playtest 28: the Chronoskimmer's attacks play the game's blunt_attack hit sound unless a card names its own.
-// Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW! and Prophecy Fulfilled play
-// heavy_attack. Toll of Time keeps its bell, Perfect Timing plays its anvil (playtest 28-1), and Temporal Byrd keeps God Byrd's
-// sound.
-// These are the game's own temporary sounds (TmpSfx), which NDebugAudioManager plays. The supplied blunt-attack,
-// heavy-attack and slash-attack files in Chronoskimmer/sounds are only used if the game's copies can't be loaded.
+// Playtest 28: the Chronoskimmer's attacks play a default hit sound unless a card names its own. Dazzling Blow,
+// Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW! and Prophecy Fulfilled play the game's
+// heavy_attack. Toll of Time keeps its bell, Perfect Timing plays its anvil (playtest 28-1), and Temporal Byrd keeps
+// God Byrd's sound.
+// Playtest 29: the default hit sound is the supplied thud-default.wav instead of the game's blunt_attack. Cut Through
+// Fate plays the game's slash_attack, Chapter's End book-clap, Temporal Weapon metal-bonk and Just Lucky coin-flick.
+// The game's own sounds (TmpSfx) are played by NDebugAudioManager. A supplied sound is passed to the attack as its
+// TmpHitSfx too, under the name "chronoskimmer:<file>", and the redirect below plays it through ModSounds instead, so
+// it plays on every hit of the attack like the game's own hit sounds. The supplied blunt-attack, heavy-attack and
+// slash-attack files are only used if the game's copies can't be loaded.
 internal static class AttackSounds
 {
+    internal const string ModPrefix = "chronoskimmer:";
+
+    private static string Mod(string name) => ModPrefix + name;
+
+    // The supplied sound a hit sound name stands for, or null for one of the game's sounds.
+    internal static string? ModSound(string? sfx)
+        => sfx is not null && sfx.StartsWith(ModPrefix, StringComparison.Ordinal) ? sfx[ModPrefix.Length..] : null;
+
     internal static string? TmpSfxFor(CardModel? card) => card switch
     {
         TollOfTime or TemporalByrd or PerfectTiming => null,
+        CutThroughFate => TmpSfx.slashAttack,
+        ChaptersEnd => Mod(ModSounds.BookClap),
+        TemporalWeapon => Mod(ModSounds.MetalBonk),
+        JustLucky => Mod(ModSounds.CoinFlick),
         DazzlingBlow or FollowUp or TheLongGame or PremeditatedMurder or Inspiration or NowToken or ProphecyFulfilled
             => TmpSfx.heavyAttack,
-        ChronoskimmerCard => TmpSfx.bluntAttack,
+        ChronoskimmerCard => Mod(ModSounds.ThudDefault),
         _ => null,
     };
 
@@ -37,7 +54,8 @@ internal static class AttackSounds
             {
                 if (DelayedDamagePower.IsDealingHits)
                 {
-                    // The reversed sound ending on this hit has already played: the hit itself stays silent.
+                    // The reversed sound reaching its impact on this hit has already played: the hit itself stays
+                    // silent.
                     if (ReversedHitSounds.WasScheduled(card))
                     {
                         __instance.HitSfx = null;
@@ -55,18 +73,52 @@ internal static class AttackSounds
             }
         }
     }
+
+    // A supplied hit sound plays through ModSounds (the mod's volume setting and the game's SFX volume) instead of
+    // the game's debug audio player, which only knows the game's own files.
+    [HarmonyPatch(typeof(NDebugAudioManager), nameof(NDebugAudioManager.Play))]
+    private static class PlaySuppliedHitSound
+    {
+        [HarmonyPriority(Priority.Low)]
+        private static bool Prefix(string streamName, float volume)
+        {
+            if (ModSound(streamName) is not { } name) return true;
+            ModSounds.PlayQuiet(name, volume);
+            return false;
+        }
+    }
+
+    // The same for a supplied sound passed where the game expects an FMOD event.
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), [typeof(string), typeof(float)])]
+    private static class PlaySuppliedOneShot
+    {
+        [HarmonyPriority(Priority.Low)]
+        private static bool Prefix(string path, float volume)
+        {
+            if (ModSound(path) is not { } name) return true;
+            ModSounds.PlayQuiet(name, volume);
+            return false;
+        }
+    }
 }
 
-// Playtest 28 (prompt 27): Delayed damage plays its hit sound backwards, starting early so that the reversed sound
-// ends as the hit lands. FMOD Studio events (most of the game's sounds) can't be played backwards from a mod: the
-// game drives FMOD through a GDScript add-on and the Core API's FMOD::Sound and FMOD::Channel (the method in the
-// linked FMOD answer) aren't reachable. The Chronoskimmer's hit sounds are Godot audio files instead, so each one is
-// decoded once with Godot's AudioStreamPlayback.MixAudio, its samples are reversed in memory, and the result plays as
-// an AudioStreamWav. Nothing is written to disk. Sounds that are FMOD events (for example God Byrd's attack, which
-// Temporal Byrd plays) keep playing forwards.
+// Playtest 28 (prompt 27): Delayed damage plays its hit sound backwards. FMOD Studio events (most of the game's
+// sounds) can't be played backwards from a mod: the game drives FMOD through a GDScript add-on and the Core API's
+// FMOD::Sound and FMOD::Channel (the method in the linked FMOD answer) aren't reachable. The Chronoskimmer's hit
+// sounds are Godot audio files instead, so each one is decoded once with Godot's AudioStreamPlayback.MixAudio, its
+// samples are reversed in memory, and the result plays as an AudioStreamWav. Nothing is written to disk. Sounds that
+// are FMOD events (for example God Byrd's attack, which Temporal Byrd plays) keep playing forwards.
+// Playtest 29: a supplied attack sound with an "Impact Time" tag is timed so that the enemy takes the damage when the
+// reversed sound reaches that moment, and the rest of the reversed sound plays on after the hit. A sound without one
+// (thud-default and the game's own hit sounds) still ends as the hit lands. Toll of Time's bell keeps the pitch of
+// the turn the hit lands on.
 internal static class ReversedHitSounds
 {
-    private static readonly Dictionary<string, AudioStreamWav?> Reversed = new(StringComparer.Ordinal);
+    private sealed record ReversedSound(AudioStreamWav Stream, float Length, float Lead);
+
+    private sealed record Source(string Key, Func<AudioStream?> Load, string? ImpactName, float Pitch);
+
+    private static readonly Dictionary<string, ReversedSound?> Reversed = new(StringComparer.Ordinal);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardModel, StrongBox> Scheduled = new();
     // Hits closer together than this, for the same card, are one sound (an area attack strikes every enemy at once).
     private const double SameHit = 0.04;
@@ -74,7 +126,7 @@ internal static class ReversedHitSounds
     private sealed class StrongBox
     {
         internal double Until;
-        internal readonly List<double> Ends = [];
+        internal readonly List<double> Hits = [];
     }
 
     private static double Now => Time.GetTicksMsec() / 1000.0;
@@ -83,18 +135,15 @@ internal static class ReversedHitSounds
     internal static bool WasScheduled(CardModel? card)
         => card is not null && Scheduled.TryGetValue(card, out var box) && Now <= box.Until;
 
-    private static (string Key, Func<AudioStream?> Load)? SoundFor(CardModel? card)
+    private static Source? SoundFor(CardModel? card)
     {
-        if (card is TollOfTime) return (ModSounds.BellToll, () => LoadMod($"{ModSounds.BellToll}.ogg"));
-        if (card is PerfectTiming) return (PerfectTiming.AnvilDrop, () => LoadMod($"{PerfectTiming.AnvilDrop}.ogg"));
-        if (AttackSounds.TmpSfxFor(card) is { } sfx) return (sfx, () => LoadGame(sfx));
-        return null;
-    }
-
-    private static AudioStream? LoadMod(string file)
-    {
-        string path = $"{MainFile.ResPath}/sounds/{file}";
-        return ResourceLoader.Exists(path) ? ResourceLoader.Load<AudioStream>(path) : null;
+        if (card is TollOfTime toll)
+            return new(ModSounds.BellToll, () => ModSounds.Load(ModSounds.BellToll), ModSounds.BellToll, toll.BellPitch);
+        if (card is PerfectTiming)
+            return new(ModSounds.AnvilDrop, () => ModSounds.Load(ModSounds.AnvilDrop), ModSounds.AnvilDrop, 1);
+        if (AttackSounds.TmpSfxFor(card) is not { } sfx) return null;
+        if (AttackSounds.ModSound(sfx) is { } name) return new(name, () => ModSounds.Load(name), name, 1);
+        return new(sfx, () => LoadGame(sfx), null, 1);
     }
 
     private static AudioStream? LoadGame(string sfx)
@@ -107,17 +156,17 @@ internal static class ReversedHitSounds
         }
         catch { }
         // The supplied copies use dashes instead of underscores.
-        return LoadMod(sfx.Replace('_', '-'));
+        return ModSounds.Load(sfx.Replace('_', '-'));
     }
 
-    private static AudioStreamWav? Reverse(string key, Func<AudioStream?> load)
+    private static ReversedSound? Reverse(Source source)
     {
-        if (Reversed.TryGetValue(key, out var cached) && (cached is null || GodotObject.IsInstanceValid(cached)))
-            return cached;
-        AudioStreamWav? result = null;
+        if (Reversed.TryGetValue(source.Key, out var cached)
+            && (cached is null || GodotObject.IsInstanceValid(cached.Stream))) return cached;
+        ReversedSound? result = null;
         try
         {
-            if (load() is { } stream && stream.InstantiatePlayback() is { } playback)
+            if (source.Load() is { } stream && stream.InstantiatePlayback() is { } playback)
             {
                 int rate = (int)AudioServer.GetMixRate();
                 int total = (int)Math.Ceiling(stream.GetLength() * rate);
@@ -129,7 +178,7 @@ internal static class ReversedHitSounds
                     if (chunk.Length == 0) break;
                     frames.AddRange(chunk);
                 }
-                // Silence at either end would move the reversed sound's end away from the hit.
+                // Silence at either end would move the reversed sound away from the hit.
                 const float silent = 0.002f;
                 int first = frames.FindIndex(frame => Math.Abs(frame.X) > silent || Math.Abs(frame.Y) > silent);
                 int last = frames.FindLastIndex(frame => Math.Abs(frame.X) > silent || Math.Abs(frame.Y) > silent);
@@ -146,42 +195,51 @@ internal static class ReversedHitSounds
                         data[offset++] = (byte)right;
                         data[offset++] = (byte)(right >> 8);
                     }
-                    result = new AudioStreamWav
+                    var reversed = new AudioStreamWav
                     {
                         Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = rate, Data = data
                     };
+                    float length = (last - first + 1) / (float)rate;
+                    // The impact, counted from the start of the reversed sound: the frames after it in the file.
+                    float lead = length;
+                    if (source.ImpactName is { } name && ModSounds.ImpactTime(name) is { } impact)
+                    {
+                        int frame = Math.Clamp((int)Math.Round(impact * rate), first, last);
+                        lead = (last - frame) / (float)rate;
+                    }
+                    result = new ReversedSound(reversed, length, lead);
                 }
             }
         }
         catch (Exception error)
         {
-            MainFile.Logger.Warn($"Could not reverse the {key} sound: {error.Message}");
+            MainFile.Logger.Warn($"Could not reverse the {source.Key} sound: {error.Message}");
         }
-        Reversed[key] = result;
+        Reversed[source.Key] = result;
         return result;
     }
 
-    // Plays the reversed hit sound of the Delayed damage so that it ends at each of the given impact times (seconds
-    // from now). Reverberations' hits play it at their share of the volume, capped at full volume.
+    // Plays the reversed hit sound of the Delayed damage so that it reaches its impact at each of the given hit
+    // times (seconds from now). Reverberations' hits play it at their share of the volume, capped at full volume.
     internal static void Schedule(DelayedAttack entry, IEnumerable<float> impacts)
     {
         try
         {
-            if (entry.Source is not { } card || SoundFor(card) is not { } sound
+            if (entry.Source is not { } card || SoundFor(card) is not { } source
                 || Engine.GetMainLoop() is not SceneTree tree) return;
-            if (Reverse(sound.Key, sound.Load) is not { } stream) return;
+            if (Reverse(source) is not { } sound) return;
             float volume = Math.Min(1f, entry.EchoVolume ?? 1f);
-            float length = (float)stream.GetLength();
+            float pitch = Math.Max(0.05f, source.Pitch);
             var box = Scheduled.GetValue(card, _ => new StrongBox());
             double now = Now;
-            box.Ends.RemoveAll(end => end < now - 1);
+            box.Hits.RemoveAll(hit => hit < now - 1);
             foreach (float impact in impacts)
             {
-                double end = now + Math.Max(0, impact);
-                box.Until = Math.Max(box.Until, end + 1.5);
-                if (box.Ends.Any(other => Math.Abs(other - end) < SameHit)) continue;
-                box.Ends.Add(end);
-                PlayEndingAt(tree, stream, length, Math.Max(0, impact), volume);
+                double hit = now + Math.Max(0, impact);
+                box.Until = Math.Max(box.Until, hit + 1.5);
+                if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit)) continue;
+                box.Hits.Add(hit);
+                PlayReachingImpactIn(tree, sound, Math.Max(0, impact), volume, pitch);
             }
         }
         catch (Exception error)
@@ -190,19 +248,24 @@ internal static class ReversedHitSounds
         }
     }
 
-    private static void PlayEndingAt(SceneTree tree, AudioStream stream, float length, float untilImpact, float volume)
+    private static void PlayReachingImpactIn(SceneTree tree, ReversedSound sound, float untilHit, float volume, float pitch)
     {
         float gain = ModSounds.Gain(volume);
         if (gain <= 0) return;
         void Start(float from)
         {
-            var player = new AudioStreamPlayer { Stream = stream, VolumeDb = Mathf.LinearToDb(gain) };
+            var player = new AudioStreamPlayer
+            {
+                Stream = sound.Stream, VolumeDb = Mathf.LinearToDb(gain), PitchScale = pitch
+            };
             player.Finished += player.QueueFree;
             tree.Root.AddChild(player);
             player.Play(from);
         }
-        // A sound longer than the time left starts part of the way in, so it still ends on the hit.
-        if (length <= untilImpact) tree.CreateTimer(untilImpact - length).Timeout += () => Start(0);
-        else Start(length - untilImpact);
+        // At another pitch the sound reaches its impact sooner or later.
+        float lead = sound.Lead / pitch;
+        // A sound whose impact is further in than the time left starts part of the way in, so it still hits on time.
+        if (lead <= untilHit) tree.CreateTimer(untilHit - lead).Timeout += () => Start(0);
+        else Start(Math.Min(sound.Length, (lead - untilHit) * pitch));
     }
 }

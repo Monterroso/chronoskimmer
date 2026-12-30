@@ -18,9 +18,29 @@ internal static class ModSounds
     internal const string TickEvenA = "clock-ticking-rough-2a";
     internal const string TickEvenB = "clock-ticking-rough-2b";
     internal const string OldTicking = "old-clock-ticking";
+    // Playtest 29: the new supplied sounds.
+    internal const string ThudDefault = "thud-default";
+    internal const string BookClap = "book-clap";
+    internal const string MetalBonk = "metal-bonk";
+    internal const string CoinFlick = "coin-flick";
+    internal const string BookPageTurn = "book-page-turn";
+    internal const string Scry = "scry";
+    internal const string Snap = "snap";
+    internal const string AnvilDrop = "anvil-drop";
+    internal const string MetalPipe = "jixaw-metal-pipe-falling-sound";
     private const string ReverbBus = "ChronoskimmerReverb";
 
     private static readonly Dictionary<string, AudioStream> Streams = new();
+    private static readonly Dictionary<string, float?> Impacts = new();
+
+    // Playtest 29: the attack sounds carry an "Impact Time" Vorbis comment, in seconds from the start of the file: the
+    // moment the hit lands. Godot 4.5 keeps an Ogg file's comments in AudioStreamOggVorbis.Tags, so the time is read
+    // from the sound itself. These copies of the supplied values are used only if the tag can't be read.
+    private static readonly Dictionary<string, float> KnownImpacts = new()
+    {
+        [BellToll] = 0.32f, [AnvilDrop] = 0.52f, [MetalPipe] = 0.52f, [BookClap] = 0.13f, [MetalBonk] = 0.24f,
+        [CoinFlick] = 0.87f,
+    };
 
     private static float GameVolume
     {
@@ -38,23 +58,67 @@ internal static class ModSounds
 
     private static Node? Root => Engine.GetMainLoop() is SceneTree tree ? tree.Root : null;
 
-    private static AudioStream? Load(string name)
+    // A supplied sound by its file name without the extension: an Ogg file, or a WAV file (thud-default).
+    internal static AudioStream? Load(string name)
     {
-        if (Streams.TryGetValue(name, out var stream)) return stream;
-        stream = GD.Load<AudioStream>($"{MainFile.ResPath}/sounds/{name}.ogg");
-        if (stream is not null) Streams[name] = stream;
-        return stream;
+        if (Streams.TryGetValue(name, out var stream) && GodotObject.IsInstanceValid(stream)) return stream;
+        foreach (string extension in (string[])[".ogg", ".wav", ".mp3"])
+        {
+            string path = $"{MainFile.ResPath}/sounds/{name}{extension}";
+            if (!ResourceLoader.Exists(path)) continue;
+            stream = ResourceLoader.Load<AudioStream>(path);
+            if (stream is null) continue;
+            Streams[name] = stream;
+            return stream;
+        }
+        return null;
     }
 
-    // Plays a sound once. pitchVariance 0.05 picks a random pitch between -5% and +5%.
-    internal static void Play(string name, float volume = 1, float pitchVariance = 0)
+    // The moment of impact in a supplied attack sound, in seconds from its start, or null if it has none.
+    internal static float? ImpactTime(string name)
     {
-        HitSounds.RecordMod(name, volume, pitchVariance);
-        PlayQuiet(name, volume, pitchVariance);
+        if (Impacts.TryGetValue(name, out var cached)) return cached;
+        float? impact = null;
+        string from = "none";
+        try
+        {
+            if (Load(name) is AudioStreamOggVorbis ogg)
+                foreach (var (key, value) in ogg.Tags)
+                {
+                    string tag = key.AsString().Replace(" ", "").Replace("_", "").Replace("-", "");
+                    if (!tag.Equals("impacttime", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (float.TryParse(value.AsString().Trim(), System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out float seconds) && seconds >= 0)
+                    {
+                        impact = seconds;
+                        from = "file tag";
+                    }
+                    break;
+                }
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not read the tags of {name}: {error.Message}");
+        }
+        if (impact is null && KnownImpacts.TryGetValue(name, out float known))
+        {
+            impact = known;
+            from = "built-in value";
+        }
+        Impacts[name] = impact;
+        MainFile.Logger.Info($"[Sounds] impact time of {name}: {(impact is { } time ? $"{time:0.###} s" : "none")} ({from})");
+        return impact;
+    }
+
+    // Plays a sound once. pitchVariance 0.05 picks a random pitch between -5% and +5% around pitch.
+    internal static void Play(string name, float volume = 1, float pitchVariance = 0, float pitch = 1)
+    {
+        HitSounds.RecordMod(name, volume, pitchVariance, pitch);
+        PlayQuiet(name, volume, pitchVariance, pitch);
     }
 
     // Plays a sound once without recording it as the hit sound of the attack that is running, if any.
-    internal static void PlayQuiet(string name, float volume = 1, float pitchVariance = 0)
+    internal static void PlayQuiet(string name, float volume = 1, float pitchVariance = 0, float pitch = 1)
     {
         try
         {
@@ -64,7 +128,7 @@ internal static class ModSounds
             {
                 Stream = stream,
                 VolumeDb = Mathf.LinearToDb(gain),
-                PitchScale = 1 + (float)GD.RandRange(-pitchVariance, pitchVariance)
+                PitchScale = Math.Max(0.05f, pitch + (float)GD.RandRange(-pitchVariance, pitchVariance))
             };
             player.Finished += player.QueueFree;
             root.AddChild(player);

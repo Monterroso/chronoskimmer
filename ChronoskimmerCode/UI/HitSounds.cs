@@ -39,9 +39,9 @@ internal static class HitSounds
         internal override void Play(float volume) => NDebugAudioManager.Instance?.Play(Name, Volume * volume, Variance);
     }
 
-    private sealed record ModSound(string Name, float Volume, float PitchVariance) : Sound
+    private sealed record ModSound(string Name, float Volume, float PitchVariance, float Pitch) : Sound
     {
-        internal override void Play(float volume) => ModSounds.Play(Name, Volume * volume, PitchVariance);
+        internal override void Play(float volume) => ModSounds.Play(Name, Volume * volume, PitchVariance, Pitch);
     }
 
     private static readonly AsyncLocal<Capture?> Current = new();
@@ -55,8 +55,8 @@ internal static class HitSounds
         Last.AddOrUpdate(capture.Card, sound);
     }
 
-    internal static void RecordMod(string name, float volume, float pitchVariance)
-        => Record(new ModSound(name, volume, pitchVariance));
+    internal static void RecordMod(string name, float volume, float pitchVariance, float pitch = 1)
+        => Record(new ModSound(name, volume, pitchVariance, pitch));
 
     // Plays the recorded hit sound of the card at the given share of its volume, capped at its full volume.
     internal static void Replay(CardModel? card, float share)
@@ -84,6 +84,7 @@ internal static class HitSounds
     [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), [typeof(string), typeof(float)])]
     private static class RecordOneShot
     {
+        [HarmonyPriority(Priority.High)]
         private static void Prefix(string path, float volume) => Record(new FmodSound(path, null, volume));
     }
 
@@ -91,6 +92,7 @@ internal static class HitSounds
         [typeof(string), typeof(Dictionary<string, float>), typeof(float)])]
     private static class RecordOneShotWithParameters
     {
+        [HarmonyPriority(Priority.High)]
         private static void Prefix(string path, Dictionary<string, float> parameters, float volume)
             => Record(new FmodSound(path, parameters is null ? null : new(parameters), volume));
     }
@@ -98,6 +100,8 @@ internal static class HitSounds
     [HarmonyPatch(typeof(NDebugAudioManager), nameof(NDebugAudioManager.Play))]
     private static class RecordDebugSound
     {
+        // Runs before AttackSounds' redirect of the mod's own hit sounds, which skips the rest.
+        [HarmonyPriority(Priority.High)]
         private static void Prefix(string streamName, float volume, PitchVariance variance)
             => Record(new DebugSound(streamName, volume, variance));
     }

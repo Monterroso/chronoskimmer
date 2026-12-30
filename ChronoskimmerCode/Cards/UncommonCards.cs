@@ -143,16 +143,23 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
         DynamicVars.ExtraDamage.UpgradeValueBy(1);
     }
 
+    // Playtest 29: the bell is 60% higher on turn 1 and 10% lower on each later turn, so it is at its own pitch on turn
+    // 7, down to 40% lower from turn 11 on.
+    internal static float PitchForTurn(int turn) => 1f + Math.Max(-0.4f, 0.6f - 0.1f * (Math.Max(1, turn) - 1));
+
+    internal float BellPitch => PitchForTurn(Owner?.PlayerCombatState?.TurnNumber ?? 1);
+
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is not { } target) return;
-        // Playtest 27: the supplied bell toll is the attack sound, its pitch shifted randomly by up to 5%.
+        // Playtest 27: the supplied bell toll is the attack sound.
+        // Playtest 29: its pitch follows the turn instead of shifting at random (BellPitch).
         var attack = DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCardCompatibility(this, play).Targeting(target);
         attack.HitSfx = null;
         attack.TmpHitSfx = null;
         attack.BeforeDamage(() =>
         {
-            UI.ModSounds.Play(UI.ModSounds.BellToll, pitchVariance: 0.05f);
+            UI.ModSounds.Play(UI.ModSounds.BellToll, pitch: BellPitch);
             return Task.CompletedTask;
         });
         await attack.Execute(context);
@@ -331,18 +338,19 @@ public sealed class DelayTheInevitable() : ChronoskimmerCard(1, CardType.Skill, 
 }
 
 [CustomID("CHRONOSKIMMER-PERFECT_TIMING")]
-public sealed class PerfectTiming() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class PerfectTiming() : ChronoskimmerCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Discover];
     protected override int[] RealityValueIndices => [2];
     protected override int DamageDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(11, 14), (1, 2)];
+    // Playtest 29 card list: costs 2, deals 18 (21) and gains 2 (3) energy.
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(18, 21), (2, 3)];
 
     // Playtest 28-1: the hit plays the supplied anvil drop, or the metal pipe one time in a hundred. The pick uses the
     // run's shared Niche random stream while the card is played, which every client does in the same order, so all
-    // players hear the same sound.
-    internal const string AnvilDrop = "anvil-drop";
-    internal const string MetalPipe = "jixaw-metal-pipe";
+    // players hear the same sound. Playtest 29: both files were replaced by the versions with an impact time.
+    internal const string AnvilDrop = UI.ModSounds.AnvilDrop;
+    internal const string MetalPipe = UI.ModSounds.MetalPipe;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
