@@ -296,8 +296,8 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
+    // Playtest 29-1 card list: the upgrade no longer adds Retain.
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, CardKeyword.Exhaust];
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -435,10 +435,12 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 }
 
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
-public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Reverberations() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2)];
+    // Playtest 29-1 card list: costs 2 (1) and stays at 1/3 when upgraded.
+    protected override int CostUpgrade => -1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
