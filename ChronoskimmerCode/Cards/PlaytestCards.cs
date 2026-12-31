@@ -43,6 +43,7 @@ public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRari
     protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     // Playtest 27 card list: Accelerate also draws 2 cards.
+    // Playtest 30-1: its power lasts until you gain Delayed block (no longer ends with the turn).
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Draw(context, 2);
@@ -122,7 +123,8 @@ public sealed class Remember() : ChronoskimmerCard(1, CardType.Skill, CardRarity
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await Scry(context, Value(1));
-        foreach (var card in await Select(context, PileType.Discard, Value(2), Value(2)))
+        // Playtest 30-1: the prompt reads "Choose 2 cards to return to your hand."
+        foreach (var card in await Select(context, PileType.Discard, Value(2), Value(2), "CHRONOSKIMMER-RETURN_TO_HAND"))
         {
             if (!card.Keywords.Contains(CardKeyword.Retain)) CardCmd.ApplyKeyword(card, CardKeyword.Retain);
             await CardPileCmd.Add(card, PileType.Hand);
