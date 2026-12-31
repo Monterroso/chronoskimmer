@@ -153,8 +153,8 @@ public abstract class ChronoskimmerCard(int cost, CardType type, CardRarity rari
     }
 
     protected Task<IReadOnlyList<CardModel>> Select(PlayerChoiceContext context, PileType pile,
-        int minimum = 1, int maximum = 1)
-        => CombatCardSelection.Choose(context, this, pile, minimum, maximum);
+        int minimum = 1, int maximum = 1, string promptKey = "CHRONOSKIMMER-SELECT")
+        => CombatCardSelection.Choose(context, this, pile, minimum, maximum, promptKey: promptKey);
 
     protected Task Discover(PlayerChoiceContext context, Func<CardModel, bool> filter, int discount = 0, bool anyColor = false)
         => DiscoverySelection.Run(context, Owner, filter, discount, anyColor: anyColor, source: this);
