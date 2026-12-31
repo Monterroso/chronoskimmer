@@ -10,8 +10,9 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 // Issue #97 (playtest 27 artwork): Superposition's two temporary artworks are kept unchanged as
 // images/card_portraits/superposition_offense.webp and superposition_defense.webp and scaled to the two portrait
 // sizes here, as IconCardPortraits does for the temporary background. Following the card's notes in Cards.csv:
-// - untargeted, the portrait shows the offense art on its left half and the defense art on its right half, and the
-//   frame and portrait border are the native Attack ones on the left half and the native Skill ones on the right;
+// - untargeted, the portrait shows the defense art on its left half and the offense art on its right half, and the
+//   frame and portrait border are the native Skill ones on the left half and the native Attack ones on the right
+//   (playtest 30: switched from offense/Attack on the left);
 // - while an enemy is targeted (or the card is played as an Attack) the offense art fills the portrait, and while the
 //   owner is targeted (or it is played as a Skill) the defense art does, with the matching native frame.
 // The split frame and border are cut from the game's own textures in memory, so the mod ships no new frame images.
@@ -78,17 +79,19 @@ internal static class SuperpositionArtwork
         return image;
     }
 
-    // Left half of the offense art next to the right half of the defense art. Each artwork's own left or right half
-    // is used, so both keep their place and scale from the full-size version that appears on targeting.
+    // Playtest 30: the halves are switched. The left half of the defense art sits next to the right half of the
+    // offense art. Each artwork's own left or right half is used, so both keep their place and scale from the
+    // full-size version that appears on targeting.
     private static Image? SplitPortrait()
     {
         if (Load("offense") is not { } offense || Load("defense") is not { } defense) return null;
         int half = BigWidth / 2;
-        defense.BlitRect(offense, new Rect2I(0, 0, half, BigHeight), Vector2I.Zero);
-        return defense;
+        offense.BlitRect(defense, new Rect2I(0, 0, half, BigHeight), Vector2I.Zero);
+        return offense;
     }
 
-    // The native Skill texture (what the card shows untargeted) with its left half replaced by the Attack one.
+    // Playtest 30: the native Attack texture with its left half replaced by the Skill one, so the rectangular Skill
+    // half is on the left and the angled Attack half on the right.
     private static Texture2D Split(Texture2D skill, Texture2D attack)
     {
         if (skill == attack || !GodotObject.IsInstanceValid(skill) || !GodotObject.IsInstanceValid(attack)) return skill;
@@ -96,7 +99,7 @@ internal static class SuperpositionArtwork
         if (pair.Texture is { } cached && GodotObject.IsInstanceValid(cached)) return cached;
         try
         {
-            if (InvertedTextures.ReadPixels(skill) is not { } right || InvertedTextures.ReadPixels(attack) is not { } left)
+            if (InvertedTextures.ReadPixels(attack) is not { } right || InvertedTextures.ReadPixels(skill) is not { } left)
                 return skill;
             if (left.GetSize() != right.GetSize())
                 left.Resize(right.GetWidth(), right.GetHeight(), Image.Interpolation.Bilinear);

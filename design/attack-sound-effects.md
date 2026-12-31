@@ -58,7 +58,7 @@ Requested in playtest 27: the attack sound effects the game ships, each with one
 | `slash_attack.mp3` (`TmpSfx.slashAttack`) | Cut Through Fate (playtest 29) |
 | `Chronoskimmer/sounds/book-clap.ogg` | Chapter's End's hit (playtest 29) |
 | `Chronoskimmer/sounds/metal-bonk.ogg` | Temporal Weapon's hit (playtest 29) |
-| `Chronoskimmer/sounds/coin-flick.ogg` | Just Lucky's hit (playtest 29) |
+| `Chronoskimmer/sounds/coin-flick.ogg` | Just Lucky's hit (playtest 29), at 90% of the other sounds' volume (playtest 30) |
 | `Chronoskimmer/sounds/anvil-drop.ogg`, `jixaw-metal-pipe-falling-sound.ogg` | Perfect Timing's hit, the pipe one time in a hundred (playtest 28-1; files replaced in playtest 29) |
 | `Chronoskimmer/sounds/book-page-turn.ogg` | Omniscience, when played (playtest 29) |
 | `Chronoskimmer/sounds/snap.ogg` | Shape Reality, when played (playtest 29) |
@@ -68,6 +68,8 @@ Requested in playtest 27: the attack sound effects the game ships, each with one
 | `Chronoskimmer/sounds/firework-*.ogg` | Area Delayed damage fireworks |
 
 A supplied hit sound is passed to the attack as its `TmpHitSfx` under the name `chronoskimmer:<file>`, and a patch on `NDebugAudioManager.Play` plays it through the mod instead, so it plays on every hit like the game's own hit sounds.
+
+Playtest 30: the default hit could be heard twice, at different moments, on one hit. A supplied sound can reach the mod through two routes, `NDebugAudioManager.Play` and `NAudioManager.PlayOneShot`, and each one played it. An attack now plays each supplied sound at most once per hit (its hit count), whichever route asks first. Reverberations' echo is exempt. The game's source couldn't be attached to this run, so which route the game uses for `TmpHitSfx` couldn't be confirmed. The **Log sounds** setting (Logging section) writes every sound an attack plays to godot.log, with the card, the time, the route, and whether it was skipped.
 
 ## Impact times (playtest 29)
 
@@ -89,3 +91,5 @@ A WAV file (`thud-default.wav`) has no Vorbis comments. A sound without an impac
 Delayed damage plays its hit sound backwards. Only Godot audio files can be reversed (they are decoded and reversed in memory), so this covers the Chronoskimmer's supplied hit sounds, the game's `TmpSfx` files and Toll of Time's bell. FMOD events, such as God Byrd's attack that Temporal Byrd plays, still play forwards.
 
 Playtest 29: the reversed sound is timed so that the enemy takes the damage when it reaches the impact time, and the rest of the reversed sound plays on after the hit. A sound without an impact time ends as the hit lands, as in playtest 28.
+
+Playtest 30: when Delayed damage speeds up (a long sequence of Delayed hits, up to 5x), its sounds speed up by the same factor: the reversed hit sounds, a supplied hit sound played forwards, and the firework launch, blast and twinkle sounds. A sound plays faster by playing at a higher pitch (Godot's `PitchScale`), so it also sounds higher. The reversed sound still reaches its impact time as the hit lands. FMOD events and the game's own sounds played forwards keep their speed.

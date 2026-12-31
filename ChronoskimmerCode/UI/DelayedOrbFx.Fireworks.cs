@@ -9,6 +9,8 @@ internal sealed partial class DelayedOrbFx
     {
         internal readonly List<Spark> Sparks = [];
         internal bool HasTwinkled;
+        // Playtest 30: the playback speed of the Delayed damage that burst it, for its twinkle.
+        internal float Speed = 1f;
     }
 
     private sealed class Spark
@@ -36,7 +38,7 @@ internal sealed partial class DelayedOrbFx
     {
         if (!IsVisibleInTree()) return;
         _fireworkLayer ??= CreateFireworkLayer();
-        var firework = new Firework { HasTwinkled = !fullBurst };
+        var firework = new Firework { HasTwinkled = !fullBurst, Speed = orb.PlaybackSpeed };
         Color accent = orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability;
         float radius = Radius(orb, origin.Z) * 0.5f;
         int damage = orb.Entry.Total;
@@ -54,7 +56,7 @@ internal sealed partial class DelayedOrbFx
             });
         }
         _fireworks.Add(firework);
-        if (fullBurst) PlayFireworkSound(damage < 30 ? "blast" : "large-blast");
+        if (fullBurst) PlayFireworkSound(damage < 30 ? "blast" : "large-blast", orb.PlaybackSpeed);
     }
 
     private Node2D CreateFireworkLayer()
@@ -80,7 +82,7 @@ internal sealed partial class DelayedOrbFx
                 if (!firework.HasTwinkled && spark.Age >= spark.PopTime)
                 {
                     firework.HasTwinkled = true;
-                    if (IsVisibleInTree()) PlayFireworkSound("twinkle");
+                    if (IsVisibleInTree()) PlayFireworkSound("twinkle", firework.Speed);
                 }
             }
             firework.Sparks.RemoveAll(spark => spark.Age >= spark.PopTime + StarLife);
@@ -110,7 +112,8 @@ internal sealed partial class DelayedOrbFx
         }
     }
 
-    private void PlayFireworkSound(string name)
+    // Playtest 30: when Delayed damage speeds up, its sounds speed up with it (a higher pitch plays faster).
+    private void PlayFireworkSound(string name, float speed = 1f)
     {
         if (!IsVisibleInTree()) return;
         var settings = SaveManager.Instance.SettingsSave;
@@ -123,7 +126,10 @@ internal sealed partial class DelayedOrbFx
             if (stream is null) return;
             FireworkSounds[name] = stream;
         }
-        var player = new AudioStreamPlayer { Stream = stream, VolumeDb = Mathf.LinearToDb(gain) };
+        var player = new AudioStreamPlayer
+        {
+            Stream = stream, VolumeDb = Mathf.LinearToDb(gain), PitchScale = Math.Clamp(speed, 0.05f, 5f)
+        };
         player.Finished += player.QueueFree;
         AddChild(player);
         player.Play();

@@ -22,6 +22,8 @@
   "CHRONOSKIMMER-STAT_ICONS.hover.desc": "Show status icons in Chronoskimmer card descriptions. The keyword tooltips remain available.",
   "CHRONOSKIMMER-ORB_PHYSICS_LOGGING.title": "Log orb physics",
   "CHRONOSKIMMER-ORB_PHYSICS_LOGGING.hover.desc": "Write orb positions, velocities, accelerations, and phase changes to godot.log.",
+  "CHRONOSKIMMER-SOUND_LOGGING.title": "Log sounds",
+  "CHRONOSKIMMER-SOUND_LOGGING.hover.desc": "Write every attack and hit sound to godot.log with the card, the time and the way it was played. Use it to report sounds that play twice.",
   "CHRONOSKIMMER-ORB_JUMP_ACCELERATION_PERCENT.title": "Orb jump acceleration",
   "CHRONOSKIMMER-ORB_JUMP_ACCELERATION_PERCENT.hover.desc": "Adjust the upward acceleration when an orb starts its strike. Set to 0 to disable.",
   "CHRONOSKIMMER-CLUSTER_SPEED_INFLUENCE.title": "Cluster speed influence",

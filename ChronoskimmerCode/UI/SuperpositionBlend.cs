@@ -16,6 +16,9 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 // filter although the art has no mipmaps, which reads as black on some renderers. The shader now takes the node's
 // own modulate from the vertex colour, samples both artworks with a plain linear filter, and the artworks have
 // mipmaps (SuperpositionArtwork).
+// Playtest 30: the sides are switched: the defense art and Skill half on the left, the offense art and Attack half on
+// the right, and the plaque reads "Skill / Attack". Aiming at an enemy now slides the wave to the left, and aiming at
+// the owner slides it to the right.
 // Playtest 29: while the card shows both halves, the native type label reads "Attack / Skill" with its own font,
 // size and outline, and the plaque is stretched sideways from its centre to fit it. This replaces the playtest 28
 // diagonal split.
@@ -48,7 +51,8 @@ internal sealed partial class SuperpositionBlend : TextureRect
                 float left = 1.0 - smoothstep(edge - feather, edge + feather, UV.x);
                 vec4 shield = texture(defense, UV);
                 vec4 attack = texture(offense, UV);
-                COLOR = mix(shield, attack, left) * tint;
+                // Playtest 30: the defense art is on the left of the wave, the offense art on the right.
+                COLOR = mix(attack, shield, left) * tint;
             }
             """
     };
@@ -60,8 +64,8 @@ internal sealed partial class SuperpositionBlend : TextureRect
 
     private static float TargetBoundary(SuperpositionArt art) => art switch
     {
-        SuperpositionArt.Offense => 1f,
-        SuperpositionArt.Defense => 0f,
+        SuperpositionArt.Offense => 0f,
+        SuperpositionArt.Defense => 1f,
         _ => 0.5f,
     };
 
@@ -128,7 +132,7 @@ internal sealed partial class SuperpositionBlend : TextureRect
     private const string PlaqueSizeMeta = "chronoskimmer_plaque_size";
 
     private static string BothTypes()
-        => $"{CardType.Attack.ToLocString().GetFormattedText()} / {CardType.Skill.ToLocString().GetFormattedText()}";
+        => $"{CardType.Skill.ToLocString().GetFormattedText()} / {CardType.Attack.ToLocString().GetFormattedText()}";
 
     private static void RefreshPlaque(NCard node, bool split)
     {

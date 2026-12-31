@@ -53,6 +53,9 @@ internal static class ModSounds
         }
     }
 
+    // Playtest 30: Just Lucky's coin-flick is 10% quieter than the other supplied sounds.
+    internal static float VolumeOf(string name) => name == CoinFlick ? 0.9f : 1f;
+
     // The gain the mod's sounds play at, for a sound at the given share of its volume.
     internal static float Gain(float volume) => GameVolume * volume;
 

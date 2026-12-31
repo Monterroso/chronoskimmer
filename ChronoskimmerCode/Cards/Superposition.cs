@@ -24,8 +24,8 @@ public sealed class Superposition() : ChronoskimmerCard(1, CardType.Skill, CardR
     private CardType _shownType = CardType.Skill;
     public override CardType Type => _shownType;
 
-    // Issue #97: which supplied artwork the portrait shows. Untargeted, the two are side by side (offense on the
-    // Attack-shaped left half, defense on the Skill-shaped right half); a target picks one, shown full size.
+    // Issue #97: which supplied artwork the portrait shows. Untargeted, the two are side by side (playtest 30: defense
+    // on the Skill-shaped left half, offense on the Attack-shaped right half); a target picks one, shown full size.
     internal SuperpositionArt ShownArt { get; private set; } = SuperpositionArt.Split;
 
     protected override int DamageDisplayValue => 2;

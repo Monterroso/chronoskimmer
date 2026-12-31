@@ -74,6 +74,14 @@ internal static class AttackSounds
         }
     }
 
+    // Playtest 30: a supplied hit sound played forwards by a sped-up Delayed hit is sped up with it. Just Lucky's
+    // coin-flick plays 10% quieter.
+    private static void PlaySupplied(string name, float volume)
+    {
+        float pitch = DelayedDamagePower.IsDealingHits ? Mechanics.DelayedPlayback.Speed : 1f;
+        ModSounds.PlayQuiet(name, volume * ModSounds.VolumeOf(name), pitch: pitch);
+    }
+
     // A supplied hit sound plays through ModSounds (the mod's volume setting and the game's SFX volume) instead of
     // the game's debug audio player, which only knows the game's own files.
     [HarmonyPatch(typeof(NDebugAudioManager), nameof(NDebugAudioManager.Play))]
@@ -83,7 +91,7 @@ internal static class AttackSounds
         private static bool Prefix(string streamName, float volume)
         {
             if (ModSound(streamName) is not { } name) return true;
-            ModSounds.PlayQuiet(name, volume);
+            if (HitSounds.AllowSupplied(name, "debug audio")) PlaySupplied(name, volume);
             return false;
         }
     }
@@ -96,7 +104,7 @@ internal static class AttackSounds
         private static bool Prefix(string path, float volume)
         {
             if (ModSound(path) is not { } name) return true;
-            ModSounds.PlayQuiet(name, volume);
+            if (HitSounds.AllowSupplied(name, "FMOD one-shot")) PlaySupplied(name, volume);
             return false;
         }
     }
@@ -221,15 +229,16 @@ internal static class ReversedHitSounds
 
     // Plays the reversed hit sound of the Delayed damage so that it reaches its impact at each of the given hit
     // times (seconds from now). Reverberations' hits play it at their share of the volume, capped at full volume.
-    internal static void Schedule(DelayedAttack entry, IEnumerable<float> impacts)
+    // Playtest 30: speed is the Delayed damage's playback speed; a sped-up sequence plays its sounds faster too.
+    internal static void Schedule(DelayedAttack entry, IEnumerable<float> impacts, float speed = 1f)
     {
         try
         {
             if (entry.Source is not { } card || SoundFor(card) is not { } source
                 || Engine.GetMainLoop() is not SceneTree tree) return;
             if (Reverse(source) is not { } sound) return;
-            float volume = Math.Min(1f, entry.EchoVolume ?? 1f);
-            float pitch = Math.Max(0.05f, source.Pitch);
+            float volume = Math.Min(1f, entry.EchoVolume ?? 1f) * ModSounds.VolumeOf(source.Key);
+            float pitch = Math.Clamp(source.Pitch * Math.Max(1f, speed), 0.05f, 5f);
             var box = Scheduled.GetValue(card, _ => new StrongBox());
             double now = Now;
             box.Hits.RemoveAll(hit => hit < now - 1);
@@ -239,6 +248,7 @@ internal static class ReversedHitSounds
                 box.Until = Math.Max(box.Until, hit + 1.5);
                 if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit)) continue;
                 box.Hits.Add(hit);
+                HitSounds.Log($"reversed {source.Key} for {card.Id.Entry}, hit in {impact:0.000} s at pitch {pitch:0.00}");
                 PlayReachingImpactIn(tree, sound, Math.Max(0, impact), volume, pitch);
             }
         }

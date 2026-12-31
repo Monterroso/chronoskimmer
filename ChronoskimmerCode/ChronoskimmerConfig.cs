@@ -85,6 +85,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
 
     public static bool OrbPhysicsLogging { get; set; }
 
+    // Playtest 30: writes every attack and hit sound to godot.log, to find sounds that play twice.
+    public static bool SoundLogging { get; set; }
+
     [ConfigIgnore]
     public static float OrbJumpAcceleration => 90f * OrbJumpAccelerationPercent;
 

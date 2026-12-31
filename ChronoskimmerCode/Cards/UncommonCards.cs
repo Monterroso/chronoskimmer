@@ -179,14 +179,18 @@ public sealed class GlimpseChaos() : ChronoskimmerCard(1, CardType.Skill, CardRa
 }
 
 [CustomID("CHRONOSKIMMER-PREMONITION")]
-public sealed class Premonition() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Premonition() : ChronoskimmerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self, gainsBlock: true)
 {
+    // Card list 30: costs 2 and gains 5 (7) block first.
+    protected override int BlockDisplayValue => 1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(5, 7)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust, ChronoskimmerKeywords.Discover];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromKeyword(CardKeyword.Retain)];
     protected override CardKeyword[] RemoveOnUpgrade => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
+        await Block(play, Scale(5, 7));
         await Discover(context, DiscoverySelection.PremonitionFilter(Owner), int.MaxValue, anyColor: true);
     }
 }
@@ -301,8 +305,8 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
+    // Card list 30: the upgrade no longer adds Retain.
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, CardKeyword.Exhaust];
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -445,10 +449,12 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 }
 
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
-public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Reverberations() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2)];
+    // Playtest 23: exactly 1/3. The value counts thirds so the power can use integer arithmetic.
+    // Card list 30: costs 2 (1); the upgrade lowers the cost instead of raising the share to 2/3.
+    protected override int CostUpgrade => -1;
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
