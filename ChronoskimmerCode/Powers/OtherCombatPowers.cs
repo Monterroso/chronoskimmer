@@ -70,6 +70,31 @@ public sealed class CardReplayPower : ChronoskimmerBuff
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount)
         => _targets.Contains(card) ? playCount + 1 : playCount;
 
+    private static readonly AccessTools.FieldRef<CardPlay, Creature?> PlayTarget =
+        AccessTools.FieldRefAccess<CardPlay, Creature?>("<Target>k__BackingField");
+
+    // Playtest 31: an attack that targets one enemy picks a random enemy on each of its two plays, instead of hitting
+    // the same enemy twice. The pick uses the run's combat-target RNG, so every peer picks the same enemy.
+    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    {
+        var card = cardPlay.Card;
+        if (!_targets.Contains(card) || card.Type != CardType.Attack || card.TargetType != TargetType.AnyEnemy
+            || card.CombatState is not { } combat) return Task.CompletedTask;
+        try
+        {
+            var enemies = combat.HittableEnemies;
+            if (enemies.Count == 0) return Task.CompletedTask;
+            var target = card.Owner.RunState.Rng.CombatTargets.NextItem(enemies);
+            PlayTarget(cardPlay) = target;
+            card.CurrentTarget = target;
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not pick Omniscience's random target: {error.Message}");
+        }
+        return Task.CompletedTask;
+    }
+
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
         if (play.IsLastInSeries && _targets.Remove(play.Card)) await Consume();

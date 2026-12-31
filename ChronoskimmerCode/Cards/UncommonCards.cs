@@ -419,8 +419,9 @@ public sealed class Manifesting() : ChronoskimmerCard(2, CardType.Power, CardRar
 {
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        var power = await PowerCmd.Apply<MomentaryInsightPower>(context, Owner.Creature, 1, Owner.Creature, this);
-        if (IsUpgraded && power is not null) power.AddSecondScryDraw();
+        // Playtest 31: an upgraded copy draws 2 cards on the first Scry of the turn, instead of 1 card on each of the
+        // first two. The power's amount is the number of cards drawn.
+        await PowerCmd.Apply<MomentaryInsightPower>(context, Owner.Creature, IsUpgraded ? 2 : 1, Owner.Creature, this);
     }
 }
 

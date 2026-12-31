@@ -20,7 +20,14 @@ internal static class HitSounds
         internal bool Done;
         // Playtest 30: how many times each supplied hit sound has played for this attack.
         internal readonly Dictionary<string, int> SuppliedPlays = new(StringComparer.Ordinal);
+        // Playtest 31: how many times each enemy's take-damage sound has played for this attack.
+        internal readonly Dictionary<MonsterModel, int> DamagePlays = new();
     }
+
+    // Playtest 31: the last route each supplied sound was played through outside an attack's own flow, and when.
+    private static readonly Dictionary<string, (string Route, double Time)> LastOutside = new(StringComparer.Ordinal);
+    // Two routes asking for the same supplied sound closer together than this are one hit.
+    private const double SameHitAcrossRoutes = 0.5;
 
     private static readonly AccessTools.FieldRef<AttackCommand, int> HitCount =
         AccessTools.FieldRefAccess<AttackCommand, int>("_hitCount");
@@ -38,6 +45,16 @@ internal static class HitSounds
         }
         if (Current.Value is not { } capture)
         {
+            // Playtest 31: a sound the game asks for from outside the attack's flow (a timer or a node's callback)
+            // isn't counted against the attack's hits. If another route already played it moments ago, it is the
+            // same hit asked for twice.
+            double now = Godot.Time.GetTicksMsec() / 1000.0;
+            if (LastOutside.TryGetValue(name, out var last) && last.Route != route && now - last.Time < SameHitAcrossRoutes)
+            {
+                Log($"{name} via {route} (no attack running) skipped: {last.Route} played it {now - last.Time:0.000} s ago");
+                return false;
+            }
+            LastOutside[name] = (route, now);
             Log($"{name} via {route} (no attack running)");
             return true;
         }
@@ -132,12 +149,83 @@ internal static class HitSounds
         private static void Postfix(Capture? __state) => Current.Value = __state;
     }
 
+    // Delayed damage dealt outside an attack command (ability damage) is the Chronoskimmer's too.
+    private static bool IsChronoskimmerAttack() => Powers.DelayedDamagePower.IsDealingHits;
+
+    // Playtest 31: the doubled hit sound was heard only when a Chronoskimmer attack's target survived (a kill plays
+    // the enemy's death sound instead of its take-damage sound) and never with attacks from other pools. The enemy's
+    // take-damage sound is dropped on hits from Chronoskimmer attacks unless "Enemy hurt sounds" is on; when it is on,
+    // it plays at most once per hit of the attack. Every take-damage sound is written to the "Log sounds" log.
+
+    [HarmonyPatch(typeof(MegaCrit.Sts2.Core.Commands.SfxCmd), nameof(MegaCrit.Sts2.Core.Commands.SfxCmd.PlayDamage))]
+    private static class LimitDamageSound
+    {
+        [HarmonyPriority(Priority.High)]
+        private static bool Prefix(MonsterModel monster, int damageAmount)
+        {
+            if (_replaying || Current.Value is not { } capture || capture.Card is not Cards.ChronoskimmerCard)
+            {
+                if (!ChronoskimmerConfig.EnemyDamageSounds && monster is not null && IsChronoskimmerAttack())
+                {
+                    Log($"take-damage sound of {monster.Id.Entry} skipped: Enemy hurt sounds is off");
+                    return false;
+                }
+                Log($"take-damage sound of {monster?.Id.Entry} ({damageAmount}){Playing}");
+                return true;
+            }
+            if (!ChronoskimmerConfig.EnemyDamageSounds)
+            {
+                Log($"take-damage sound of {monster.Id.Entry} for {capture.Card.Id.Entry} skipped: Enemy hurt sounds is off");
+                return false;
+            }
+            int hits = 1;
+            try { hits = Math.Max(1, HitCount(capture.Attack)); }
+            catch { }
+            int played = capture.DamagePlays.GetValueOrDefault(monster);
+            if (played >= hits)
+            {
+                Log($"take-damage sound of {monster.Id.Entry} for {capture.Card.Id.Entry} skipped: already played {played} of {hits} hit(s)");
+                return false;
+            }
+            capture.DamagePlays[monster] = played + 1;
+            Log($"take-damage sound of {monster.Id.Entry} ({damageAmount}) for {capture.Card.Id.Entry}, hit {played + 1} of {hits}");
+            return true;
+        }
+    }
+
+    // Playtest 31: the enemy's impact events (event:/sfx/enemy/...enemy_impact_*, the playtest 30-1 logs show them
+    // with every thud) are dropped on hits from Chronoskimmer attacks unless "Enemy hurt sounds" is on.
+    private static bool SkipEnemyImpact(string path)
+    {
+        if (ChronoskimmerConfig.EnemyDamageSounds || _replaying
+            || !path.Contains("enemy_impact", StringComparison.OrdinalIgnoreCase)) return false;
+        bool ours = Current.Value?.Card is Cards.ChronoskimmerCard || IsChronoskimmerAttack();
+        if (ours) Log($"FMOD {path}{Playing} skipped: Enemy hurt sounds is off");
+        return ours;
+    }
+
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), [typeof(string), typeof(float)])]
+    private static class SkipImpactOneShot
+    {
+        [HarmonyPriority(Priority.VeryHigh)]
+        private static bool Prefix(string path) => !SkipEnemyImpact(path);
+    }
+
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot),
+        [typeof(string), typeof(Dictionary<string, float>), typeof(float)])]
+    private static class SkipImpactOneShotWithParameters
+    {
+        [HarmonyPriority(Priority.VeryHigh)]
+        private static bool Prefix(string path) => !SkipEnemyImpact(path);
+    }
+
     [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), [typeof(string), typeof(float)])]
     private static class RecordOneShot
     {
         [HarmonyPriority(Priority.High)]
-        private static void Prefix(string path, float volume)
+        private static void Prefix(string path, float volume, bool __runOriginal)
         {
+            if (!__runOriginal) return;
             Log($"FMOD {path}{Playing}");
             Record(new FmodSound(path, null, volume));
         }
@@ -148,8 +236,9 @@ internal static class HitSounds
     private static class RecordOneShotWithParameters
     {
         [HarmonyPriority(Priority.High)]
-        private static void Prefix(string path, Dictionary<string, float> parameters, float volume)
+        private static void Prefix(string path, Dictionary<string, float> parameters, float volume, bool __runOriginal)
         {
+            if (!__runOriginal) return;
             Log($"FMOD {path} (with parameters){Playing}");
             Record(new FmodSound(path, parameters is null ? null : new(parameters), volume));
         }

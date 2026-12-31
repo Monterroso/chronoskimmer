@@ -82,10 +82,12 @@ internal static class AttackSounds
         TimedSound sound, float impact)
     {
         HitSounds.RecordModFor(card, sound.Name, 1, 0, sound.Pitch);
-        HitSounds.Log($"timed {sound.Name} for {card.Id.Entry}, impact in {impact / sound.Pitch:0.000} s");
+        // Playtest 31: an accelerated player's sound plays faster (ModSounds.PlayQuiet), so it reaches its impact sooner.
+        float speed = sound.Pitch * AcceleratePlayback.SoundRate;
+        HitSounds.Log($"timed {sound.Name} for {card.Id.Entry}, impact in {impact / speed:0.000} s");
         ModSounds.PlayQuiet(sound.Name, pitch: sound.Pitch);
         // At another pitch the sound reaches its impact sooner or later.
-        float wait = impact / sound.Pitch - DamageLead(attack);
+        float wait = impact / speed - DamageLead(attack);
         if (wait > 0.01f && Engine.GetMainLoop() is SceneTree tree)
             await tree.ToSignal(tree.CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
         return await attack.Execute(context);
@@ -147,8 +149,8 @@ internal static class AttackSounds
                 if (DelayedDamagePower.IsDealingHits)
                 {
                     // The reversed sound reaching its impact on this hit has already played: the hit itself stays
-                    // silent.
-                    if (ReversedHitSounds.WasScheduled(card))
+                    // silent. Playtest 31: area Delayed damage plays only its firework sounds.
+                    if (DelayedDamagePower.IsDealingAreaHits || ReversedHitSounds.WasScheduled(card))
                     {
                         __instance.HitSfx = null;
                         __instance.TmpHitSfx = null;
@@ -343,16 +345,54 @@ internal static class ReversedHitSounds
         return result;
     }
 
+    // Playtest 31: the reversed sound of each hit waits for that hit's turn to resolve. Hits used to be timed only by
+    // the orb's flight, so when several Delayed damage sources resolved one after another (Reverberations' echoes of
+    // Just Lucky) an orb could land, and its sound reach the impact, well before the damage was dealt. Each hit's
+    // sound is now held until the damage asks for that hit (DelayedOrbFx.WaitForImpacts), then reaches its impact
+    // at the orb's landing, or at once if the orb already landed, so it lines up with the damage.
+    internal sealed class Gate
+    {
+        private readonly List<Action?> _hits = [];
+        private int _released;
+
+        internal void Add(Action? play)
+        {
+            _hits.Add(play);
+            if (_hits.Count <= _released) play?.Invoke();
+        }
+
+        // The damage is about to deal its next hit.
+        internal void ReleaseNext()
+        {
+            if (_released < _hits.Count) _hits[_released]?.Invoke();
+            _released++;
+        }
+    }
+
     // Plays the reversed hit sound of the Delayed damage so that it reaches its impact at each of the given hit
     // times (seconds from now). Reverberations' hits play it at their share of the volume, capped at full volume.
     // Playtest 30: speed is the Delayed damage's playback speed; a sped-up sequence plays its sounds faster too.
-    internal static void Schedule(DelayedAttack entry, IEnumerable<float> impacts, float speed = 1f)
+    internal static void Schedule(DelayedAttack entry, IEnumerable<float> impacts, float speed = 1f, Gate? gate = null)
     {
         try
         {
+            // Playtest 31: area Delayed damage plays only its firework sounds, without a reversed hit sound.
+            if (entry.IsArea)
+            {
+                foreach (var _ in impacts) gate?.Add(null);
+                return;
+            }
             if (entry.Source is not { } card || SoundFor(card) is not { } source
-                || Engine.GetMainLoop() is not SceneTree tree) return;
-            if (Reverse(source) is not { } sound) return;
+                || Engine.GetMainLoop() is not SceneTree tree)
+            {
+                foreach (var _ in impacts) gate?.Add(null);
+                return;
+            }
+            if (Reverse(source) is not { } sound)
+            {
+                foreach (var _ in impacts) gate?.Add(null);
+                return;
+            }
             float volume = Math.Min(1f, entry.EchoVolume ?? 1f);
             float pitch = Math.Clamp(source.Pitch * Math.Max(1f, speed), 0.05f, 5f);
             var box = Scheduled.GetValue(card, _ => new StrongBox());
@@ -362,10 +402,28 @@ internal static class ReversedHitSounds
             {
                 double hit = now + Math.Max(0, impact);
                 box.Until = Math.Max(box.Until, hit + 1.5);
-                if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit)) continue;
+                if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit))
+                {
+                    gate?.Add(null);
+                    continue;
+                }
                 box.Hits.Add(hit);
-                HitSounds.Log($"reversed {source.Key} for {card.Id.Entry}, hit in {impact:0.000} s at pitch {pitch:0.00}");
-                PlayReachingImpactIn(tree, sound, Math.Max(0, impact), volume * ModSounds.Loudness(source.Key), pitch);
+                float gain = volume * ModSounds.Loudness(source.Key);
+                if (gate is null)
+                {
+                    HitSounds.Log($"reversed {source.Key} for {card.Id.Entry}, hit in {impact:0.000} s at pitch {pitch:0.00}");
+                    PlayReachingImpactIn(tree, sound, Math.Max(0, impact), gain, pitch);
+                    continue;
+                }
+                gate.Add(() =>
+                {
+                    double at = Now;
+                    float left = (float)Math.Max(0, hit - at);
+                    // A late hit keeps the card's own hit silent for a while longer.
+                    box.Until = Math.Max(box.Until, at + left + 1.5);
+                    HitSounds.Log($"reversed {source.Key} for {card.Id.Entry}, hit released {(left > 0 ? $"{left:0.000} s before" : $"{at - hit:0.000} s after")} the orb's landing, at pitch {pitch:0.00}");
+                    PlayReachingImpactIn(tree, sound, left, gain, pitch);
+                });
             }
         }
         catch (Exception error)

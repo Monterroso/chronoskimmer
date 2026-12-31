@@ -172,6 +172,7 @@ internal static partial class ScrySelection
         ScryLayout.InsetScrollbar(interaction.Grid);
         var confirm = upper.GetNode<Control>("%Confirm");
         var peek = upper.GetNode<NPeekButton>("%PeekButton");
+        PeekButtonArt.Apply(peek);
         confirm.ZIndex = 120;
         peek.ZIndex = 120;
         upper.MoveChild(peek, -1);
@@ -276,6 +277,7 @@ internal static partial class ScrySelection
         private readonly HashSet<NCard> _decorated = [];
         private readonly ScrySeamFade _upperFade = new(upper: true);
         private readonly ScrySeamFade _lowerFade = new(upper: false);
+        private readonly ScryManifestingIcon _manifesting = new();
 
         public override void _ExitTree()
         {
@@ -303,6 +305,7 @@ internal static partial class ScrySelection
         {
             _upperFade.Clear();
             _lowerFade.Clear();
+            _manifesting.Clear();
             foreach (var card in _decorated)
             {
                 if (!GodotObject.IsInstanceValid(card)) continue;
@@ -451,6 +454,16 @@ internal static partial class ScrySelection
                 if (rotate || bottom.HasValue) _decorated.Add(visual);
                 else _decorated.Remove(visual);
             }
+            // Playtest 31: Manifesting's blinking icon, under the first card it will draw.
+            var power = ScryManifestingIcon.Trigger();
+            NGridCardHolder? first = null;
+            if (power is not null && GetParent() is Control screen)
+            {
+                var drawn = order.FirstOrDefault(card => !selected.Contains(card)) ?? order.FirstOrDefault();
+                first = Grid.CurrentlyDisplayedCardHolders.FirstOrDefault(holder => holder.CardModel == drawn);
+                _manifesting.Update(screen, first, power);
+            }
+            else _manifesting.Update(Grid, null, null);
         }
 
         public override void _Input(InputEvent input)
@@ -511,7 +524,11 @@ internal static partial class ScrySelection
 
         public override void _Process(double delta)
         {
-            if (!Grid.IsVisibleInTree()) return;
+            if (!Grid.IsVisibleInTree())
+            {
+                _manifesting.Update(Grid, null, null);
+                return;
+            }
             bool logging = ChronoskimmerConfig.DetailedScryLogging;
             ulong start = logging ? Time.GetTicksUsec() : 0;
             RefreshHighlights();

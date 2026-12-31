@@ -32,5 +32,7 @@ public static class MainFile
             Powers.ChronoskimmerBorrowedTimePower.Trace("damage tracing enabled");
         CombatReadouts.Register();
         ModSounds.TimerTicking.Ensure();
+        AcceleratePlayback.Ensure();
+        Mechanics.DiscoverySelection.WarmUpPremonition();
     }
 }

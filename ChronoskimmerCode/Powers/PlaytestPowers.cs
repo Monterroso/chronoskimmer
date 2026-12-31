@@ -24,9 +24,11 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
 
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
         Creature? applier, CardModel? cardSource)
-        => power is MegaCrit.Sts2.Core.Models.Powers.BlockNextTurnPower && power.Owner == Owner && amount > 0
+        => power is MegaCrit.Sts2.Core.Models.Powers.BlockNextTurnPower or MegaCrit.Sts2.Core.Models.Powers.WeakPower
+            && power.Owner == Owner && amount > 0
             ? PowerCmd.Remove(this) : Task.CompletedTask;
     // Playtest 30-1: the power lasts until Delayed block is gained, across turns, instead of ending with the turn.
+    // Card list 31: gaining Weak ends it too.
 }
 
 [CustomID("CHRONOSKIMMER-END_OF_TIME_POWER")]

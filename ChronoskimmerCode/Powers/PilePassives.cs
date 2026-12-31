@@ -29,7 +29,7 @@ public sealed class OnATimerPower : ChronoskimmerBuff
             {
                 if (Owner.Player is not { } player || Owner.CombatState is not { } combat
                     || player.PlayerCombatState?.DrawPile is not { } pile) return false;
-                int draw = (int)Hook.ModifyHandDraw(combat, player, CombatManager.baseHandDrawCount, out _);
+                int draw = HandDraw(player, combat);
                 var cards = pile.Cards;
                 for (int i = 0; i < cards.Count && i < draw; i++)
                     if (cards[i] is OnATimer) return true;
@@ -38,6 +38,11 @@ public sealed class OnATimerPower : ChronoskimmerBuff
             return false;
         }
     }
+
+    // The number of cards drawn at the start of the turn, with every modifier (On a Timer, Pael's Blood, Machine
+    // Learning, Mind Rot, ...): the game's own hand-draw hook.
+    internal static int HandDraw(Player player, ICombatState combat)
+        => (int)Hook.ModifyHandDraw(combat, player, CombatManager.baseHandDrawCount, out _);
 
     public override decimal ModifyHandDraw(Player player, decimal count)
         => player.Creature == Owner ? count + Amount : count;

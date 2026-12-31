@@ -24,6 +24,8 @@ internal static class DrawPileReadout
         NHandCardHolder? bottom = null;
         preview.GetTop = () => top;
         preview.GetBottom = () => bottom;
+        // Playtest 31: Carpe Diem's blinking icon beside the top card.
+        preview.AddChild(CarpeDiemBadge.Create(player, () => top));
 
         var tracker = CombatManager.Instance.StateTracker;
         tracker.CombatStateChanged += UpdateVisuals;

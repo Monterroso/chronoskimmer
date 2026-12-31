@@ -68,8 +68,9 @@ public sealed class ChaosForm() : ChronoskimmerCard(3, CardType.Power, CardRarit
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Apply<StrengthPower>(context, Owner.Creature, 2);
-        await Apply<DexterityPower>(context, Owner.Creature, 2);
+        // Card list 31: 1 Strength and 1 Dexterity (was 2).
+        await Apply<StrengthPower>(context, Owner.Creature, 1);
+        await Apply<DexterityPower>(context, Owner.Creature, 1);
         var power = await PowerCmd.Apply<ChaosFormPower>(context, Owner.Creature, 1, Owner.Creature, this);
         if (IsUpgraded) power?.AddDiscoveryStack();
     }

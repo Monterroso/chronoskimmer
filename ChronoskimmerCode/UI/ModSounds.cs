@@ -52,7 +52,7 @@ internal static class ModSounds
         ["bell-tense"] = -0.3f, // -22.2 LUFS, peak -0.2 dB
         ["bell-toll"] = -8.9f, // -9.1 LUFS, peak 0.0 dB
         ["book-clap"] = -2.2f, // -15.8 LUFS, peak 0.0 dB
-        ["book-page-turn"] = 0.1f, // -24.2 LUFS, peak -0.6 dB
+        ["book-page-turn"] = 6.3f, // -24.3 LUFS, peak -6.8 dB (playtest 31 file)
         ["clock-ticking-rough-1a"] = 3.2f, // -24.7 LUFS, peak -3.7 dB
         ["clock-ticking-rough-1b"] = 8.4f, // -28.0 LUFS, peak -8.9 dB
         ["clock-ticking-rough-2a"] = 8.0f, // -26.9 LUFS, peak -8.5 dB
@@ -170,7 +170,9 @@ internal static class ModSounds
             {
                 Stream = stream,
                 VolumeDb = Mathf.LinearToDb(gain),
-                PitchScale = Math.Max(0.05f, pitch + (float)GD.RandRange(-pitchVariance, pitchVariance))
+                // Playtest 31: an accelerated player's sounds play 50% faster (AcceleratePlayback).
+                PitchScale = Math.Max(0.05f, (pitch + (float)GD.RandRange(-pitchVariance, pitchVariance))
+                    * AcceleratePlayback.SoundRate)
             };
             player.Finished += player.QueueFree;
             root.AddChild(player);
@@ -253,11 +255,14 @@ internal static class ModSounds
 
     // Playtest 28: On a Timer ticks once a second while it is in the local player's Draw Pile, with the supplied
     // clock-ticking-rough sounds instead of a loop: 1a or 1b (picked at random) on odd ticks, 2a or 2b on even ones.
-    // The ticks get louder as the card nears the top and are at full volume from the 6th card from the top onwards.
-    // When the card is about to be drawn, its status effect flashes on each tick, so the blink follows the clock.
+    // The ticks get louder as the card nears the top. When the card is about to be drawn, its status effect flashes on
+    // each tick, so the blink follows the clock.
+    // Playtest 31: the volume is 1 / (POS / ED), where POS is the position of the first On a Timer from the top of the
+    // Draw Pile (1 is the top card) and ED the number of cards drawn at the start of the turn, with every modifier
+    // (the game's hand-draw hook, which counts each On a Timer, Pael's Blood, Machine Learning, Mind Rot, ...).
+    // Anything above 1, or not a number, plays at full volume. For example, 30th with 7 drawn a turn plays at 23.3%.
     internal static class TimerTicking
     {
-        private const int FullVolumePosition = 6;
         private const double Interval = 1.0;
         private static bool _hooked;
         private static double _nextTick;
@@ -270,13 +275,17 @@ internal static class ModSounds
             tree.ProcessFrame += Update;
         }
 
-        internal static float VolumeAt(int position)
-            => position <= FullVolumePosition ? 1f : (float)FullVolumePosition / position;
+        internal static float VolumeAt(int position, int drawn)
+        {
+            float volume = 1f / ((float)position / drawn);
+            return float.IsFinite(volume) && volume <= 1f ? Math.Max(0, volume) : 1f;
+        }
 
         private static void Update()
         {
             double now = Time.GetTicksMsec() / 1000.0;
             int position = 0;
+            int drawn = 0;
             Powers.OnATimerPower? power = null;
             try
             {
@@ -288,6 +297,7 @@ internal static class ModSounds
                     for (int i = 0; i < draw.Count; i++)
                         if (draw[i] is OnATimer) { position = i + 1; break; }
                     power = me.Creature.GetPower<Powers.OnATimerPower>();
+                    if (position > 0) drawn = Powers.OnATimerPower.HandDraw(me, combat);
                 }
             }
             catch { position = 0; }
@@ -306,7 +316,7 @@ internal static class ModSounds
             {
                 bool a = GD.Randf() < 0.5f;
                 string name = _tick % 2 == 1 ? (a ? TickOddA : TickOddB) : (a ? TickEvenA : TickEvenB);
-                PlayQuiet(name, VolumeAt(position));
+                PlayQuiet(name, VolumeAt(position, drawn));
             }
             try
             {

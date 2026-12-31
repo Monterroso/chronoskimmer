@@ -93,7 +93,8 @@ internal static class DiscoverySelection
             string text = EnglishText(card.Description) ?? card.Description.GetRawText();
             result = TurnPhrases.Any(phrase => text.Contains(phrase, StringComparison.OrdinalIgnoreCase));
         }
-        catch { result = false; }
+        // Playtest 31: text that can't be read yet (checked at load, before the localization is ready) isn't cached.
+        catch { return false; }
         return TurnStartCards[card.Id.Entry] = result;
     }
 
@@ -122,6 +123,41 @@ internal static class DiscoverySelection
     }
 
     internal static bool UpgradesOptions(Player player) => player.Creature.GetPowerAmount<MasterRealityPower>() > 0;
+
+    // Playtest 31: the English-text check for Premonition (Retain, start-of-turn and next-turn effects) runs for every
+    // card once the game has loaded, instead of the first time each card is offered. The first frames after the mod
+    // loads may come before the cards or the localization are ready, so it retries for a while; godot.log says how
+    // many cards qualified.
+    private static int _warmUpTries;
+
+    internal static void WarmUpPremonition()
+    {
+        if (Godot.Engine.GetMainLoop() is not Godot.SceneTree tree) return;
+        void Step()
+        {
+            if (++_warmUpTries % 30 != 0) return;
+            bool done = false;
+            try
+            {
+                if (LocManager.Instance is not null)
+                {
+                    var cards = ModelDb.AllCardPools.SelectMany(pool => pool.AllCards).Distinct().ToArray();
+                    if (cards.Length > 0)
+                    {
+                        int count = cards.Count(IsPremonitionCandidate);
+                        MainFile.Logger.Info($"[Premonition] checked {cards.Length} cards at load: {count} qualify.");
+                        done = true;
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                if (_warmUpTries >= 30 * 60) MainFile.Logger.Warn($"Could not check Premonition's cards at load: {error.Message}");
+            }
+            if (done || _warmUpTries >= 30 * 60) tree.ProcessFrame -= Step;
+        }
+        tree.ProcessFrame += Step;
+    }
 
     public static bool IsPremonitionCandidate(CardModel card)
         => card.Keywords.Contains(CardKeyword.Retain) || NextTurnCards.Contains(card.Id.Entry) || MentionsTurnStart(card);

@@ -644,11 +644,13 @@ internal sealed partial class DelayedOrbFx : Control
         Log(orb, "strike", orb.Motes[0]);
         // Playtest 28: the hit sounds play backwards and end as each hit lands.
         // Playtest 30: sped-up Delayed damage plays its reversed sounds at the same speed.
+        // Playtest 31: when the damage waits for this orb, each hit's sound also waits for the damage to reach it.
+        var gate = impacts is null ? null : new ReversedHitSounds.Gate();
         ReversedHitSounds.Schedule(orb.Entry,
             orb.Motes.Select(mote => (orb.StartDelay + mote.WindupDuration + mote.StrikeDuration) / orb.PlaybackSpeed),
-            orb.PlaybackSpeed);
+            orb.PlaybackSpeed, gate);
         var last = orb.Motes[^1];
-        return impacts is null ? null : WaitForImpacts(impacts, (orb.StartDelay + last.WindupDuration + last.StrikeDuration) / orb.PlaybackSpeed);
+        return impacts is null ? null : WaitForImpacts(impacts, (orb.StartDelay + last.WindupDuration + last.StrikeDuration) / orb.PlaybackSpeed, gate);
     }
 
     // The area orb accelerates upwards, then brakes to exactly zero vertical speed.
@@ -696,7 +698,7 @@ internal sealed partial class DelayedOrbFx : Control
     private bool HasRoom(Creature? target, int limit)
         => _orbs.Count(orb => orb.Target == target && orb.Phase == Motion.Orbit) < limit;
 
-    private Func<Task> WaitForImpacts(Queue<Task> impacts, float lastImpact)
+    private Func<Task> WaitForImpacts(Queue<Task> impacts, float lastImpact, ReversedHitSounds.Gate? gate = null)
     {
         var timer = GetTree().CreateTimer(lastImpact + 0.4f);
         async Task Timeout() => await ToSignal(timer, SceneTreeTimer.SignalName.Timeout);
@@ -705,6 +707,7 @@ internal sealed partial class DelayedOrbFx : Control
         // A paused or closed combat scene cannot keep the damage action waiting.
         async Task Next()
         {
+            gate?.ReleaseNext();
             if (impacts.TryDequeue(out var impact))
                 await Task.WhenAny(impact, timeout);
         }
