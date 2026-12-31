@@ -84,16 +84,6 @@ The attack sounds carry an `Impact Time` Vorbis comment: the moment the hit land
 
 A WAV file (`thud-default.wav`) has no Vorbis comments. A sound without an impact time is treated as hitting at its start.
 
-Playtest 29-1: an instant attack whose sound has an impact time (Chapter's End, Temporal Weapon, Just Lucky, Toll of Time, Perfect Timing) starts its sound first. The attack itself (the attacker animation, then the damage) is held back by the impact time (divided by the pitch, so Toll of Time's bell stays in step) minus the animation's damage delay, so the damage lands on the sound's impact instead of starting the sound. This is done by a prefix on `AttackCommand.Execute` that runs the command again after the wait (`AttackSounds.RunTimed`).
-
-## Attacker sound (playtest 29-1)
-
-BaseLib's `PlaceholderCharacterModel` gives the Chronoskimmer the Ironclad's attack sound (`event:/sfx/characters/ironclad/ironclad_attack`), which the game played with every attack animation, over the mod's hit sounds. `ChronoskimmerCharacter.CustomAttackSfx` is now `chronoskimmer:silent`, which the patches on `NAudioManager.PlayOneShot`, `NDebugAudioManager.Play` and `SfxCmd.Play` drop.
-
-## Loudness (playtest 29-1)
-
-The supplied files ranged from -35 LUFS (`old-clock-ticking.ogg`) to -9 LUFS (`bell-toll.ogg`). The files are left unchanged; instead each plays with a fixed gain (`ModSounds.LoudnessGainDb`) that brings it to -18 LUFS, measured with ffmpeg's EBU R128 filter and capped so the loudest sample stays 0.5 dB under full scale (so `old-clock-ticking`, `scry` and `thud-default` stay a little under the target). The per-use volumes (ticking getting louder near the top of the deck, Reverberations' share) still apply on top. The **Even sound volume** setting turns this off. To normalise the files themselves instead, re-measure with `ffmpeg -i <file> -af ebur128 -f null -` and set every gain in the table to 0.
-
 ## Delayed damage (playtest 28, 29)
 
 Delayed damage plays its hit sound backwards. Only Godot audio files can be reversed (they are decoded and reversed in memory), so this covers the Chronoskimmer's supplied hit sounds, the game's `TmpSfx` files and Toll of Time's bell. FMOD events, such as God Byrd's attack that Temporal Byrd plays, still play forwards.

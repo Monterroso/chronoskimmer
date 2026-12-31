@@ -155,8 +155,13 @@ public sealed class TollOfTime() : ChronoskimmerCard(1, CardType.Attack, CardRar
         // Playtest 27: the supplied bell toll is the attack sound.
         // Playtest 29: its pitch follows the turn instead of shifting at random (BellPitch).
         var attack = DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCardCompatibility(this, play).Targeting(target);
-        // Playtest 29-1: the bell starts first and the hit lands at its impact (AttackSounds.SetTimedSound).
-        UI.AttackSounds.SetTimedSound(attack, UI.ModSounds.BellToll, BellPitch);
+        attack.HitSfx = null;
+        attack.TmpHitSfx = null;
+        attack.BeforeDamage(() =>
+        {
+            UI.ModSounds.Play(UI.ModSounds.BellToll, pitch: BellPitch);
+            return Task.CompletedTask;
+        });
         await attack.Execute(context);
     }
 }
@@ -296,8 +301,8 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(7, 10)];
-    // Playtest 29-1 card list: the upgrade no longer adds Retain.
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock, CardKeyword.Exhaust];
+    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -354,8 +359,13 @@ public sealed class PerfectTiming() : ChronoskimmerCard(2, CardType.Attack, Card
         bool alive = target.IsAlive;
         string sound = Owner.RunState.Rng.Niche.NextInt(100) == 0 ? MetalPipe : AnvilDrop;
         var attack = DamageCmd.Attack(Value(1)).FromCardCompatibility(this, play).Targeting(target);
-        // Playtest 29-1: the sound starts first and the hit lands at its impact (AttackSounds.SetTimedSound).
-        UI.AttackSounds.SetTimedSound(attack, sound);
+        attack.HitSfx = null;
+        attack.TmpHitSfx = null;
+        attack.BeforeDamage(() =>
+        {
+            UI.ModSounds.Play(sound);
+            return Task.CompletedTask;
+        });
         await attack.Execute(context);
         // Playtest 28-1: any kill counts, minions included. The card no longer uses the Fatal keyword, which
         // excludes minions.
@@ -435,12 +445,10 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 }
 
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
-public sealed class Reverberations() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
-    // Playtest 29-1 card list: costs 2 (1) and stays at 1/3 when upgraded.
-    protected override int CostUpgrade => -1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 2)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

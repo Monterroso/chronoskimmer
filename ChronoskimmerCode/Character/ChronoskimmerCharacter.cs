@@ -52,10 +52,6 @@ public class ChronoskimmerCharacter : PlaceholderCharacterModel
     public override RelicPoolModel RelicPool => ModelDb.RelicPool<ChronoskimmerRelicPool>();
     public override PotionPoolModel PotionPool => ModelDb.PotionPool<ChronoskimmerPotionPool>();
 
-    // Playtest 29-1: not the placeholder's Ironclad attack sound, which played over the mod's hit sounds. The game
-    // plays this name as nothing (UI.AttackSounds).
-    public override string CustomAttackSfx => UI.AttackSounds.SilentAttackSfx;
-
     /*  PlaceholderCharacterModel will utilize placeholder basegame assets for most of your character assets until you
         override all the other methods that define those assets.
         These are just some of the simplest assets, given some placeholders to differentiate your character with.

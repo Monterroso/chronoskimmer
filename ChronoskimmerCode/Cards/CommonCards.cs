@@ -191,10 +191,8 @@ public sealed class DejaVu() : ChronoskimmerCard(1, CardType.Skill, CardRarity.C
 
 // Playtest 26: Protect is now a multiplayer-only card. Playtest 26 card list (#88): Uncommon, and the Block goes to
 // the target player (the game's AnyPlayer targeting, so the player can also pick themselves).
-// Playtest 29-1: Protect only targets allies, like Improvise and The Other You (AnyAlly, never its owner; see
-// PlayerTargeting).
 [CustomID("CHRONOSKIMMER-PROTECT")]
-public sealed class Protect() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyAlly, gainsBlock: true)
+public sealed class Protect() : ChronoskimmerMultiplayerCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyPlayer, gainsBlock: true)
 {
     protected override int BlockDisplayValue => 1;
     protected override (int Basic, int Upgraded)[] DisplayValues => [(13, 16)];
@@ -202,8 +200,8 @@ public sealed class Protect() : ChronoskimmerMultiplayerCard(2, CardType.Skill, 
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Target is not { IsAlive: true } ally || ally == Owner.Creature) return;
-        await CreatureCmd.GainBlock(ally, Value(1), ValueProp.Move, play);
+        var target = play.Target is { IsAlive: true } player ? player : Owner.Creature;
+        await CreatureCmd.GainBlock(target, Value(1), ValueProp.Move, play);
     }
 }
 
