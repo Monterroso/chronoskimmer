@@ -7,9 +7,9 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 
 namespace Chronoskimmer.ChronoskimmerCode.Cards;
 
-// Playtest 28-1: multiplayer cards that say "ally" (Improvise and The Other You, the game's AnyAlly targeting) only
+// Playtest 28-1: multiplayer cards that say "ally" (Improvise, The Other You and Protect, the game's AnyAlly targeting) only
 // target another player, never the one playing them. Reverse Time already chooses among the other players.
-// Protect says "player": it can target any living player, its owner included.
+// Playtest 29-1: Protect also targets allies only (it used to target any living player, its owner included).
 // Both the play check (CardModel.IsValidTarget) and the targeting arrow's hover check
 // (NTargetManager.AllowedToTargetCreature) follow this, as they do for Superposition's self-targeting.
 internal static class PlayerTargeting
@@ -21,7 +21,6 @@ internal static class PlayerTargeting
     {
         if (card is not ChronoskimmerCard || target is null) return null;
         if (card.TargetType == TargetType.AnyAlly && target == card.Owner?.Creature) return false;
-        if (card is Protect && target.Player is not null && target.IsAlive) return true;
         return null;
     }
 

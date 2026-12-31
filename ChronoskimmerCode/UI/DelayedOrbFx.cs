@@ -643,8 +643,10 @@ internal sealed partial class DelayedOrbFx : Control
         }
         Log(orb, "strike", orb.Motes[0]);
         // Playtest 28: the hit sounds play backwards and end as each hit lands.
+        // Playtest 30: sped-up Delayed damage plays its reversed sounds at the same speed.
         ReversedHitSounds.Schedule(orb.Entry,
-            orb.Motes.Select(mote => (orb.StartDelay + mote.WindupDuration + mote.StrikeDuration) / orb.PlaybackSpeed));
+            orb.Motes.Select(mote => (orb.StartDelay + mote.WindupDuration + mote.StrikeDuration) / orb.PlaybackSpeed),
+            orb.PlaybackSpeed);
         var last = orb.Motes[^1];
         return impacts is null ? null : WaitForImpacts(impacts, (orb.StartDelay + last.WindupDuration + last.StrikeDuration) / orb.PlaybackSpeed);
     }
@@ -830,7 +832,7 @@ internal sealed partial class DelayedOrbFx : Control
             if (orb.PlayLaunchSound && orb.StrikeElapsed + dt >= orb.LaunchDelay)
             {
                 orb.PlayLaunchSound = false;
-                PlayFireworkSound("launch");
+                PlayFireworkSound("launch", orb.PlaybackSpeed);
             }
             if (orb.Phase == Motion.Strike)
             {

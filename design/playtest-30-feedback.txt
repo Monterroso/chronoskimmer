@@ -1,0 +1,21 @@
+# Cards
+
+Switch Superposition's sides so that the attack half is on the right and the skill half is on the left. Adjusted art is supplied.
+
+# Sound
+
+Ironclad sounds are gone. The attack sounds are working, but the default hit sound effect seems to play twice with different timing. Some attacks also have the default attack sound overlayed on top of them.
+
+When Delayed damage speeds up, make sure to speed up the sound effects.
+
+Lower Just Lucky volume by 10%.
+
+# Writing
+
+Adjusted ancients.json. Changed which lines can repeat for some ancients.
+
+# Clarifications
+
+Scry now matches Delay the Inevitable.
+
+

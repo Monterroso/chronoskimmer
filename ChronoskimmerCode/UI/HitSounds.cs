@@ -13,11 +13,56 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 // is recorded for the card that made it, and replayed at the scaled volume when the echo lands.
 internal static class HitSounds
 {
-    private sealed class Capture(CardModel card)
+    private sealed class Capture(CardModel card, AttackCommand attack)
     {
         internal readonly CardModel Card = card;
+        internal readonly AttackCommand Attack = attack;
         internal bool Done;
+        // Playtest 30: how many times each supplied hit sound has played for this attack.
+        internal readonly Dictionary<string, int> SuppliedPlays = new(StringComparer.Ordinal);
     }
+
+    private static readonly AccessTools.FieldRef<AttackCommand, int> HitCount =
+        AccessTools.FieldRefAccess<AttackCommand, int>("_hitCount");
+
+    // Playtest 30: the default hit sound could be heard twice, at different moments, on one hit. A supplied hit sound
+    // reaches the mod through two routes, the game's debug audio player and its FMOD one-shots, so an attack now
+    // plays each supplied sound at most once per hit, whichever route asks for it first.
+    internal static bool AllowSupplied(string name, string route)
+    {
+        // Reverberations' echo replays the sound on purpose.
+        if (_replaying)
+        {
+            Log($"{name} via {route} (Reverberations echo)");
+            return true;
+        }
+        if (Current.Value is not { } capture)
+        {
+            Log($"{name} via {route} (no attack running)");
+            return true;
+        }
+        int hits = 1;
+        try { hits = Math.Max(1, HitCount(capture.Attack)); }
+        catch { }
+        int played = capture.SuppliedPlays.GetValueOrDefault(name);
+        if (played >= hits)
+        {
+            Log($"{name} via {route} for {capture.Card.Id.Entry} skipped: already played {played} of {hits} hit(s)");
+            return false;
+        }
+        capture.SuppliedPlays[name] = played + 1;
+        Log($"{name} via {route} for {capture.Card.Id.Entry}, hit {played + 1} of {hits}");
+        return true;
+    }
+
+    // Playtest 30: the "Log sounds" setting writes each sound an attack plays, so a doubled sound can be traced.
+    internal static void Log(string message)
+    {
+        if (ChronoskimmerConfig.SoundLogging)
+            MainFile.Logger.Info($"[Sounds] {Godot.Time.GetTicksMsec() / 1000.0:0.000} s: {message}");
+    }
+
+    private static string Playing => Current.Value is { } capture ? $" during {capture.Card.Id.Entry}'s attack" : "";
 
     private abstract record Sound
     {
@@ -58,6 +103,12 @@ internal static class HitSounds
     internal static void RecordMod(string name, float volume, float pitchVariance, float pitch = 1)
         => Record(new ModSound(name, volume, pitchVariance, pitch));
 
+    // Records the hit sound of the card's attack directly, for a sound that starts before the attack runs.
+    internal static void RecordModFor(CardModel card, string name, float volume, float pitchVariance, float pitch = 1)
+    {
+        if (!_replaying) Last.AddOrUpdate(card, new ModSound(name, volume, pitchVariance, pitch));
+    }
+
     // Plays the recorded hit sound of the card at the given share of its volume, capped at its full volume.
     internal static void Replay(CardModel? card, float share)
     {
@@ -74,7 +125,7 @@ internal static class HitSounds
         private static void Prefix(AttackCommand __instance, out Capture? __state)
         {
             __state = Current.Value;
-            Current.Value = __instance.ModelSource is CardModel card ? new Capture(card) : null;
+            Current.Value = __instance.ModelSource is CardModel card ? new Capture(card, __instance) : null;
         }
 
         // The attack's own continuations keep the capture; the caller goes back to what it had.
@@ -85,7 +136,11 @@ internal static class HitSounds
     private static class RecordOneShot
     {
         [HarmonyPriority(Priority.High)]
-        private static void Prefix(string path, float volume) => Record(new FmodSound(path, null, volume));
+        private static void Prefix(string path, float volume)
+        {
+            Log($"FMOD {path}{Playing}");
+            Record(new FmodSound(path, null, volume));
+        }
     }
 
     [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot),
@@ -94,7 +149,10 @@ internal static class HitSounds
     {
         [HarmonyPriority(Priority.High)]
         private static void Prefix(string path, Dictionary<string, float> parameters, float volume)
-            => Record(new FmodSound(path, parameters is null ? null : new(parameters), volume));
+        {
+            Log($"FMOD {path} (with parameters){Playing}");
+            Record(new FmodSound(path, parameters is null ? null : new(parameters), volume));
+        }
     }
 
     [HarmonyPatch(typeof(NDebugAudioManager), nameof(NDebugAudioManager.Play))]
@@ -103,6 +161,9 @@ internal static class HitSounds
         // Runs before AttackSounds' redirect of the mod's own hit sounds, which skips the rest.
         [HarmonyPriority(Priority.High)]
         private static void Prefix(string streamName, float volume, PitchVariance variance)
-            => Record(new DebugSound(streamName, volume, variance));
+        {
+            Log($"debug audio {streamName}{Playing}");
+            Record(new DebugSound(streamName, volume, variance));
+        }
     }
 }

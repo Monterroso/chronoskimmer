@@ -17,7 +17,8 @@ public sealed class Timescale() : ChronoskimmerCard(2, CardType.Power, CardRarit
 {
     private int _distributedTurns;
 
-    protected override int CostUpgrade => -1;
+    // Playtest 29-1 card list: the upgrade adds Retain instead of lowering the cost.
+    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
     protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar("Strength", 0), new IntVar("Dexterity", 0)];
 
     public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
