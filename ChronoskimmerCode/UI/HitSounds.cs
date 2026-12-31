@@ -103,6 +103,12 @@ internal static class HitSounds
     internal static void RecordMod(string name, float volume, float pitchVariance, float pitch = 1)
         => Record(new ModSound(name, volume, pitchVariance, pitch));
 
+    // Records the hit sound of the card's attack directly, for a sound that starts before the attack runs.
+    internal static void RecordModFor(CardModel card, string name, float volume, float pitchVariance, float pitch = 1)
+    {
+        if (!_replaying) Last.AddOrUpdate(card, new ModSound(name, volume, pitchVariance, pitch));
+    }
+
     // Plays the recorded hit sound of the card at the given share of its volume, capped at its full volume.
     internal static void Replay(CardModel? card, float share)
     {

@@ -3,6 +3,8 @@
   "CHRONOSKIMMER-ORB_SIZE_RESISTANCE.hover.desc": "Increase this value to make larger orbs accelerate more slowly. Set it to zero to use the same acceleration for every size.",
   "CHRONOSKIMMER-SOUNDS.title": "Sounds",
   "CHRONOSKIMMER-TICKING_SOUNDS.title": "Ticking sounds",
+  "CHRONOSKIMMER-NORMALIZE_SOUND_VOLUME.title": "Even sound volume",
+  "CHRONOSKIMMER-NORMALIZE_SOUND_VOLUME.hover.desc": "Play the Chronoskimmer's own sounds at the same loudness. Turn off to hear each file at its original level.",
   "CHRONOSKIMMER-TICKING_SOUNDS.hover.desc": "Play clock ticking while On a Timer is in your Draw Pile and while Shape Reality's selection is open.",
   "CHRONOSKIMMER-SOUND_VOLUME_PERCENT.title": "Card sound volume",
   "CHRONOSKIMMER-SOUND_VOLUME_PERCENT.hover.desc": "Volume of the Chronoskimmer's own card sounds (hits, bells, ticking and Scry), on top of the game's SFX volume.",

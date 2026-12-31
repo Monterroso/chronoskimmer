@@ -21,6 +21,9 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     [ConfigSlider(0, 100, 1, Format = "{0:0}%")]
     public static float SoundVolumePercent { get; set; } = 50f;
 
+    // Playtest 29-1: plays every supplied sound at the same loudness (ModSounds.Loudness).
+    public static bool NormalizeSoundVolume { get; set; } = true;
+
     [ConfigSection("Scry")]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconHorizontalOffset { get; set; } = 6f;
