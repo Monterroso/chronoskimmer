@@ -42,6 +42,43 @@ internal static class ModSounds
         [CoinFlick] = 0.87f,
     };
 
+    // Playtest 29-1: the supplied files range from -35 to -9 LUFS, so some played far louder than others. Each one is
+    // brought to -18 LUFS by a fixed gain in decibels, measured from the files with ffmpeg (EBU R128 integrated
+    // loudness), and capped so that its loudest sample stays 0.5 dB under full scale. The files themselves are
+    // unchanged; ChronoskimmerConfig.NormalizeSoundVolume turns the correction off.
+    private static readonly Dictionary<string, float> LoudnessGainDb = new()
+    {
+        ["anvil-drop"] = -3.5f, // -14.5 LUFS, peak -2.0 dB
+        ["bell-tense"] = -0.3f, // -22.2 LUFS, peak -0.2 dB
+        ["bell-toll"] = -8.9f, // -9.1 LUFS, peak 0.0 dB
+        ["book-clap"] = -2.2f, // -15.8 LUFS, peak 0.0 dB
+        ["book-page-turn"] = 0.1f, // -24.2 LUFS, peak -0.6 dB
+        ["clock-ticking-rough-1a"] = 3.2f, // -24.7 LUFS, peak -3.7 dB
+        ["clock-ticking-rough-1b"] = 8.4f, // -28.0 LUFS, peak -8.9 dB
+        ["clock-ticking-rough-2a"] = 8.0f, // -26.9 LUFS, peak -8.5 dB
+        ["clock-ticking-rough-2b"] = 3.0f, // -25.6 LUFS, peak -3.5 dB
+        ["coin-flick"] = -3.4f, // -14.6 LUFS, peak 0.0 dB
+        ["firework-blast"] = 1.7f, // -32.4 LUFS, peak -2.2 dB
+        ["firework-large-blast"] = -0.5f, // -25.9 LUFS, peak 0.0 dB
+        ["firework-launch"] = 6.6f, // -24.6 LUFS, peak -7.4 dB
+        ["firework-twinkle"] = 0.2f, // -24.6 LUFS, peak -0.7 dB
+        ["grandfather-clock-chime"] = -5.7f, // -12.3 LUFS, peak -0.6 dB
+        ["jixaw-metal-pipe-falling-sound"] = -2.8f, // -15.2 LUFS, peak -4.8 dB
+        ["metal-bonk"] = -1.8f, // -16.2 LUFS, peak -0.2 dB
+        ["old-clock-ticking"] = 14.1f, // -35.3 LUFS, peak -14.6 dB
+        ["scry"] = 7.0f, // -25.0 LUFS, peak -12.6 dB
+        ["snap"] = 1.8f, // -30.3 LUFS, peak -2.3 dB
+        ["thud-default"] = 8.2f, // -26.2 LUFS, peak -9.3 dB
+        ["blunt-attack"] = -3.1f, // -14.9 LUFS, peak -2.1 dB
+        ["heavy-attack"] = -1.4f, // -16.6 LUFS, peak -1.1 dB
+        ["slash-attack"] = 4.1f, // -22.1 LUFS, peak -9.6 dB
+    };
+
+    // The linear factor that brings a supplied sound to the shared loudness (1 for an unknown name or when off).
+    internal static float Loudness(string name)
+        => ChronoskimmerConfig.NormalizeSoundVolume && LoudnessGainDb.TryGetValue(name, out float db)
+            ? Mathf.DbToLinear(db) : 1f;
+
     private static float GameVolume
     {
         get
@@ -122,7 +159,7 @@ internal static class ModSounds
     {
         try
         {
-            float gain = GameVolume * volume;
+            float gain = GameVolume * volume * Loudness(name);
             if (gain <= 0 || Root is not { } root || Load(name) is not { } stream) return;
             var player = new AudioStreamPlayer
             {
@@ -144,12 +181,14 @@ internal static class ModSounds
     internal sealed class Loop
     {
         private readonly AudioStreamPlayer _player;
+        private readonly float _loudness;
         private float _volume;
 
-        private Loop(AudioStreamPlayer player, float volume)
+        private Loop(AudioStreamPlayer player, float volume, float loudness)
         {
             _player = player;
             _volume = volume;
+            _loudness = loudness;
         }
 
         internal static Loop? Start(string name, float volume = 1, bool reverb = false)
@@ -161,7 +200,7 @@ internal static class ModSounds
                 if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
                 var player = new AudioStreamPlayer { Stream = stream, Bus = reverb ? ReverbBusName() : "Master" };
                 root.AddChild(player);
-                var loop = new Loop(player, volume);
+                var loop = new Loop(player, volume, Loudness(name));
                 loop.Apply();
                 player.Play();
                 return loop;
@@ -185,7 +224,7 @@ internal static class ModSounds
         private void Apply()
         {
             if (!GodotObject.IsInstanceValid(_player)) return;
-            float gain = GameVolume * _volume;
+            float gain = GameVolume * _volume * _loudness;
             _player.VolumeDb = gain <= 0 ? -80 : Mathf.LinearToDb(gain);
         }
 

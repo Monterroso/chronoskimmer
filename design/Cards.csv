@@ -39,7 +39,7 @@ Perfection Takes...,Uncommon,Attack,2,Deal 10 (15) damage. Put ...Patience on th
 Carpe Diem ,Uncommon,Power,0,"Draw 2 (3) cards. At the end of your turn, exhaust the top card of your deck.",,
 Pull from Tomorrow,Uncommon,Skill,X,"Scry X, Draw 2X cards, and gain 1/2X energy, rounded down (up).",Exhaust.,
 Echoing Strike,Uncommon,Attack,2,"Deal 9 (12) damage and Delayed damage. At the start of every turn, deal that much Delayed damage to the target.",,
-Assurance,Uncommon,Skill,1,"Gain 7 (10) block. Next time Delayed block is triggered, it is reapplied.","Exhaust, (Retain)",
+Assurance,Uncommon,Skill,1,"Gain 7 (10) block. Next time Delayed block is triggered, it is reapplied.",Exhaust,
 Foresight,Uncommon,Power,1,"At the start of your turn, scry 3 (4).",,
 Delay the Inevitable,Uncommon,Skill,1,Put any number of cards from your hand on top of your deck. Block 5 (6) for each.,,The interface prompt should clarify that the first card goes on the top of the deck.
 Accelerate,Uncommon,Skill,1,Draw 2 cards. You deal and take 50% extra damage this turn until you gain Delayed block.,(Retain),Should apply until the end of the enemy turn unless ended early.
@@ -52,8 +52,8 @@ Contingency Plan,Uncommon,Power,1,"Gain 7 (9) Delayed block. At the end of comba
 Premeditated Murder,Uncommon,Attack,2,"Deal 12 (15) Delayed damage. When Retained, increase this damage by 8 (11).",Retain,
 Manifesting,Uncommon,Power,2,"The first time (two times) you Scry each turn, draw a card.",,
 Unleash Psyche,Uncommon,Power,1,"Whenever you Scry, deal 4 (6) Delayed damage to all enemies.",,
-Reverberations,Uncommon,Power,1,"Whenever you deal instant damage, deal 33.3333...% (66.6666%) more as Delayed damage.",,"The true values should be exactly 1/3 and 2/3. Normally, the game floors all floating point number calculations in combat. So, a Vulnerable enemy attacked for 9 damage would take floor(9*1.5)=13 damage. This power is meant to be exactly 1/3, so that 9*1.333333=9*(1+1/3)=12 instead of floor(9*1.333333)=floor(11,999997)=11"
-Timescale,Uncommon,Power,2 (1),Gain 0 Strength and 0 Dexterity. Values on this card are randomly increased by 1 for each turn you've taken.,,"Should apply its text at the moment of card generation, including when Discovered."
+Reverberations,Uncommon,Power,2 (1),"Whenever you deal instant damage, deal 33.3333...% more as Delayed damage.",,"The true values should be exactly 1/3 and 2/3. Normally, the game floors all floating point number calculations in combat. So, a Vulnerable enemy attacked for 9 damage would take floor(9*1.5)=13 damage. This power is meant to be exactly 1/3, so that 9*1.333333=9*(1+1/3)=12 instead of floor(9*1.333333)=floor(11,999997)=11"
+Timescale,Uncommon,Power,2,Gain 0 Strength and 0 Dexterity. Values on this card are randomly increased by 1 for each turn you've taken.,(Retain),"Should apply its text at the moment of card generation, including when Discovered."
 Inspiration,Uncommon,Attack,3,Deal 15 (20) damage. Discover a card from any color that costs 2 or more. It's free until played.,Buried (-Buried),
 Now and Then,Uncommon,Skill,1,"If this is the first card played this turn, gain 9 (12) block. Otherwise, gain 11 (14) Delayed block.",,Should glow when no cards have been played that turn yet.
 Self-Improvement,Uncommon,Power,0,"Whenever you Scry, all discarded cards are upgraded for the rest of combat.",(Innate),

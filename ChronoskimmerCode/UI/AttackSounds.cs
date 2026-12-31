@@ -3,6 +3,8 @@ using Chronoskimmer.ChronoskimmerCode.Powers;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Audio.Debug;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
@@ -43,13 +45,102 @@ internal static class AttackSounds
         _ => null,
     };
 
+    // Playtest 29-1: the Chronoskimmer is built on BaseLib's placeholder character, whose attack sound is the
+    // Ironclad's (event:/sfx/characters/ironclad/ironclad_attack). The game played it with every attack animation, over
+    // the mod's own hit sounds. The character's attack sound is now this name, which the redirects below play as
+    // nothing, so only the hit sound is heard.
+    internal const string SilentAttackSfx = ModPrefix + "silent";
+
+    private static bool IsSilent(string? sfx) => string.Equals(sfx, SilentAttackSfx, StringComparison.Ordinal);
+
+    // Playtest 29-1: a supplied attack sound with an impact time sets the timing of the attack instead of following
+    // it. The sound starts first; the attack (its animation, then the damage and the hit) starts later, so that the
+    // damage lands at the sound's impact. Before, the damage started the sound, so a sound whose hit comes late in the
+    // file (the coin flick lands 0.87 s in) was heard well after the enemy was hit.
+    private sealed record TimedSound(string Name, float Pitch);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AttackCommand, TimedSound> Timed = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AttackCommand, object> Deferred = new();
+
+    // Makes the supplied sound the attack's hit sound, timed to its impact. Used by cards that pick their own sound
+    // (Toll of Time's bell, Perfect Timing's anvil).
+    internal static void SetTimedSound(AttackCommand attack, string name, float pitch = 1)
+    {
+        attack.HitSfx = null;
+        attack.TmpHitSfx = null;
+        Timed.AddOrUpdate(attack, new TimedSound(name, Math.Max(0.05f, pitch)));
+    }
+
+    // Seconds from the start of the attack to its damage: the attacker animation's delay, if it plays one.
+    private static float DamageLead(AttackCommand attack)
+    {
+        try { return attack._shouldPlayAnimation ? Math.Max(0, attack._attackerAnimDelay) : 0; }
+        catch { return 0; }
+    }
+
+    private static async Task<AttackCommand> RunTimed(AttackCommand attack, PlayerChoiceContext? context, CardModel card,
+        TimedSound sound, float impact)
+    {
+        HitSounds.RecordModFor(card, sound.Name, 1, 0, sound.Pitch);
+        ModSounds.PlayQuiet(sound.Name, pitch: sound.Pitch);
+        // At another pitch the sound reaches its impact sooner or later.
+        float wait = impact / sound.Pitch - DamageLead(attack);
+        if (wait > 0.01f && Engine.GetMainLoop() is SceneTree tree)
+            await tree.ToSignal(tree.CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+        return await attack.Execute(context);
+    }
+
     [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
     private static class DefaultHitSound
     {
         [HarmonyPriority(Priority.High)]
-        private static void Prefix(AttackCommand __instance)
+        private static bool Prefix(AttackCommand __instance, PlayerChoiceContext? choiceContext,
+            ref Task<AttackCommand> __result)
         {
-            if (__instance.ModelSource is not CardModel card) return;
+            if (__instance.ModelSource is not CardModel card) return true;
+            try
+            {
+                if (!DelayedDamagePower.IsDealingHits && TimedSoundFor(__instance, card) is { } timed
+                    && ModSounds.ImpactTime(timed.Name) is { } impact && Deferred.TryAdd(__instance, card))
+                {
+                    __instance.HitSfx = null;
+                    __instance.TmpHitSfx = null;
+                    __result = RunTimed(__instance, choiceContext, card, timed, impact);
+                    return false;
+                }
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not time the hit sound of {card.Id.Entry}: {error.Message}");
+            }
+            SetHitSound(__instance, card);
+            return true;
+        }
+
+        // The timed sound of this attack: the one its card picked, or a supplied default hit sound of the card. Only
+        // the first run of the command is timed; the run it starts after the wait plays as usual, without a sound.
+        private static TimedSound? TimedSoundFor(AttackCommand attack, CardModel card)
+        {
+            if (Deferred.TryGetValue(attack, out _)) return null;
+            if (Timed.TryGetValue(attack, out var picked)) return picked;
+            if (card is not ChronoskimmerCard || card.Type != CardType.Attack
+                || attack.HitSfx is not null || attack.TmpHitSfx is not null) return null;
+            return ModSound(TmpSfxFor(card)) is { } name ? new TimedSound(name, 1) : null;
+        }
+
+        private static void SetHitSound(AttackCommand __instance, CardModel card)
+        {
+            if (Deferred.TryGetValue(__instance, out _)) return;
+            if (Timed.TryGetValue(__instance, out var timed))
+            {
+                // A picked sound without an impact time plays as the damage starts, as before.
+                __instance.BeforeDamage(() =>
+                {
+                    ModSounds.Play(timed.Name, pitch: timed.Pitch);
+                    return Task.CompletedTask;
+                });
+                return;
+            }
             try
             {
                 if (DelayedDamagePower.IsDealingHits)
@@ -82,6 +173,7 @@ internal static class AttackSounds
         [HarmonyPriority(Priority.Low)]
         private static bool Prefix(string streamName, float volume)
         {
+            if (IsSilent(streamName)) return false;
             if (ModSound(streamName) is not { } name) return true;
             ModSounds.PlayQuiet(name, volume);
             return false;
@@ -95,10 +187,34 @@ internal static class AttackSounds
         [HarmonyPriority(Priority.Low)]
         private static bool Prefix(string path, float volume)
         {
+            if (IsSilent(path)) return false;
             if (ModSound(path) is not { } name) return true;
             ModSounds.PlayQuiet(name, volume);
             return false;
         }
+    }
+
+    // The silent attack sound, wherever else the game may play it.
+    [HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot),
+        [typeof(string), typeof(Dictionary<string, float>), typeof(float)])]
+    private static class SilenceOneShotWithParameters
+    {
+        [HarmonyPriority(Priority.First)]
+        private static bool Prefix(string path) => !IsSilent(path);
+    }
+
+    [HarmonyPatch(typeof(SfxCmd), nameof(SfxCmd.Play), [typeof(string), typeof(float)])]
+    private static class SilenceSfx
+    {
+        [HarmonyPriority(Priority.First)]
+        private static bool Prefix(string sfx) => !IsSilent(sfx);
+    }
+
+    [HarmonyPatch(typeof(SfxCmd), nameof(SfxCmd.Play), [typeof(string), typeof(string), typeof(float), typeof(float)])]
+    private static class SilenceSfxWithParameter
+    {
+        [HarmonyPriority(Priority.First)]
+        private static bool Prefix(string sfx) => !IsSilent(sfx);
     }
 }
 
@@ -239,7 +355,7 @@ internal static class ReversedHitSounds
                 box.Until = Math.Max(box.Until, hit + 1.5);
                 if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit)) continue;
                 box.Hits.Add(hit);
-                PlayReachingImpactIn(tree, sound, Math.Max(0, impact), volume, pitch);
+                PlayReachingImpactIn(tree, sound, Math.Max(0, impact), volume * ModSounds.Loudness(source.Key), pitch);
             }
         }
         catch (Exception error)
