@@ -241,6 +241,84 @@ internal static class ModSounds
         }
     }
 
+    internal const float RealityTickSeconds = 3f;
+
+    // Playtest 32-1: plays single ticks cut from a ticking recording, one every interval, the first one interval after
+    // it starts. old-clock-ticking ticks about once a second; its ticks start at about 0.78 s and 1.76 s (a tick and a
+    // tock), each about 0.33 s long, found with ffmpeg's silencedetect. The two alternate.
+    internal sealed class SparseTicks
+    {
+        private static readonly (float From, float Length)[] OldClockTicks = [(0.74f, 0.42f), (1.72f, 0.40f)];
+
+        private readonly string _name;
+        private readonly bool _reverb;
+        private readonly Godot.Timer _timer;
+        private readonly List<AudioStreamPlayer> _playing = [];
+        private int _next;
+
+        private SparseTicks(string name, bool reverb, Godot.Timer timer)
+        {
+            _name = name;
+            _reverb = reverb;
+            _timer = timer;
+        }
+
+        internal static SparseTicks? Start(string name, float interval, bool reverb = false)
+        {
+            try
+            {
+                if (Root is not { } root || Load(name) is null) return null;
+                var timer = new Godot.Timer { WaitTime = interval, OneShot = false, Autostart = false };
+                var ticks = new SparseTicks(name, reverb, timer);
+                timer.Timeout += ticks.Tick;
+                root.AddChild(timer);
+                timer.Start();
+                return ticks;
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not start the ticking of {name}: {error.Message}");
+                return null;
+            }
+        }
+
+        private void Tick()
+        {
+            try
+            {
+                float gain = GameVolume * Loudness(_name);
+                if (gain <= 0 || Root is not { } root || Load(_name) is not { } source) return;
+                var stream = (AudioStream)source.Duplicate();
+                if (stream is AudioStreamOggVorbis ogg) ogg.Loop = false;
+                var (from, length) = OldClockTicks[_next++ % OldClockTicks.Length];
+                var player = new AudioStreamPlayer
+                {
+                    Stream = stream, Bus = _reverb ? ReverbBusName() : "Master", VolumeDb = Mathf.LinearToDb(gain)
+                };
+                root.AddChild(player);
+                _playing.Add(player);
+                player.Play(from);
+                root.GetTree().CreateTimer(length).Timeout += () =>
+                {
+                    _playing.Remove(player);
+                    if (GodotObject.IsInstanceValid(player)) player.QueueFree();
+                };
+            }
+            catch (Exception error)
+            {
+                MainFile.Logger.Warn($"Could not play a tick of {_name}: {error.Message}");
+            }
+        }
+
+        internal void Stop()
+        {
+            if (GodotObject.IsInstanceValid(_timer)) _timer.QueueFree();
+            foreach (var player in _playing)
+                if (GodotObject.IsInstanceValid(player)) player.QueueFree();
+            _playing.Clear();
+        }
+    }
+
     // A bus with a reverb effect, created once and routed to Master.
     private static string ReverbBusName()
     {

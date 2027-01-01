@@ -23,11 +23,13 @@ public sealed class ShapeReality() : ChronoskimmerCard(3, CardType.Skill, CardRa
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        // Playtest 29: a finger snap when it is played.
-        UI.ModSounds.Play(UI.ModSounds.Snap);
+        // Playtest 29: a finger snap when it is played. Playtest 32-1: 50% louder.
+        UI.ModSounds.Play(UI.ModSounds.Snap, volume: 1.5f);
         // Playtest 27: an old clock ticks, with reverb, while the selection is open.
+        // Playtest 32-1: one tick every 3 seconds instead of the clock's own pace (about one a second). The snap is the
+        // first tick, so the clock's first tick comes 3 seconds after it.
         var ticking = ChronoskimmerConfig.TickingSounds && MegaCrit.Sts2.Core.Context.LocalContext.IsMe(Owner)
-            ? UI.ModSounds.Loop.Start(UI.ModSounds.OldTicking, reverb: true) : null;
+            ? UI.ModSounds.SparseTicks.Start(UI.ModSounds.OldTicking, UI.ModSounds.RealityTickSeconds, reverb: true) : null;
         try { await RealityEditor.Run(context, this); }
         finally { ticking?.Stop(); }
     }

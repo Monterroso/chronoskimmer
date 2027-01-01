@@ -25,9 +25,20 @@ internal static class DrawPileReadout
         preview.GetTop = () => top;
         preview.GetBottom = () => bottom;
         // Playtest 31: Carpe Diem's blinking icon beside the top card.
-        preview.AddChild(CarpeDiemBadge.Create(player, () => top));
-        // Playtest 32: and the game's exhaust effect on the top card, held between 10% and 30% of its course.
-        preview.AddChild(CarpeDiemBurn.Create(player, () => top));
+        // Playtest 32: and the game's exhaust effect on the top card.
+        // Playtest 32-1: both sit beside the preview instead of inside it, at the same draw order as before. They place
+        // themselves from the top card's position, so they take no part in the preview's layout.
+        var badge = CarpeDiemBadge.Create(player, () => top);
+        badge.ZIndex = preview.ZIndex + badge.ZIndex;
+        var burn = CarpeDiemBurn.Create(player, () => top);
+        burn.ZIndex = preview.ZIndex;
+        ui.Hand.AddChild(burn);
+        ui.Hand.AddChild(badge);
+        preview.TreeExiting += () =>
+        {
+            if (GodotObject.IsInstanceValid(burn)) burn.QueueFree();
+            if (GodotObject.IsInstanceValid(badge)) badge.QueueFree();
+        };
 
         var tracker = CombatManager.Instance.StateTracker;
         tracker.CombatStateChanged += UpdateVisuals;

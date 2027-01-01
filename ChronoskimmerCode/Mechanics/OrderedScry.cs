@@ -29,6 +29,9 @@ internal static class OrderedScry
     // Playtest 28: Aeondust applies to Contemplate as it does to Scry. Scry sees one more card from the top and the
     // bottom card; Contemplate sees one more card from the bottom and the top card, shown last. Mirroring Scry, where
     // the last card of the arrangement goes to the bottom, Contemplate puts its last card on top of the Draw Pile.
+    // Playtest 32-1: Contemplate shows its cards bottom first, so with 10 cards it shows 10, 9 from left to right, and
+    // with Aeondust 10, 9, 8, then the top card. The leftmost kept card goes back to the very bottom, the next one
+    // above it, and so on, so a card that isn't moved stays where it was.
     internal static async Task<Result> Run(PlayerChoiceContext context, Player player, int amount,
         bool fromBottom = false)
     {
@@ -44,7 +47,7 @@ internal static class OrderedScry
         if (fromBottom)
         {
             int group = Math.Min(count, modified + (aeondust ? 1 : 0));
-            seen = draw.Cards.Skip(count - group).ToList();
+            seen = draw.Cards.Skip(count - group).Reverse().ToList();
             if (aeondust && count > group) seen.Add(draw.Cards[0]);
         }
         else
@@ -87,7 +90,7 @@ internal static class OrderedScry
             if (fromBottom)
             {
                 if (edge is not null) draw.AddInternal(edge, 0, silent: true);
-                foreach (var card in main) draw.AddInternal(card, draw.Cards.Count, silent: true);
+                for (int i = main.Count - 1; i >= 0; i--) draw.AddInternal(main[i], draw.Cards.Count, silent: true);
             }
             else
             {

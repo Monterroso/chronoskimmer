@@ -207,7 +207,7 @@ public sealed class TheLongGame() : ChronoskimmerCard(2, CardType.Attack, CardRa
 [CustomID("CHRONOSKIMMER-NIRVANA")]
 public sealed class Nirvana() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -314,7 +314,7 @@ public sealed class Assurance() : ChronoskimmerCard(1, CardType.Skill, CardRarit
 public sealed class Foresight() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override int[] RealityValueIndices => [1];
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.Scry];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
@@ -445,7 +445,8 @@ public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, Card
     // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
     // Playtest 29-1 card list: costs 2 (1) and stays at 1/3 when upgraded.
     // Playtest 32 card list: costs 1, and gives exactly 1/3 (4/9). The value counts ninths: 3 (4).
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
+    // Playtest 32-1 card list: the upgrade gives 55.5555...% (5/9), so the value is 3 (5).
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 5)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

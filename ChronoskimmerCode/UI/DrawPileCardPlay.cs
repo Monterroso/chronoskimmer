@@ -154,7 +154,7 @@ internal static class DrawPileCardPlay
         }
     }
 
-    private static bool IsBeingPlayed(NHandCardHolder holder)
+    internal static bool IsBeingPlayed(NHandCardHolder holder)
         => NPlayerHand.Instance is { } hand && HandPlay(hand) is { } play
             && GodotObject.IsInstanceValid(play) && play.Holder == holder;
 

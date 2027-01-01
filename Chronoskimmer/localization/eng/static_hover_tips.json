@@ -13,5 +13,5 @@
   "CHRONOSKIMMER-THRASH.delayed": "Also deal {Damage} [gold]Delayed damage[/gold] per hit.",
   "CHRONOSKIMMER-MOONDIAL.prompt": "Choose cards to discard from your draw pile.",
   "CHRONOSKIMMER-REWRITE_FUTURE.prompt": "Choose a card to transform {Card} into.",
-  "CHRONOSKIMMER-CONTEMPLATE.prompt": "Click to mark cards to be discarded. Drag to reorder.\nThe leftmost card will be the {Position} card in the deck. The others will be below it."
+  "CHRONOSKIMMER-CONTEMPLATE.prompt": "Click to mark cards to be discarded. Drag to reorder.\nThe leftmost card will be the {Position} card in the deck, at the bottom. The others will be above it."
 }

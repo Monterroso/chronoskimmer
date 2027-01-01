@@ -249,6 +249,7 @@ internal static class ReversedHitSounds
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardModel, StrongBox> Scheduled = new();
     // Hits closer together than this, for the same card, are one sound (an area attack strikes every enemy at once).
     private const double SameHit = 0.04;
+    private const double OwnHitGap = 0.06;
 
     private sealed class StrongBox
     {
@@ -351,10 +352,17 @@ internal static class ReversedHitSounds
     // Just Lucky) an orb could land, and its sound reach the impact, well before the damage was dealt. Each hit's
     // sound is now held until the damage asks for that hit (DelayedOrbFx.WaitForImpacts), then reaches its impact
     // at the orb's landing, or at once if the orb already landed, so it lines up with the damage.
+    // Playtest 32-1: a Delayed multi-hit attack played its reversed sound only once. The gate was only opened by the
+    // attack's "before damage" callback, which a multi-hit attack command may run once for all its hits. Each hit
+    // the Delayed damage deals now also opens the gate for the next hit (DelayedDamagePower.AfterDamageReceived), so
+    // every hit plays its sound, whichever of the two gets there first. Each sound still reaches its impact at its
+    // orb's landing.
     internal sealed class Gate
     {
         private readonly List<Action?> _hits = [];
         private int _released;
+        private int _asked;
+        private int _dealt;
 
         internal void Add(Action? play)
         {
@@ -363,11 +371,28 @@ internal static class ReversedHitSounds
         }
 
         // The damage is about to deal its next hit.
-        internal void ReleaseNext()
+        internal void ReleaseNext() => ReleaseThrough(_asked++);
+
+        // The damage dealt a hit: the next hit's sound can go.
+        internal void HitDealt() => ReleaseThrough(++_dealt);
+
+        private void ReleaseThrough(int index)
         {
-            if (_released < _hits.Count) _hits[_released]?.Invoke();
-            _released++;
+            while (_released <= index)
+            {
+                if (_released < _hits.Count) _hits[_released]?.Invoke();
+                _released++;
+            }
         }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DelayedAttack, Gate> Gates = new();
+
+    internal static void Track(DelayedAttack entry, Gate gate) => Gates.AddOrUpdate(entry, gate);
+
+    internal static void HitDealt(DelayedAttack entry)
+    {
+        if (Gates.TryGetValue(entry, out var gate)) gate.HitDealt();
     }
 
     // Plays the reversed hit sound of the Delayed damage so that it reaches its impact at each of the given hit
@@ -399,11 +424,17 @@ internal static class ReversedHitSounds
             var box = Scheduled.GetValue(card, _ => new StrongBox());
             double now = Now;
             box.Hits.RemoveAll(hit => hit < now - 1);
-            foreach (float impact in impacts)
+            // Playtest 32-1: only hits scheduled by another orb count as the same hit. The hits of one multi-hit
+            // orb each play, at least OwnHitGap apart, even when its orbs land almost together.
+            var earlier = box.Hits.ToArray();
+            double previousHit = double.MinValue;
+            foreach (float scheduled in impacts)
             {
-                double hit = now + Math.Max(0, impact);
+                double hit = Math.Max(now + Math.Max(0, scheduled), previousHit + OwnHitGap);
+                float impact = (float)(hit - now);
+                previousHit = hit;
                 box.Until = Math.Max(box.Until, hit + 1.5);
-                if (box.Hits.Any(other => Math.Abs(other - hit) < SameHit))
+                if (earlier.Any(other => Math.Abs(other - hit) < SameHit))
                 {
                     gate?.Add(null);
                     continue;

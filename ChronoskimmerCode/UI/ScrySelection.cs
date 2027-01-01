@@ -126,9 +126,9 @@ internal static partial class ScrySelection
         if (fromBottom)
         {
             // Playtest 28: Contemplate's prompt names the deck position of the leftmost card.
-            int group = current.Count - (highlightEdges && current.Count > 1 ? 1 : 0);
+            // Playtest 32-1: that is now the bottom card.
             prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-CONTEMPLATE.prompt");
-            prompt.Add("Position", Ordinal(Math.Max(1, pileCount - group + 1)));
+            prompt.Add("Position", Ordinal(Math.Max(1, pileCount)));
         }
         else prompt = new LocString("static_hover_tips", "CHRONOSKIMMER-SCRY.prompt");
         var upper = NCombatPileCardSelectScreen.Create(pile,
@@ -331,6 +331,8 @@ internal static partial class ScrySelection
 
         // Playtest 28: each Scried card shows where it will be in the Draw Pile once the Scry ends, with the top card
         // as 1, like Rewind and Delay the Inevitable. Cards marked for discard show no number.
+        private const bool ScryEdgeBadges = false;
+
         private Dictionary<CardModel, int> Positions(List<CardModel> order, List<CardModel> selected)
         {
             var positions = new Dictionary<CardModel, int>();
@@ -338,8 +340,8 @@ internal static partial class ScrySelection
             int total = PileCount - (order.Count - kept.Count);
             var edge = HighlightEdges && kept.Count > 1 && kept[^1] == order[^1] ? kept[^1] : null;
             var main = kept.Where(card => card != edge).ToList();
-            int first = FromBottom ? total - main.Count + 1 : 1;
-            for (int i = 0; i < main.Count; i++) positions[main[i]] = first + i;
+            // Playtest 32-1: Contemplate's leftmost card goes to the bottom, the next one above it.
+            for (int i = 0; i < main.Count; i++) positions[main[i]] = FromBottom ? total - i : 1 + i;
             if (edge is not null) positions[edge] = FromBottom ? 1 : total;
             return positions;
         }
@@ -442,7 +444,9 @@ internal static partial class ScrySelection
                 if (holder.CardModel is not { } card || holder.CardNode is not { } visual) continue;
                 ShowNumber(holder, positions.TryGetValue(card, out int position) ? position : null);
                 // Contemplate with Aeondust: only its last card has an edge, the top of the Draw Pile.
-                bool? bottom = !HighlightEdges || order.Count == 0 ? null
+                // Playtest 32-1: the Top and Bottom badges are off until further notice; the order numbers show
+                // where each card goes.
+                bool? bottom = !ScryEdgeBadges || !HighlightEdges || order.Count == 0 ? null
                     : FromBottom ? card == order[^1] ? false : null
                     : card == order[0] ? false : card == order[^1] ? true : null;
                 bool rotate = selected.Contains(card);

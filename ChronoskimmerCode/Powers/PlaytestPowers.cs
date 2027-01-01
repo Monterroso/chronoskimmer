@@ -34,19 +34,30 @@ public sealed class ChronoskimmerWrathPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-END_OF_TIME_POWER")]
 public sealed class EndOfTimePower : ChronoskimmerBuff
 {
-    public override PowerStackType StackType => PowerStackType.Single;
     // Playtest 26 card list (#88): the next three attacks deal triple damage.
     internal const int TripledAttacks = 3;
+    // The damage dealt next turn instead of ending the run.
+    internal const int Damage = 99999;
     private int _attacksPlayed;
+
+    // Playtest 32-1: the icon shows how many attacks will still deal triple damage, and each attack played uses one.
+    // The power's amount counts the Now or Nevers played (each adds three attacks), so it never runs out by itself
+    // and still deals its damage next turn after the attacks are used.
+    private int Remaining => Math.Max(0, TripledAttacks * Amount - _attacksPlayed);
+    public override int DisplayAmount => Remaining;
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
-        => _attacksPlayed < TripledAttacks && props.HasFlag(ValueProp.Move) && dealer == Owner
+        => Remaining > 0 && props.HasFlag(ValueProp.Move) && dealer == Owner
             && cardSource?.Type == CardType.Attack ? 3m : 1m;
 
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Card.Owner.Creature == Owner && play.Card.Type == CardType.Attack) _attacksPlayed++;
+        if (play.Card.Owner.Creature == Owner && play.Card.Type == CardType.Attack && Remaining > 0)
+        {
+            _attacksPlayed++;
+            InvokeDisplayAmountChanged();
+        }
         return Task.CompletedTask;
     }
 
@@ -55,7 +66,7 @@ public sealed class EndOfTimePower : ChronoskimmerBuff
         if (player.Creature != Owner) return;
         var target = Owner;
         await PowerCmd.Remove(this);
-        await CreatureCmd.Damage(context, target, 99999, ValueProp.Unblockable | ValueProp.Unpowered,
+        await CreatureCmd.Damage(context, target, Damage, ValueProp.Unblockable | ValueProp.Unpowered,
             dealer: null, cardSource: null, cardPlay: null);
     }
 }

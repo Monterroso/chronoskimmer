@@ -148,31 +148,110 @@ internal sealed partial class DelayedOrbFx : Control
     private readonly Dictionary<object, AreaStrike> _areaStrikes = new(ReferenceEqualityComparer.Instance);
     private const int MaxTrailSamples = 16;
     private static Shader? _orbShader;
-    private readonly Dictionary<Mote, OrbView> _views = [];
     private readonly List<(Orb Orb, Mote Mote)> _renderOrder = [];
-    private readonly HashSet<Mote> _visibleMotes = [];
-    private readonly List<Mote> _expiredViews = [];
+    private DepthView? _frontView;
+    private DepthView? _rearView;
 
-    private sealed class OrbView
+    // Playtest 32-1: all orbs of a layer are drawn by one node. Its shader works out, for each pixel, which orb
+    // surface (head or trail) is nearest and blends them from back to front, so one orb's trail can pass behind
+    // another orb's head and in front of it again. Before this, each orb was drawn whole at one depth, so a trail
+    // swapped in front of or behind a whole other orb at once.
+    private const int MoteTexels = MaxTrailSamples + 5;
+
+    private sealed class DepthView
     {
         internal readonly Node2D Node = new();
-        internal readonly ShaderMaterial Material = new() { Shader = _orbShader };
-        internal readonly Vector4[] Samples = new Vector4[MaxTrailSamples];
+        private readonly ShaderMaterial _material = new() { Shader = _orbShader };
+        private float[] _data = [];
+        private ImageTexture? _texture;
+        private int _rows;
         private Rect2 _bounds;
+        private Rect2? _union;
+        internal int Count { get; private set; }
 
-        internal OrbView()
+        internal DepthView()
         {
-            Node.Material = Material;
-            Node.Draw += () => Node.DrawRect(_bounds, Colors.White);
+            Node.Material = _material;
+            Node.Draw += () =>
+            {
+                if (Count > 0) Node.DrawRect(_bounds, Colors.White);
+            };
         }
 
-        internal void SetBounds(Rect2 bounds)
+        internal void Begin()
         {
-            if (_bounds == bounds) return;
-            _bounds = bounds;
-            Node.QueueRedraw();
+            Count = 0;
+            _union = null;
+        }
+
+        // One row of the data texture per orb: trail samples, head, colors and bounds.
+        internal Span<float> Add(Rect2 bounds)
+        {
+            int stride = MoteTexels * 4;
+            if ((Count + 1) * stride > _data.Length)
+                Array.Resize(ref _data, Math.Max(stride * 8, _data.Length * 2));
+            _union = _union is { } union ? union.Merge(bounds) : bounds;
+            var row = _data.AsSpan(Count * stride, stride);
+            row.Clear();
+            Count++;
+            return row;
+        }
+
+        internal void Commit(float opacity)
+        {
+            if (Count == 0)
+            {
+                Node.Visible = false;
+                return;
+            }
+            Node.Visible = true;
+            int rows = 8;
+            while (rows < Count) rows *= 2;
+            int length = rows * MoteTexels * 4;
+            if (_data.Length < length) Array.Resize(ref _data, length);
+            var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(_data.AsSpan(0, length)).ToArray();
+            var image = Image.CreateFromData(MoteTexels, rows, false, Image.Format.Rgbaf, bytes);
+            if (_texture is null || _rows != rows)
+            {
+                _texture = ImageTexture.CreateFromImage(image);
+                _rows = rows;
+                _material.SetShaderParameter("motes", _texture);
+            }
+            else _texture.Update(image);
+            _material.SetShaderParameter("mote_count", Count);
+            _material.SetShaderParameter("trail_opacity", opacity);
+            var bounds = _union!.Value;
+            if (_bounds != bounds)
+            {
+                _bounds = bounds;
+                Node.QueueRedraw();
+            }
         }
     }
+
+    private DepthView? View(bool behind)
+    {
+        if (behind)
+        {
+            if (!GodotObject.IsInstanceValid(_rear)) return null;
+            if (_rearView is null || !GodotObject.IsInstanceValid(_rearView.Node))
+            {
+                _rearView = new DepthView();
+                _rear!.AddChild(_rearView.Node);
+                _rear.MoveChild(_rearView.Node, 0);
+            }
+            return _rearView;
+        }
+        if (_frontView is null || !GodotObject.IsInstanceValid(_frontView.Node))
+        {
+            _frontView = new DepthView();
+            AddChild(_frontView.Node);
+            MoveChild(_frontView.Node, 0);
+        }
+        return _frontView;
+    }
+
+    private bool HasViews => _frontView is { Count: > 0 } || _rearView is { Count: > 0 };
 
     private Node2D? _rear;
     private Orb? _dragged;
@@ -646,6 +725,7 @@ internal sealed partial class DelayedOrbFx : Control
         // Playtest 30: sped-up Delayed damage plays its reversed sounds at the same speed.
         // Playtest 31: when the damage waits for this orb, each hit's sound also waits for the damage to reach it.
         var gate = impacts is null ? null : new ReversedHitSounds.Gate();
+        if (gate is not null) ReversedHitSounds.Track(orb.Entry, gate);
         ReversedHitSounds.Schedule(orb.Entry,
             orb.Motes.Select(mote => (orb.StartDelay + mote.WindupDuration + mote.StrikeDuration) / orb.PlaybackSpeed),
             orb.PlaybackSpeed, gate);
@@ -824,7 +904,7 @@ internal sealed partial class DelayedOrbFx : Control
         {
             if (_areaStrikes.Count != 0) PruneAreaStrikes();
             // An orb removed outside this loop still has a view to free.
-            if (_views.Count != 0) UpdateViews();
+            if (HasViews) UpdateViews();
             return;
         }
         for (int i = _orbs.Count - 1; i >= 0; i--)
@@ -1291,7 +1371,6 @@ internal sealed partial class DelayedOrbFx : Control
             _rear!.Transform = _rear.GetParent<CanvasItem>().GetGlobalTransformWithCanvas().AffineInverse()
                 * GetGlobalTransformWithCanvas();
 
-        _visibleMotes.Clear();
         _renderOrder.Clear();
         foreach (var orb in _orbs)
         {
@@ -1299,47 +1378,19 @@ internal sealed partial class DelayedOrbFx : Control
             foreach (var mote in orb.Motes)
                 if (!mote.Landed) _renderOrder.Add((orb, mote));
         }
-        _renderOrder.Sort(CompareDepth);
         float opacity = Mathf.Clamp(ChronoskimmerConfig.OrbTrailOpacity / 100f, 0, 1);
-        int front = 0;
-        int back = 0;
+        var front = View(behind: false)!;
+        var rear = View(behind: true);
+        front.Begin();
+        rear?.Begin();
         foreach (var (orb, mote) in _renderOrder)
         {
-            _visibleMotes.Add(mote);
             float threshold = (mote.Behind ? -4 : 4) * _scale;
-            bool behind = mote.Behind = mote.Position.Z > threshold && GodotObject.IsInstanceValid(_rear);
-            Node parent = behind ? _rear! : this;
-            if (!_views.TryGetValue(mote, out var view))
-            {
-                view = new OrbView();
-                _views.Add(mote, view);
-                parent.AddChild(view.Node);
-            }
-            else if (view.Node.GetParent() != parent)
-                view.Node.Reparent(parent, keepGlobalTransform: false);
-            int drawIndex = behind ? back++ : front++;
-            if (view.Node.GetIndex() != drawIndex) parent.MoveChild(view.Node, drawIndex);
-            UpdateView(orb, mote, view, opacity);
+            bool behind = mote.Behind = mote.Position.Z > threshold && rear is not null;
+            WriteMote(orb, mote, behind ? rear! : front, opacity);
         }
-
-        _expiredViews.Clear();
-        foreach (var mote in _views.Keys)
-            if (!_visibleMotes.Contains(mote)) _expiredViews.Add(mote);
-        foreach (var mote in _expiredViews)
-        {
-            _views[mote].Node.Hide();
-            _views[mote].Node.QueueFree();
-            _views.Remove(mote);
-        }
-    }
-
-    private int CompareDepth((Orb Orb, Mote Mote) left, (Orb Orb, Mote Mote) right)
-    {
-        float bucket = 4 * _scale;
-        int depth = Mathf.Round(right.Mote.Position.Z / bucket).CompareTo(Mathf.Round(left.Mote.Position.Z / bucket));
-        if (depth != 0) return depth;
-        int orb = left.Orb.LogId.CompareTo(right.Orb.LogId);
-        return orb != 0 ? orb : left.Mote.Index.CompareTo(right.Mote.Index);
+        front.Commit(opacity);
+        rear?.Commit(opacity);
     }
 
     private static Vector2 Point(Vector3 value) => new(value.X, value.Y);
@@ -1350,7 +1401,7 @@ internal sealed partial class DelayedOrbFx : Control
         return orb.Size * _scale * scale * 0.5f;
     }
 
-    private void UpdateView(Orb orb, Mote mote, OrbView view, float opacity)
+    private void WriteMote(Orb orb, Mote mote, DepthView view, float opacity)
     {
         var center = Point(mote.Position);
         float radius = Radius(orb, mote.Position.Z);
@@ -1363,33 +1414,47 @@ internal sealed partial class DelayedOrbFx : Control
         var points = mote.Trail;
         int retained = Math.Min(MaxTrailSamples - 1, points.Count);
         int samples = opacity > 0 ? retained + 1 : 0;
+        Span<Vector4> trail = stackalloc Vector4[MaxTrailSamples];
         for (int i = 0; i < samples - 1; i++)
         {
             var (point, age) = points[points.Count - retained + i];
             float taper = Mathf.Sqrt(Mathf.Clamp(1 - (orb.Age - age) / TrailLife, 0, 1));
             float width = Radius(orb, point.Z) * taper;
-            view.Samples[i] = new Vector4(point.X, point.Y, width, 0);
+            // The fourth value is the sample's depth, compared per pixel with the other orbs.
+            trail[i] = new Vector4(point.X, point.Y, width, point.Z);
             var pad = Vector2.One * width;
             bounds = bounds.Expand(Point(point) - pad).Expand(Point(point) + pad);
         }
         if (samples > 0)
-            view.Samples[samples - 1] = new Vector4(center.X, center.Y, radius, 0);
+            trail[samples - 1] = new Vector4(center.X, center.Y, radius, mote.Position.Z);
+        bounds = bounds.Grow(2);
 
-        var material = view.Material;
-        material.SetShaderParameter("trail", view.Samples);
-        material.SetShaderParameter("trail_count", samples);
-        material.SetShaderParameter("head_center", center);
-        material.SetShaderParameter("head_axis", axis);
-        material.SetShaderParameter("head_radius", radius);
-        material.SetShaderParameter("head_stretch", stretch);
-        material.SetShaderParameter("head_core_fraction",
-            orb.Target is null && orb.Entry.IsArea ? AreaCoreRadius(orb.Age) : 0.5f);
-        material.SetShaderParameter("accent_color", orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability);
+        var row = view.Add(bounds);
+        for (int i = 0; i < samples; i++) Set(row, i, trail[i].X, trail[i].Y, trail[i].Z, trail[i].W);
+        Set(row, MaxTrailSamples, center.X, center.Y, axis.X, axis.Y);
+        Set(row, MaxTrailSamples + 1, radius, stretch,
+            orb.Target is null && orb.Entry.IsArea ? AreaCoreRadius(orb.Age) : 0.5f, samples);
+        var accent = orb.Entry.IsArea ? AreaColor : orb.Entry.IsAttack ? Attack : Ability;
+        var baseColor = BaseColor(orb);
+        // The colors used to be source_color uniforms, which Godot converts to linear when 2D renders in HDR.
+        // Texture data isn't converted, so the same conversion is done here.
+        if (GetViewport()?.UseHdr2D == true)
+        {
+            accent = accent.SrgbToLinear();
+            baseColor = baseColor.SrgbToLinear();
+        }
         // Delayed damage on a player swaps the colors: red outside, cyan inside.
-        material.SetShaderParameter("inverted_colors", orb.Borrowed);
-        material.SetShaderParameter("base_color", BaseColor(orb));
-        material.SetShaderParameter("trail_opacity", opacity);
-        view.SetBounds(bounds.Grow(2));
+        Set(row, MaxTrailSamples + 2, accent.R, accent.G, accent.B, orb.Borrowed ? 1 : 0);
+        Set(row, MaxTrailSamples + 3, baseColor.R, baseColor.G, baseColor.B, mote.Position.Z);
+        Set(row, MaxTrailSamples + 4, bounds.Position.X, bounds.Position.Y, bounds.End.X, bounds.End.Y);
+
+        static void Set(Span<float> row, int texel, float x, float y, float z, float w)
+        {
+            row[texel * 4] = x;
+            row[texel * 4 + 1] = y;
+            row[texel * 4 + 2] = z;
+            row[texel * 4 + 3] = w;
+        }
     }
 
     private void Clear()
@@ -1402,15 +1467,15 @@ internal sealed partial class DelayedOrbFx : Control
         _waiting.Clear();
         _replays.Clear();
         ClearFireworks();
-        foreach (var view in _views.Values)
-        {
-            view.Node.Hide();
-            view.Node.QueueFree();
-        }
-        _views.Clear();
-        _visibleMotes.Clear();
+        foreach (var view in new[] { _frontView, _rearView })
+            if (view is not null && GodotObject.IsInstanceValid(view.Node))
+            {
+                view.Node.Hide();
+                view.Node.QueueFree();
+            }
+        _frontView = null;
+        _rearView = null;
         _renderOrder.Clear();
-        _expiredViews.Clear();
         _dragged = null;
         _areaStrikes.Clear();
     }
