@@ -40,13 +40,16 @@ public sealed class Courage() : ChronoskimmerCard(1, CardType.Attack, CardRarity
 [CustomID("CHRONOSKIMMER-ACCELERATE")]
 public sealed class Accelerate() : ChronoskimmerCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override CardKeyword[] AddOnUpgrade => [CardKeyword.Retain];
-
     // Playtest 27 card list: Accelerate also draws 2 cards.
     // Playtest 30-1: its power lasts until you gain Delayed block (no longer ends with the turn).
+    // Card list 31: draws 2 (3) cards, the upgrade no longer adds Retain, and gaining Weak also ends the power.
+    protected override int[] RealityValueIndices => [1];
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(2, 3)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<WeakPower>()];
+
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await Draw(context, 2);
+        await Draw(context, Value(1));
         await Apply<ChronoskimmerWrathPower>(context, Owner.Creature, 1);
     }
 }

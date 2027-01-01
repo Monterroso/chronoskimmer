@@ -38,30 +38,24 @@ public sealed class TimeLoopPower : ChronoskimmerBuff
 [CustomID("CHRONOSKIMMER-MOMENTARY_INSIGHT_POWER")]
 public sealed class MomentaryInsightPower : ChronoskimmerBuff, IAfterScryed
 {
-    private int _scries;
-    private int _secondScryDraws;
+    // Playtest 31: only the first Scry of each turn draws, Amount cards (1 per copy, 2 per upgraded copy).
+    private bool _scriedThisTurn;
 
-    internal void AddSecondScryDraw() => _secondScryDraws = Math.Min(Amount, _secondScryDraws + 1);
+    // The next Scry will draw: the Scry screen shows the blinking Manifesting icon (UI.ScrySelection).
+    internal bool WillTrigger => !_scriedThisTurn && Amount > 0;
 
     public override Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
     {
-        if (player.Creature == Owner) _scries = 0;
-        return Task.CompletedTask;
-    }
-
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
-        Creature? applier, CardModel? cardSource)
-    {
-        if (power == this && amount < 0) _secondScryDraws = Math.Min(Amount, _secondScryDraws);
+        if (player.Creature == Owner) _scriedThisTurn = false;
         return Task.CompletedTask;
     }
 
     public async Task AfterScryed(PlayerChoiceContext context, Player player, int scryAmount, int discardAmount,
         List<CardModel> seen, List<CardModel> discarded)
     {
-        if (player.Creature != Owner || _scries >= 2) return;
-        int cards = ++_scries == 1 ? Amount : _secondScryDraws;
-        if (cards > 0) await CardPileCmd.Draw(context, cards, player);
+        if (player.Creature != Owner || _scriedThisTurn) return;
+        _scriedThisTurn = true;
+        if (Amount > 0) await CardPileCmd.Draw(context, Amount, player);
     }
 }
 

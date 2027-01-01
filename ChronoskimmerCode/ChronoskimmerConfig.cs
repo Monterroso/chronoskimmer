@@ -24,6 +24,13 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     // Playtest 29-1: plays every supplied sound at the same loudness (ModSounds.Loudness).
     public static bool NormalizeSoundVolume { get; set; } = true;
 
+    // Playtest 31: the enemy's own impact (take-damage) sound on hits from Chronoskimmer attacks, the second sound
+    // heard with the mod's hit sounds (UI.HitSounds). Off by default; turn on to hear it as in the base game.
+    public static bool EnemyDamageSounds { get; set; }
+
+    // Playtest 31: while Accelerate is in play, the player's animations, sounds and the music play 50% faster.
+    public static bool AccelerateSpeedUp { get; set; } = true;
+
     [ConfigSection("Scry")]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconHorizontalOffset { get; set; } = 6f;

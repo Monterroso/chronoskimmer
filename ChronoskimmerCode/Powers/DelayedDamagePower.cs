@@ -87,6 +87,9 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
 
     // Playtest 28: Delayed damage is resolving (its hits are being dealt) in this flow.
     internal static bool IsDealingHits => Active.Value?.ResolvingEntry == true || ActiveArea.Value is not null;
+    // Playtest 31: the hits being dealt are area Delayed damage, which plays only its firework sounds.
+    internal static bool IsDealingAreaHits => ActiveArea.Value is not null
+        || Active.Value is { ResolvingEntry: true, Entry.IsArea: true };
 
     private static Evaluation? EvaluationFor(Creature? target)
     {
@@ -754,7 +757,7 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
                 {
                     if (beforeHit is not null) await beforeHit();
                     if (!target.IsHittable || entry.Dealer.IsDead) break;
-                    if (entry.EchoVolume is { } share && !UI.ReversedHitSounds.WasScheduled(entry.Source))
+                    if (entry.EchoVolume is { } share && !entry.IsArea && !UI.ReversedHitSounds.WasScheduled(entry.Source))
                         UI.HitSounds.Replay(entry.Source, share);
                     results.AddRange(await CreatureCmd.Damage(context, target, amount, entry.Props,
                         entry.Dealer, entry.Source, entry.Play));
