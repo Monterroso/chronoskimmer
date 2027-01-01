@@ -54,7 +54,7 @@ Requested in playtest 27: the attack sound effects the game ships, each with one
 | `Chronoskimmer/sounds/clock-ticking-rough-1a.ogg`, `-1b.ogg` | On a Timer's odd ticks, once a second while it's in the Draw Pile (playtest 28) |
 | `Chronoskimmer/sounds/clock-ticking-rough-2a.ogg`, `-2b.ogg` | On a Timer's even ticks |
 | `Chronoskimmer/sounds/thud-default.wav` | Every Chronoskimmer attack without its own sound (playtest 29; it was the game's `blunt_attack` in playtest 28) |
-| `heavy_attack.mp3` (`TmpSfx.heavyAttack`) | Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW!, Prophecy Fulfilled (playtest 28) |
+| `blunt_attack.mp3` (`TmpSfx.bluntAttack`) | Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW!, Prophecy Fulfilled (playtest 32; they played `heavy_attack.mp3` from playtest 28 to 31) |
 | `slash_attack.mp3` (`TmpSfx.slashAttack`) | Cut Through Fate (playtest 29) |
 | `Chronoskimmer/sounds/book-clap.ogg` | Chapter's End's hit (playtest 29) |
 | `Chronoskimmer/sounds/metal-bonk.ogg` | Temporal Weapon's hit (playtest 29) |
@@ -111,3 +111,8 @@ Playtest 30: when Delayed damage speeds up (a long sequence of Delayed hits, up 
 - **Area Delayed damage** plays only its firework sounds: no reversed hit sound, no forward hit sound, no Reverberations echo sound.
 - **On a Timer** ticks at `1 / (POS / ED)`: POS is the position of the first On a Timer from the top of the Draw Pile, ED the number of cards drawn at the start of the turn (the game's `Hook.ModifyHandDraw`, which counts On a Timer, Pael's Blood, Machine Learning, Mind Rot and so on). Values above 1, infinity and NaN play at full volume.
 - **Accelerate** speeds up the accelerated player's sounds by 1.5x: the mod's sounds and the game's Godot audio files by pitch scale; the game's FMOD one-shots by starting an FMOD event instance with a 1.5x pitch through the FMOD add-on (`FmodServer`), when the add-on offers `create_event_instance`; the music by setting the pitch of the FMOD music events held by the game's audio nodes. These FMOD calls couldn't be checked against the game's source; when they aren't available, the sound plays at its usual speed. Delayed damage keeps its own playback speed.
+
+## Playtest 32
+
+- **Heavy attacks** (Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW!, Prophecy Fulfilled) play the game's `blunt_attack.mp3` (`TmpSfx.bluntAttack`) instead of `heavy_attack.mp3`. The supplied `blunt-attack.mp3` copy is still the fallback.
+- The doubled hit sound is reported fixed by the playtest 31 changes.

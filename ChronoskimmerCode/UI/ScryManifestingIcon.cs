@@ -8,10 +8,10 @@ using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 
 namespace Chronoskimmer.ChronoskimmerCode.UI;
 
-// Playtest 31: while Manifesting will draw when this Scry ends (the first Scry of the turn), its status effect icon
+// Playtest 31: while Manifesting will draw when this Scry ends, its status effect icon
 // blinks under the first card of the Scry screen, the card it will draw. A card marked for discard isn't drawn, so the
-// icon moves to the first card that is kept. With more than one card to draw (an upgraded copy, or several copies),
-// the number of cards is shown on the icon, as on the status effect under the player.
+// icon moves to the first card that is kept.
+// Playtest 32: each Scry draws 1 card (for the first 1 (2) Scries of the turn), so the icon no longer shows a number.
 internal sealed class ScryManifestingIcon
 {
     private const float Size = 72;
@@ -60,7 +60,7 @@ internal sealed class ScryManifestingIcon
             screen.AddChild(_icon);
         }
         if (_icon.Texture != power.Icon) _icon.Texture = power.Icon;
-        string count = power.Amount > 1 ? power.Amount.ToString() : "";
+        const string count = "";
         if (_count is not null && _count.Text != count) _count.Text = count;
         if (!_icon.Visible) _icon.Visible = true;
 

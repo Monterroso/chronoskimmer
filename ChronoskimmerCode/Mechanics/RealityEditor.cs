@@ -135,7 +135,13 @@ internal static class RealityEditor
             {
                 var icon = icons.FirstOrDefault(control => control.Model == power);
                 var amountLabel = icon?.GetNodeOrNull<Control>("%AmountLabel");
-                if (power is EscapeArtistPower escape)
+                if (power is AllInTheirHeadsPower reverberations)
+                    // Playtest 32: Reverberations counts ninths. Its icon shows thirds when it can (1/3, 2/3), and a
+                    // change by 1 changes the number shown: a third at a time, or a ninth once it shows ninths.
+                    edits.Add(new Edit(delta => PowerCmd.ModifyAmount(context, power,
+                            delta * AllInTheirHeadsPower.DisplayStep(reverberations.Amount), player.Creature, source),
+                        power.Amount > 0, Anchor: amountLabel));
+                else if (power is EscapeArtistPower escape)
                     edits.Add(new Edit(delta => RealityMonsterEdits.ChangeEscape(context, escape, delta, source),
                         power.Amount > 1, Anchor: amountLabel));
                 else

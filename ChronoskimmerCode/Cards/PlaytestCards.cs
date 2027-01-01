@@ -60,10 +60,11 @@ public sealed class BetterTomorrow() : ChronoskimmerCard(1, CardType.Skill, Card
     protected override bool BlockIsDelayed => true;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedBlock];
     protected override int BlockDisplayValue => 1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 11)];
+    // Playtest 32 card list: 8 (12) Delayed Block (was 8 (11)).
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(8, 12)];
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await DelayBlock(context, play, Scale(8, 11));
+        await DelayBlock(context, play, Scale(8, 12));
         await Apply<EnergyNextTurnPower>(context, Owner.Creature, 2);
     }
 }

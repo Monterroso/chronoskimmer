@@ -31,10 +31,15 @@ internal sealed class ChronoskimmerConfig : SimpleModConfig
     // Playtest 31: while Accelerate is in play, the player's animations, sounds and the music play 50% faster.
     public static bool AccelerateSpeedUp { get; set; } = true;
 
+    // Playtest 32: the Top and Bottom badge offsets are hidden from the settings screen until further notice. They are
+    // still saved and used (a value set before stays in effect); the Scry section had only these two rows, so it is
+    // hidden with them.
     [ConfigSection("Scry")]
+    [ConfigHideInUI]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconHorizontalOffset { get; set; } = 6f;
 
+    [ConfigHideInUI]
     [ConfigSlider(-100, 100, 1, Format = "{0:0}%")]
     public static float ScryIconVerticalOffset { get; set; } = -16f;
 

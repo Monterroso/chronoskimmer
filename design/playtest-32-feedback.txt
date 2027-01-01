@@ -1,0 +1,29 @@
+# Scry
+
+The custom icon doesn't seem to be applied.	
+
+# Cards
+
+Previous prompt's comment on Manifesting was ambiguous. The intention was to explain that there was a bug where Manifesting drew several cards at once instead of drawing once for each Scry. The card should draw once for each Scry, up to the number of stacks of Manifestation effect.
+
+For Carpe Diem, play the Exhaust vfx on the top card of the deck, except that the effect should oscillate between 10% and 30% of its normal course. When Carpe Diem is first played and when the top card changes, the effect should first go from 0 to 10% and then begin the oscillation.
+
+# Sound
+
+The double hit sound issue seems to be resolved.
+
+Cards which play heavy_attack.mp3 should instead play blunt_attack.mp3.
+
+# Config
+
+Update config localization file to the one provided.
+
+Scry Top and Bottom icon offset setting in the config should be hidden until further notice.
+
+# Clarifications
+
+Current Accelerate interpretation is correct.
+
+Remember prompt implementation is correct.
+
+

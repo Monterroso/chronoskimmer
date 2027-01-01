@@ -54,13 +54,14 @@ public sealed class CutThroughFate() : ChronoskimmerCard(1, CardType.Attack, Car
 public sealed class FuturePummel() : ChronoskimmerCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override int DelayedDamageDisplayValue => 2;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4), (5, 5)];
+    // Playtest 32 card list: 4 Delayed damage 4 (5) times (was 5 damage 3 (4) times).
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(4, 5), (4, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is null) return;
-        await Delay(context, play, play.Target!, 5, Scale(3, 4));
+        await Delay(context, play, play.Target!, 4, Scale(4, 5));
     }
 }
 
