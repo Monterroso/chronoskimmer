@@ -419,8 +419,8 @@ public sealed class Manifesting() : ChronoskimmerCard(2, CardType.Power, CardRar
 {
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        // Playtest 31: an upgraded copy draws 2 cards on the first Scry of the turn, instead of 1 card on each of the
-        // first two. The power's amount is the number of cards drawn.
+        // Playtest 32: each of the first 1 (2) Scries of the turn draws 1 card. The power's amount is the number of
+        // Scries that draw each turn.
         await PowerCmd.Apply<MomentaryInsightPower>(context, Owner.Creature, IsUpgraded ? 2 : 1, Owner.Creature, this);
     }
 }
@@ -440,12 +440,12 @@ public sealed class UnleashPsyche() : ChronoskimmerCard(1, CardType.Power, CardR
 }
 
 [CustomID("CHRONOSKIMMER-REVERBERATIONS")]
-public sealed class Reverberations() : ChronoskimmerCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class Reverberations() : ChronoskimmerCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     // Playtest 23: exactly 1/3 (2/3). The value counts thirds so the power can use integer arithmetic.
     // Playtest 29-1 card list: costs 2 (1) and stays at 1/3 when upgraded.
-    protected override int CostUpgrade => -1;
-    protected override (int Basic, int Upgraded)[] DisplayValues => [(1, 1)];
+    // Playtest 32 card list: costs 1, and gives exactly 1/3 (4/9). The value counts ninths: 3 (4).
+    protected override (int Basic, int Upgraded)[] DisplayValues => [(3, 4)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [ChronoskimmerKeywords.DelayedDamage];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

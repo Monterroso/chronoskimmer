@@ -26,6 +26,8 @@ internal static class DrawPileReadout
         preview.GetBottom = () => bottom;
         // Playtest 31: Carpe Diem's blinking icon beside the top card.
         preview.AddChild(CarpeDiemBadge.Create(player, () => top));
+        // Playtest 32: and the game's exhaust effect on the top card, held between 10% and 30% of its course.
+        preview.AddChild(CarpeDiemBurn.Create(player, () => top));
 
         var tracker = CombatManager.Instance.StateTracker;
         tracker.CombatStateChanged += UpdateVisuals;

@@ -9,6 +9,9 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 // Playtest 28: supplied card art that ships unchanged as a WebP file, images/card_portraits/<card id>.webp (for
 // example Time Dilation). It is scaled to the two portrait sizes in memory, as Superposition's art is (#97), so the
 // mod adds no resized copies of the image. A card without such a file keeps its PNG portrait.
+// Playtest 32: supplied art that comes as another image file is shipped unchanged too, as
+// images/card_portraits/supplied/<card id>.png (Rewrite Future's art is the flattened image of the supplied Krita
+// file), and scaled the same way.
 internal static class WebpCardPortraits
 {
     private const int BigWidth = 720, BigHeight = 547, SmallWidth = 420, SmallHeight = 319;
@@ -25,6 +28,7 @@ internal static class WebpCardPortraits
         try
         {
             string path = $"{MainFile.ResPath}/images/card_portraits/{id}.webp";
+            if (!ResourceLoader.Exists(path)) path = $"{MainFile.ResPath}/images/card_portraits/supplied/{id}.png";
             if (ResourceLoader.Exists(path) && ResourceLoader.Load<Texture2D>(path) is { } texture
                 && InvertedTextures.ReadPixels(texture) is { } image)
             {
@@ -36,7 +40,7 @@ internal static class WebpCardPortraits
         }
         catch (Exception error)
         {
-            MainFile.Logger.Warn($"Could not load the WebP portrait of {id}: {error.Message}");
+            MainFile.Logger.Warn($"Could not load the supplied portrait of {id}: {error.Message}");
         }
         Cache[key] = result;
         return result;

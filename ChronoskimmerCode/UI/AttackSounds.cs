@@ -16,6 +16,7 @@ namespace Chronoskimmer.ChronoskimmerCode.UI;
 // Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW! and Prophecy Fulfilled play the game's
 // heavy_attack. Toll of Time keeps its bell, Perfect Timing plays its anvil (playtest 28-1), and Temporal Byrd keeps
 // God Byrd's sound.
+// Playtest 32: those heavy_attack cards play the game's blunt_attack instead.
 // Playtest 29: the default hit sound is the supplied thud-default.wav instead of the game's blunt_attack. Cut Through
 // Fate plays the game's slash_attack, Chapter's End book-clap, Temporal Weapon metal-bonk and Just Lucky coin-flick.
 // The game's own sounds (TmpSfx) are played by NDebugAudioManager. A supplied sound is passed to the attack as its
@@ -40,7 +41,7 @@ internal static class AttackSounds
         TemporalWeapon => Mod(ModSounds.MetalBonk),
         JustLucky => Mod(ModSounds.CoinFlick),
         DazzlingBlow or FollowUp or TheLongGame or PremeditatedMurder or Inspiration or NowToken or ProphecyFulfilled
-            => TmpSfx.heavyAttack,
+            => TmpSfx.bluntAttack,
         ChronoskimmerCard => Mod(ModSounds.ThudDefault),
         _ => null,
     };

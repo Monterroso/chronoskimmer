@@ -323,13 +323,22 @@ public sealed class AllInTheirHeadsPower : ChronoskimmerBuff
     {
         if (DelayedDamagePower.IsResolving || dealer != Owner || cardSource is null || target.Side == Owner.Side)
             return;
-        // Amount counts thirds. Integer division floors once, so 9 damage with 1/3 adds exactly 3.
-        int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / 3;
+        // Playtest 32: Amount counts ninths (1/3 = 3, the upgraded 4/9 = 4). Integer division floors once, so 9 damage
+        // with 1/3 adds exactly 3, and with 4/9 exactly 4.
+        int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / Ninths;
         if (damage <= 0) return;
         // Playtest 23: Reverberations is always ability damage.
         await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1, alreadyModified: true, nonAttack: true,
-            echoVolume: Amount / 3f);
+            echoVolume: Amount / (float)Ninths);
     }
+
+    internal const int Ninths = 9;
+
+    // The icon's fraction: thirds when the amount is a whole number of thirds (1/3, 2/3, 3/3), otherwise ninths (4/9).
+    internal static string Fraction(int amount) => amount % 3 == 0 ? $"{amount / 3}/3" : $"{amount}/9";
+
+    // How many ninths a change of 1 in the number shown stands for.
+    internal static int DisplayStep(int amount) => amount % 3 == 0 ? 3 : 1;
 }
 
 [CustomID("CHRONOSKIMMER-REALITY_ENERGY_POWER")]
