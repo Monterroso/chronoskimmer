@@ -116,3 +116,8 @@ Playtest 30: when Delayed damage speeds up (a long sequence of Delayed hits, up 
 
 - **Heavy attacks** (Dazzling Blow, Follow-up, The Long Game, Premeditated Murder, Inspiration, ...NOW!, Prophecy Fulfilled) play the game's `blunt_attack.mp3` (`TmpSfx.bluntAttack`) instead of `heavy_attack.mp3`. The supplied `blunt-attack.mp3` copy is still the fallback.
 - The doubled hit sound is reported fixed by the playtest 31 changes.
+
+## Playtest 32-1
+
+- **Delayed multi-hit attacks** play their reversed sound on every hit. Each hit's sound was only let through by the attack command's "before damage" callback, which a multi-hit attack command may run once for all of its hits. Each hit the Delayed damage deals now also lets the next hit's sound through (`DelayedDamagePower.AfterDamageReceived` → `ReversedHitSounds.HitDealt`). The hits of one orb are also no longer merged as the same hit when they land within 40 ms of each other; they play at least 60 ms apart. Only hits scheduled by another orb of the same card still count as the same hit.
+- **Shape Reality:** the snap plays at 150% volume. The old clock no longer loops at its own pace (about one tick a second): single ticks cut from `old-clock-ticking.ogg` (from 0.74 s and 1.72 s, a tick and a tock, found with ffmpeg's `silencedetect`) play once every 3 seconds, still with reverb. The snap counts as the first tick, so the first clock tick comes 3 seconds after it.

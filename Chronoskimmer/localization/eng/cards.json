@@ -102,7 +102,7 @@
   "CHRONOSKIMMER-UNLEASH_PSYCHE.title": "Unleash Psyche",
   "CHRONOSKIMMER-UNLEASH_PSYCHE.description": "Whenever you [gold]Scry[/gold], deal {Value1:diff()} [gold]Delayed damage[/gold] to all enemies.",
   "CHRONOSKIMMER-REVERBERATIONS.title": "Reverberations",
-  "CHRONOSKIMMER-REVERBERATIONS.description": "Whenever you deal instant damage, deal {IfUpgraded:show:44.4444...%|33.3333...%} more as [gold]Delayed damage[/gold].",
+  "CHRONOSKIMMER-REVERBERATIONS.description": "Whenever you deal instant damage, deal {IfUpgraded:show:55.5555...%|33.3333...%} more as [gold]Delayed damage[/gold].",
   "CHRONOSKIMMER-NOW_AND_THEN.title": "Now and Then",
   "CHRONOSKIMMER-NOW_AND_THEN.description": "If this is the first card played this turn, gain {Block:diff()} Block. Otherwise, gain {DelayedBlock:diff()} [gold]Delayed Block[/gold].",
   "CHRONOSKIMMER-SELF_IMPROVEMENT.title": "Self-Improvement",

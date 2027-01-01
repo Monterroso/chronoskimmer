@@ -16,6 +16,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Potions;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Potions;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace Chronoskimmer.ChronoskimmerCode.Potions;
@@ -106,6 +107,35 @@ internal static class TemporalFlexReplacement
         private static void Postfix(PotionModel __instance, ref Texture2D __result)
         {
             if (__instance is TemporalFlex) __result = InvertedTextures.Invert(__result, false)!;
+        }
+    }
+
+    // Playtest 32-1: the potion bar still showed the Flex Potion's own sprite. The patch on PotionModel.Image doesn't
+    // reach the potion node, probably because the short getter is inlined where the node reads it. The potion node
+    // is now given the inverted sprite itself after it loads its images.
+    [HarmonyPatch(typeof(NPotion), nameof(NPotion.Reload))]
+    private static class InvertPotionNode
+    {
+        private static void Postfix(NPotion __instance) => Apply(__instance);
+    }
+
+    [HarmonyPatch(typeof(NPotion), nameof(NPotion._Ready))]
+    private static class InvertPotionNodeOnReady
+    {
+        private static void Postfix(NPotion __instance) => Apply(__instance);
+    }
+
+    private static void Apply(NPotion node)
+    {
+        try
+        {
+            if (node.Model is not TemporalFlex || node.Image is not { } image || !GodotObject.IsInstanceValid(image)) return;
+            var source = ResourceLoader.Load<Texture2D>(ModelDb.Potion<FlexPotion>().ImagePath);
+            if (InvertedTextures.Invert(source, false) is { } inverted && image.Texture != inverted) image.Texture = inverted;
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Could not show Temporal Flex's sprite in the potion bar: {error.Message}");
         }
     }
 

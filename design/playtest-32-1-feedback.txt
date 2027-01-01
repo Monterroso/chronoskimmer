@@ -1,0 +1,50 @@
+# Artwork
+
+Attached the correct Rewrite Future image file.
+
+# Delayed damage FX
+
+Delayed damage clusters often have orb tails suddenly change z-order. An example is attached.
+My guess is that each orb is rendered on a specific z-axis in its entirety, meaning that if orb 1 is above orb 2, then orb 1 trail can never be behind orb 2. Try to implement depth rendering that would allow for this functionality.
+
+Delayed multi-hit attacks only play the reversed damage sound once; make sure it plays for each hit.
+
+If reverberations would copy Delayed damage from a multi-hit, such as from Twin Slice or Sword Boomerang, the Delayed damage instance should be a cluster.
+Sword boomerang hits targets randomly, so it's possible for enemy 1 to be hit once, and enemy 2 to be hit twice. In this case, enemy 1 should have a normal Delayed damage orb, and enemy 2 should have a 2-orb cluster. Generalize this functionality for similar attacks.
+
+# Scry
+
+Contemplate should show cards in a reverse order. For example, playing Contemplate with 10 cards in deck would show cards, left to right, as: 10, 9. It should still draw the leftmost card, which would be 10 in this case.
+Implementing this would also mean that with Aeondust, all the cards will show in order. Currently, as with the example above, the order would be: 8, 9, 10, 1. With this change, it should be 10, 9, 8, 1.
+
+Disable Top and Bottom marker functionality until further notice as the order numbers are now serving their purpose.
+
+# Cards
+
+Playing contemplate with an empty Draw pile should reshuffle the deck and draw the bottom card of the new Draw pile. This is relevant for Buried cards.
+
+Now or Never status icon should show a number to indicate how many attacks will deal Triple damage. Playing an attack should consume 1 stack of the buff.
+
+Superposition's sine wave border should move faster, following a hyperbolic curve, meaning that it moves quickly before slowing down as it nears its target edge.
+
+The new Carpe Diem effect behaves strangely:
+- The card is centered as if it and the icon are a single entity, meaning that the center of the card is a space between them.
+- The exhaust vfx is simply played above the area they're stored in, even if the card is moved.
+Instead, try to do the following:
+- Don't loop the exhaust fx between the values mentioned in the previous prompt. It looks like the effect generates particles, meaning that looping it is unnecessary.
+- Show the Carpe Diem icon to the right of the top card preview rather than making it part of the card / preview.
+- Change the opacity of the exhaust effect to 80% and its speed to 50%.
+- Hide the effect if the card is moved by the player. Return it if the card is put back / replaced by another card.
+
+# Items
+
+Temporal Flex potion works, but while in the potion bar, it renders as the usual Flex potion. Status effect icon and behavior are working as expected.
+
+# Sound
+	
+Increase the snap volume made by Shape Reality by 50%. Lower the ticking speed to be once every 3 seconds with the snap counting as the first tick.
+
+# Other
+
+Change Sturdy Mode to give 10x health than the damage dealt by Now or Never`
+

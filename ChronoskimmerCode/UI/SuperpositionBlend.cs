@@ -26,8 +26,11 @@ internal sealed partial class SuperpositionBlend : TextureRect
 {
     private const string BlendName = "ChronoskimmerSuperpositionBlend";
     private const string PlaqueName = "ChronoskimmerSuperpositionPlaque";
-    // Share of the portrait width the slider moves per second.
-    private const float SlideSpeed = 2.2f;
+    // Playtest 32-1: the slider moves faster, on a hyperbolic curve: quickly at first, slowing down as it nears the
+    // edge it is going to. The share of the way still to go is 1 / (1 + SlideSharpness * t), shifted and scaled so it
+    // reaches 0 after SlideSeconds. It starts at about 21 portrait widths per second; it used to move at a steady 2.2.
+    private const float SlideSharpness = 16f;
+    private const float SlideSeconds = 0.5f;
 
     private static readonly Shader WaveShader = new()
     {
@@ -61,6 +64,16 @@ internal sealed partial class SuperpositionBlend : TextureRect
     private NCard? _node;
     private ShaderMaterial _material = null!;
     private float _boundary = 0.5f;
+    private float _slideFrom = 0.5f;
+    private float _slideTo = 0.5f;
+    private float _slideTime = SlideSeconds;
+
+    private static float Remaining(float time)
+    {
+        if (time >= SlideSeconds) return 0;
+        float end = 1 / (1 + SlideSharpness * SlideSeconds);
+        return (1 / (1 + SlideSharpness * time) - end) / (1 - end);
+    }
 
     private static float TargetBoundary(SuperpositionArt art) => art switch
     {
@@ -77,7 +90,14 @@ internal sealed partial class SuperpositionBlend : TextureRect
             return;
         }
         float target = TargetBoundary(_card.ShownArt);
-        _boundary = Mathf.MoveToward(_boundary, target, (float)delta * SlideSpeed);
+        if (target != _slideTo)
+        {
+            _slideFrom = _boundary;
+            _slideTo = target;
+            _slideTime = 0;
+        }
+        _slideTime = Math.Min(SlideSeconds, _slideTime + (float)delta);
+        _boundary = _slideTo + (_slideFrom - _slideTo) * Remaining(_slideTime);
         _material.SetShaderParameter("boundary", _boundary);
     }
 
@@ -112,6 +132,7 @@ internal sealed partial class SuperpositionBlend : TextureRect
                     _node = node,
                     _boundary = TargetBoundary(card.ShownArt),
                 };
+                existing._slideFrom = existing._slideTo = existing._boundary;
                 existing._material = new ShaderMaterial { Shader = WaveShader };
                 existing.Material = existing._material;
                 existing.SetAnchorsPreset(LayoutPreset.FullRect);

@@ -792,6 +792,15 @@ public sealed class DelayedDamagePower : ChronoskimmerPower
         finally { queue.ResolvingTurnEnd = false; }
     }
 
+    // Playtest 32-1: each hit of resolving Delayed damage lets the reversed sound of its next hit play.
+    public override Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target == Owner && Active.Value is { ResolvingEntry: true } active && active.Target == target)
+            UI.ReversedHitSounds.HitDealt(active.Entry);
+        return Task.CompletedTask;
+    }
+
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength)
     {

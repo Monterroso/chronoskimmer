@@ -323,13 +323,52 @@ public sealed class AllInTheirHeadsPower : ChronoskimmerBuff
     {
         if (DelayedDamagePower.IsResolving || dealer != Owner || cardSource is null || target.Side == Owner.Side)
             return;
-        // Playtest 32: Amount counts ninths (1/3 = 3, the upgraded 4/9 = 4). Integer division floors once, so 9 damage
-        // with 1/3 adds exactly 3, and with 4/9 exactly 4.
+        // Playtest 32: Amount counts ninths (1/3 = 3; playtest 32-1: the upgrade gives 5/9 = 5). Integer division floors
+        // once, so 9 damage with 1/3 adds exactly 3, and with 5/9 exactly 5.
         int damage = (result.BlockedDamage + result.UnblockedDamage) * Amount / Ninths;
         if (damage <= 0) return;
+        // Playtest 32-1: the echoes of one card play's hits on the same target form one cluster, like the Delayed
+        // damage of a multi-hit card. Sword Boomerang hitting one enemy once and another twice gives the first a
+        // single orb and the second a 2-orb cluster. Hits of a different size start a new orb.
+        if (_echoSource == cardSource && _echoes.TryGetValue(target, out var previous) && previous.Damage == damage
+            && DelayedDamagePower.Entries(target).FirstOrDefault(entry => entry.QueueOrder == previous.Order) is { } echo)
+        {
+            await DelayedDamagePower.ChangeDamage(context, target, echo, 1, adjustHits: true);
+            return;
+        }
+        long newest = LatestOrder(target);
         // Playtest 23: Reverberations is always ability damage.
         await DelayedDamagePower.Enqueue(context, target, cardSource, damage, 1, alreadyModified: true, nonAttack: true,
             echoVolume: Amount / (float)Ninths);
+        if (_echoSource != cardSource) _echoes.Clear();
+        _echoSource = cardSource;
+        if (LatestOrder(target) is var added && added > newest) _echoes[target] = (added, damage);
+        else _echoes.Remove(target);
+    }
+
+    private readonly Dictionary<Creature, (long Order, int Damage)> _echoes = [];
+    private CardModel? _echoSource;
+
+    private static long LatestOrder(Creature target)
+        => DelayedDamagePower.Entries(target).Select(entry => entry.QueueOrder).DefaultIfEmpty(0).Max();
+
+    // Each card play starts new echoes.
+    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    {
+        ForgetEchoes();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        ForgetEchoes();
+        return Task.CompletedTask;
+    }
+
+    private void ForgetEchoes()
+    {
+        _echoes.Clear();
+        _echoSource = null;
     }
 
     internal const int Ninths = 9;
